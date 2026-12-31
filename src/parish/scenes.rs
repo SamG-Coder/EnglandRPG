@@ -214,6 +214,7 @@ const FILES: &[(&str, &str)] = scenes![
     "asking-thomas",
     "asking-walter",
     "asking",
+    "camp",
     "chosen",
     "evening",
     "home",

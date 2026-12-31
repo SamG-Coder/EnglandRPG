@@ -166,6 +166,11 @@ def told(arc):
 
 def beginnings():
     file, book = "assets/story/beginnings.json", read(STORY / "beginnings.json")
+    # What may come before a beginning, such as Spain. Its scene stands in the arc.
+    for it in book.get("before", ()):
+        first = dict(file=file, scene=it["id"], part="before", begins=it["date"], ends=it["date"])
+        yield Line(f"before.{it['id']}.town", it["town"], "shown", **first)
+        yield Line(f"before.{it['id']}.line", it["line"], "shown", **first)
     for start in book["beginnings"]:
         own = f"begin.{start['id']}"
         first = dict(file=file, scene=own, begins=start["date"], ends=start["date"], in_game=False)

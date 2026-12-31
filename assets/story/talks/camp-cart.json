@@ -1,0 +1,35 @@
+{
+ "id": "camp-cart",
+ "arc": "camp",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "Adam has opened his eyes."},
+ "with": "adam",
+ "place": "camp",
+ "after": "take-purse",
+ "days": ["1367-07-30", "1367-07-30"],
+ "comes": 6,
+ "stands": {"adam": [[-0.6, 27.6], [1.0, 27.8]]},
+ "parts": {
+  "start": [
+   {"wait": 1.6, "who": "adam", "shot": "close"},
+   {"who": "adam", "say": "Have they got a cart?", "shot": "close"},
+   {"ask": [
+    {"say": "Yes, they have, and it's on its way.", "sets": {"cart_said": "coming"}, "then": "coming"},
+    {"say": "No, Adam, they haven't got one.", "sets": {"cart_said": "none"}, "then": "none"},
+    {"say": "(Put the water bottle into his hand.)", "gives": {"water-bottle": -1}, "sets": {"cart_said": "bottle"}, "then": "bottle"}
+   ]}
+  ],
+  "coming": [
+   {"who": "adam", "say": "Then I've got time to find that shoe. You go on ahead, Will, and I'll come past you sitting down."}
+  ],
+  "none": [
+   {"wait": 1.8, "who": "adam", "shot": "close", "looks": "away"},
+   {"who": "adam", "say": "Then you'd better go, because you'll never catch up with them if you sit here and look at me."}
+  ],
+  "bottle": [
+   {"wait": 2.0, "who": "adam", "shot": "hands", "looks": "down"},
+   {"who": "adam", "say": "But that's your own bottle, Will, and you'll want it yourself on the way."}
+  ]
+ }
+}

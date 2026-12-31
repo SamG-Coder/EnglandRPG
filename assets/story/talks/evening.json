@@ -12,7 +12,7 @@
  "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]], "cecily": [[-10.4, 17.2], [-10.9, 15.6]]},
  "parts": {
   "start": [
-   {"who": "cecily", "say": "So that's the lord's rent. It doesn't look like much, when you think how they all go quiet when Richard comes round with it.", "to": "william", "shot": "both"},
+   {"who": "cecily", "say": "So those are the sticks that Richard always brings when he comes for the rent. Is there one in it for every house?", "to": "william", "shot": "both"},
    {"who": "margaret", "say": "It's only five weeks until Martinmas, so where are you going to begin?", "to": "william"},
    {"ask": [{"say": "At the north end, and then down one side and up the other until I'm home again.", "then": "north"}, {"say": "With whoever pays without being asked.", "then": "avice"}, {"say": "I'm going to look at the houses first.", "then": "look"}]}
   ],
@@ -30,7 +30,7 @@
    {"go": "count"}
   ],
   "count": [
-   {"who": "cecily", "say": "That's thirty sticks. I went past every house with the water today, and I didn't see that many fires.", "to": "margaret"},
+   {"who": "cecily", "say": "There are thirty. I went past every house with the water today, and I didn't see that many fires.", "to": "margaret"},
    {"wait": 1.2, "who": "margaret", "shot": "close"},
    {"who": "margaret", "say": "Eat your supper, Cis, before it's cold.", "to": "cecily"},
    {"wait": 1.2, "who": "cecily", "shot": "hands", "looks": "down"},

@@ -13,10 +13,10 @@
  "parts": {
   "start": [
    {"who": "gilbert", "say": "Margaret Wedow holds two oxgangs, and she's two years behind with her rent. What do the twelve say about that?", "to": "thomas-hudson", "if": ["debt!=paid"], "shot": "wide"},
-   {"who": "gilbert", "say": "Margaret Wedow holds two oxgangs, and it's her turn to find the grave. What do the twelve say about her?", "to": "thomas-hudson", "if": ["debt=paid"], "shot": "wide"},
+   {"who": "gilbert", "say": "Margaret Wedow holds two oxgangs, and it's her turn to find somebody who collects the rent. What do the twelve say about her?", "to": "thomas-hudson", "if": ["debt=paid"], "shot": "wide"},
    {"wait": 1.8, "who": "thomas-hudson", "shot": "close", "looks": "away"},
    {"who": "thomas-hudson", "say": "What do we say about her. She always paid when her sons were here to plough. Now she's got one of them back.", "to": "gilbert"},
-   {"who": "gilbert", "say": "One of them, yes. And is there anybody here who'd answer for him, after two years as a soldier?", "to": "thomas-hudson"},
+   {"who": "gilbert", "say": "One of them, after two years as a soldier. Who'd answer for him here, if I let him collect the lord's rent in her place?", "to": "thomas-hudson"},
    {"ask": [{"say": "I'll answer for myself, Master Gilbert.", "then": "self"}, {"say": "(Look round at the others.)", "then": "round"}, {"say": "(Look at your mother.)", "then": "mother"}]}
   ],
   "self": [
@@ -36,7 +36,7 @@
    {"who": "richard", "say": "I've had the tallies for nine years. I'd give them to him tomorrow, because he's honest and he can count.", "to": "gilbert", "if": ["p5=made"]},
    {"who": "margaret", "say": "He's given me his word on it, and he's never broken that yet.", "to": "gilbert", "if": ["p4=made"]},
    {"who": "thomas", "say": "She's paid the church in both of those years, Master Gilbert, and I've got it here in writing if you'd like to see it.", "to": "gilbert", "if": ["p6=made"]},
-   {"who": "magota", "say": "I hold land as well, so I may speak. She's had nobody to plough for two years. Leave her the land, now that she has.", "to": "gilbert", "if": ["p7=made"]},
+   {"who": "magota", "say": "I hold land as well, so I may speak. She's had to give up half of her corn to get it ploughed. Leave her the land, now that he's back.", "to": "gilbert", "if": ["p7=made"]},
    {"who": "henry-rogerson", "say": "One of my reapers says that he's honest, and she's worked beside him for weeks. She couldn't come herself.", "to": "gilbert", "if": ["p1=made"]},
    {"go": "clash", "if": ["p2=made", "p3=made"]},
    {"who": "walter", "say": "I've had him on my land since he came home, and he's out there before it's properly light. Give him the year!", "to": "gilbert", "if": ["p2=made"]},
@@ -44,7 +44,7 @@
    {"go": "verdict"}
   ],
   "clash": [
-   {"who": "walter", "say": "I'll speak for him too, because he's promised me something and I believe him.", "to": "gilbert"},
+   {"who": "walter", "say": "I'll answer for him as well. I've got his word on something, and I believe him.", "to": "gilbert"},
    {"wait": 1.4, "who": "maud", "shot": "close"},
    {"who": "maud", "say": "What's that stick on your belt for, Walter? I've got one just like it.", "to": "walter"},
    {"who": "walter", "say": "It's for some land, and I hope that yours isn't.", "to": "maud"},
@@ -76,7 +76,7 @@
    {"go": "chosen"}
   ],
   "pledge": [
-   {"who": "gilbert", "say": "For a son to do it in his mother's place he needs the lord's leave, and that costs forty pence. Or I take her cow.", "to": "william"},
+   {"who": "gilbert", "say": "For a son to do it in his mother's place he needs the lord's leave, and that costs forty pence. Or I keep her cow until you've got it.", "to": "william"},
    {"ask": [
     {"say": "(Count out forty pence.)", "pence": -40, "sets": {"leave": "paid"}, "then": "paid"},
     {"say": "Then you'll have to take the cow.", "sets": {"leave": "cow"}, "then": "cow"}
@@ -93,7 +93,7 @@
    {"go": "chosen"}
   ],
   "chosen": [
-   {"who": "gilbert", "say": "Then William Wedowson is grave of Wharram until next Michaelmas. Come here to me, and I'll tell you what that means.", "to": "william"}
+   {"who": "gilbert", "say": "Then William Wedowson is grave of Wharram until next Michaelmas. Come over here to me, William, and we'll go through it.", "to": "william"}
   ]
  }
 }

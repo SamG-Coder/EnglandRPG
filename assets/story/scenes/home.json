@@ -50,6 +50,6 @@
   {"id": "cis-go", "who": ["cecily"], "if": ["cis=go"], "days": ["1368-09-19", "1368-10-02"],
    "say": "They've taken somebody else at Malton. She's older than I am, and she can make butter, so you've still got me."},
   {"id": "cis-stay", "who": ["cecily"], "if": ["cis=stay"], "days": ["1368-10-04", "1368-10-14"],
-   "say": "I said until the court, and now it's over. But I can't very well go now, when she's got a son who's the grave."}
+   "say": "I know that I said until the court. But who's going to help Mother now, when you're out after the rent all day?"}
  ]
 }

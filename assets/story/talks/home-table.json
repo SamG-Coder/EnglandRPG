@@ -13,7 +13,7 @@
  "parts": {
   "start": [
    {"who": "margaret", "say": "Come to the fire and let me look at you.", "shot": "both"},
-   {"who": "cecily", "say": "You said that you'd both be back for the harvest. You didn't say which one.", "to": "william"},
+   {"who": "cecily", "say": "You said that you'd both be home for last year's harvest, Will.", "to": "william"},
    {"who": "margaret", "say": "There's pottage left, and it's still warm. The bread is Thursday's, because I've been out binding every day since."},
    {"who": "william", "say": "Who's been cutting on our strips? I saw the sheaves from the road, before the light went."},
    {"who": "margaret", "say": "Walter Colynson. I'd nobody to plough with both of you away, so he did it, and he keeps half.", "hand": "open"},
@@ -59,7 +59,7 @@
    {"wait": 1.5, "who": "margaret", "shot": "hands"},
    {"who": "william", "say": "You've got one bowl too many out, Mother."},
    {"who": "margaret", "say": "I know how many we are.", "shot": "close"},
-   {"who": "margaret", "say": "I've done it every evening since you went. I'm not going to stop because one of you has come home."}
+   {"who": "margaret", "say": "We've done it every evening since you went. I'm not going to stop because one of you has come home."}
   ]
  }
 }

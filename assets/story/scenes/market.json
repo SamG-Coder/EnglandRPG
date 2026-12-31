@@ -69,6 +69,6 @@
   {"id": "kept-margaret", "who": ["margaret"], "if": ["rest=kept"], "days": ["1368-09-18", "1368-09-30"],
    "say": "John Carter spoke to that clothier. He says that my wool went for more than three shillings."},
   {"id": "spent-margaret", "who": ["margaret"], "if": ["rest=spent"], "days": ["1368-09-18", "1368-09-30"],
-   "say": "Juliana asked me what the wool brought. I told her that I'd forgotten, because I didn't want to say it."}
+   "say": "Juliana asked me what the wool brought. I told her that I didn't know yet, because I didn't want to say it."}
  ]
 }
