@@ -1,0 +1,68 @@
+{
+ "id": "home-cecily",
+ "arc": "home",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "home-table", "why": "She has looked at him over the table as if she wanted to say something."},
+ "with": "cecily",
+ "after": "home-table",
+ "days": ["1368-09-05", "1368-09-11"],
+ "comes": 5,
+ "parts": {
+  "start": [
+   {"who": "cecily", "say": "Wait a bit, Will. I wasn't asleep last night, and I heard what you told her about Adam.", "shot": "both"},
+   {"go": "bed", "if": ["home=bed"]},
+   {"go": "sick", "if": ["home=sick"]},
+   {"go": "unknown"}
+  ],
+  "bed": [
+   {"who": "cecily", "say": "What was it like, the bed that Adam had?"},
+   {"ask": [{"say": "It had straw in it, and a blanket.", "then": "straw"}, {"say": "I don't remember, Cis.", "then": "forgot"}]}
+  ],
+  "straw": [
+   {"who": "cecily", "say": "Then he was warm, at least. I kept thinking of him lying out on some road, with people going past him."},
+   {"go": "malton"}
+  ],
+  "forgot": [
+   {"wait": 1.4, "who": "cecily", "shot": "close"},
+   {"who": "cecily", "say": "I think that I'd remember that. But I won't ask you again if you don't want me to, and I won't tell her that I asked."},
+   {"go": "malton"}
+  ],
+  "sick": [
+   {"who": "cecily", "say": "You said that he couldn't find his other shoe. Did you help him look for it?"},
+   {"ask": [{"say": "I did, but it wasn't in the straw.", "then": "looked"}, {"say": "No. There wasn't time.", "then": "time"}]}
+  ],
+  "looked": [
+   {"who": "cecily", "say": "Somebody will have given him another one. People do that for Adam, because he just stands there and looks at them until they do."},
+   {"go": "malton"}
+  ],
+  "time": [
+   {"wait": 1.4, "who": "cecily", "shot": "close"},
+   {"who": "cecily", "say": "Then don't tell her that, Will. She'd think about it every time that she puts her own shoes on."},
+   {"go": "malton"}
+  ],
+  "unknown": [
+   {"who": "cecily", "say": "You said that you don't know where he is. But when did you see him last?"},
+   {"ask": [{"say": "In the morning, when we marched.", "then": "morning"}, {"say": "I've told you both what I know.", "then": "told"}]}
+  ],
+  "morning": [
+   {"who": "cecily", "say": "So he was there in the morning, and you know where that was. Then somebody could go there and ask, if it isn't too far."},
+   {"go": "malton"}
+  ],
+  "told": [
+   {"wait": 1.4, "who": "cecily", "shot": "close"},
+   {"who": "cecily", "say": "You've told her something. But I was in the room as well, and I was listening."},
+   {"go": "malton"}
+  ],
+  "malton": [
+   {"who": "cecily", "say": "There's a house at Malton where they want a girl from Martinmas. I was going to say yes, but I don't know if I can leave her now."},
+   {"ask": [{"say": "Go, if you want to, because I'm here now.", "sets": {"cis": "go"}, "then": "go"}, {"say": "Stay until the court's over, will you?", "sets": {"cis": "stay"}, "then": "stay"}]}
+  ],
+  "go": [
+   {"who": "cecily", "say": "You're out in the fields all day, so I don't know how much good that does her. Thank you, though."}
+  ],
+  "stay": [
+   {"who": "cecily", "say": "Until the court, then. She'd never have asked me for that herself, so I'm glad that you did."}
+  ]
+ }
+}

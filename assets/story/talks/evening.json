@@ -1,0 +1,40 @@
+{
+ "id": "evening",
+ "arc": "chosen",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "They are waiting for him with the food."},
+ "with": "margaret",
+ "others": ["cecily"],
+ "after": "hang-tallies",
+ "days": ["1368-10-03", "1368-10-09"],
+ "calls": 3.4,
+ "stands": {"margaret": [[-12.1, 15.5], [-9.3, 15.6]], "cecily": [[-10.4, 17.2], [-10.9, 15.6]]},
+ "parts": {
+  "start": [
+   {"who": "cecily", "say": "So that's the lord's rent. It doesn't look like much, when you think how they all go quiet when Richard comes round with it.", "to": "william", "shot": "both"},
+   {"who": "margaret", "say": "It's only five weeks until Martinmas, so where are you going to begin?", "to": "william"},
+   {"ask": [{"say": "At the north end, and then down one side and up the other until I'm home again.", "then": "north"}, {"say": "With whoever pays without being asked.", "then": "avice"}, {"say": "I'm going to look at the houses first.", "then": "look"}]}
+  ],
+  "north": [
+   {"who": "margaret", "say": "Then you'll be at Henry's when they're eating, and Avice will give you something.", "to": "william"},
+   {"go": "count"}
+  ],
+  "avice": [
+   {"who": "margaret", "say": "That's old Avice, then. She'll have it in a cloth by the door, and she'll want to tell you about your father.", "to": "william"},
+   {"go": "count"}
+  ],
+  "look": [
+   {"wait": 0.9, "who": "margaret", "shot": "close"},
+   {"who": "margaret", "say": "You grew up here, Will. You know what they look like.", "to": "william"},
+   {"go": "count"}
+  ],
+  "count": [
+   {"who": "cecily", "say": "That's thirty sticks. I went past every house with the water today, and I didn't see that many fires.", "to": "margaret"},
+   {"wait": 1.2, "who": "margaret", "shot": "close"},
+   {"who": "margaret", "say": "Eat your supper, Cis, before it's cold.", "to": "cecily"},
+   {"wait": 1.2, "who": "cecily", "shot": "hands", "looks": "down"},
+   {"who": "margaret", "say": "And put Adam's bowl back where it was. Now sit down, both of you.", "to": "william"}
+  ]
+ }
+}

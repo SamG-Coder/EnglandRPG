@@ -5,12 +5,14 @@
  "kind": "story",
  "known": {"why": "Everybody knows the day of the court."},
  "with": "gilbert",
+ "after": "court",
  "days": ["1368-10-03", "1368-10-04"],
  "comes": 7,
  "parts": {
   "start": [
-   {"who": "gilbert", "say": "You're the widow's son, then. The one who came back from Spain.", "shot": "both"},
+   {"who": "gilbert", "say": "You're the one who came back from Spain, then.", "shot": "both"},
    {"who": "william", "say": "One of them, Master Gilbert."},
+   {"go": "free", "if": ["debt=paid"]},
    {"who": "gilbert", "say": "Your mother is behind with her rent by thirty-six shillings. Do you know how much that is?"},
    {"ask": [{"say": "It's two years of it.", "then": "years"}, {"say": "It's more than she's got.", "then": "has"}, {"say": "You've counted it already.", "then": "counted"}]}
   ],
@@ -23,24 +25,31 @@
    {"go": "terms"}
   ],
   "counted": [
-   {"who": "gilbert", "say": "I have, and I went over it again on the way here, because there's little else to do on a horse in the rain."},
+   {"who": "gilbert", "say": "I have, and I went over it again on the way here, because there's little else to do on a horse before it's light."},
    {"go": "terms"}
   ],
   "terms": [
-   {"who": "gilbert", "say": "You heard them. It's your mother's turn to be grave, so she's got to bring in the rent for the whole of Wharram.", "hand": "open"},
-   {"who": "william", "say": "She's forty-nine, and she's just brought a harvest in. How is she to go round thirty houses?"},
-   {"who": "gilbert", "say": "She isn't. You're going to do it for her."},
-   {"wait": 1.2, "who": "william", "shot": "heard"},
+   {"who": "gilbert", "say": "You heard the court. You're grave in your mother's place, so you're going to bring in the rent for the whole of Wharram.", "hand": "open"},
    {"who": "gilbert", "say": "If the whole year's rent comes in, I'll strike out her thirty-six shillings.", "shot": "close"},
    {"who": "gilbert", "say": "If it doesn't, the land goes to Walter Colynson, who's been asking me for it.", "shot": "close"},
-   {"ask": [{"say": "And if somebody can't pay?", "then": "cannot"}, {"say": "What does Walter say to that?", "then": "walter"}, {"say": "Then give me the tallies.", "then": "give"}]}
+   {"ask": [{"say": "And if somebody can't pay?", "then": "cannot"}, {"say": "Since when has Walter been asking?", "then": "walter"}, {"say": "Then give me the tallies.", "then": "give"}]}
+  ],
+  "free": [
+   {"who": "gilbert", "say": "I've been through the roll twice this morning, because your mother doesn't owe the lord anything any more. How did she do that?"},
+   {"ask": [{"say": "We've worked for it, all three of us.", "then": "worked"}, {"say": "Richard Dobson took the money. Ask him.", "then": "worked"}]}
+  ],
+  "worked": [
+   {"who": "gilbert", "say": "Well, it's struck out, but it's still her turn to be grave, and that still means you."},
+   {"who": "gilbert", "say": "If the whole year's rent comes in, your mother pays none herself for that year. That's what the grave gets for his trouble."},
+   {"who": "gilbert", "say": "If it doesn't, you make it good, and if you can't, I take the land for it. Walter Colynson has been asking me for it.", "shot": "close"},
+   {"ask": [{"say": "And if somebody can't pay?", "then": "cannot"}, {"say": "Since when has Walter been asking?", "then": "walter"}, {"say": "Then give me the tallies.", "then": "give"}]}
   ],
   "cannot": [
    {"who": "gilbert", "say": "Then you pay it for him, and get it back from him if you can. That goes with the office."},
    {"go": "tallies"}
   ],
   "walter": [
-   {"who": "gilbert", "say": "You can ask him, he's standing over there. He came to me about it at Lammas."},
+   {"who": "gilbert", "say": "Since Lammas. You can ask him yourself, he's standing over there."},
    {"go": "tallies"}
   ],
   "give": [
@@ -48,10 +57,10 @@
    {"go": "tallies"}
   ],
   "tallies": [
-   {"who": "gilbert", "say": "There are thirty houses on my roll, and all thirty pay. I haven't had an empty house here in nine years.", "shot": "over"},
+   {"who": "gilbert", "say": "There are thirty houses on my roll, and all thirty pay. I haven't had an empty house here since I've had the roll.", "shot": "over"},
    {"who": "gilbert", "say": "I'd be sorry to hear of one now, because then I'd have to look into all the other years as well."},
    {"wait": 1.4, "who": "gilbert", "shot": "close"},
-   {"who": "gilbert", "say": "Bring me the first half to Malton at Martinmas. And bring it in small coin, since my man has to weigh the large ones."}
+   {"who": "gilbert", "say": "Bring me the first half to York at Martinmas. I'll be at the inn in Goodramgate, and I want it in small coin."}
   ]
  }
 }

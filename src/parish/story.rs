@@ -213,6 +213,13 @@ pub struct Talk {
     pub with: String,
     #[serde(default)]
     pub others: Vec<String>,
+    /// Who has a word to say if he is there. Without him his lines are left out.
+    #[serde(default)]
+    pub may: Vec<String>,
+    /// So near to the one with whom he speaks the others have to be, in metres,
+    /// if it is a whole crowd.
+    #[serde(default)]
+    pub near: Option<f32>,
     #[serde(default, rename = "if")]
     pub needs: Vec<String>,
     /// The talk that has to come before it.
@@ -331,6 +338,19 @@ static TALKS: LazyLock<Vec<Talk>> = LazyLock::new(|| {
         "market-wool",
         "sixteen",
         "thresh",
+        "ask-agnes",
+        "ask-magota",
+        "ask-margaret",
+        "ask-maud",
+        "ask-richard",
+        "ask-thomas",
+        "ask-walter",
+        "court",
+        "evening",
+        "home-cecily",
+        "seals",
+        "tallies",
+        "tallies-late",
     ]
     .map(read)
     .into()
@@ -467,6 +487,8 @@ impl Talk {
             by: String::new(),
             with: who.to_owned(),
             others: vec![],
+            may: vec![],
+            near: None,
             needs: vec![],
             after: None,
             days: None,
@@ -606,7 +628,10 @@ mod tests {
                 "{} has no beginning",
                 talk.id
             );
-            let there = |who: &str| who == talk.by || talk.cast().any(|it| it == who);
+            let there = |who: &str| {
+                let mut all = talk.cast().chain(&talk.may);
+                who == talk.by || all.any(|it| it == who)
+            };
             let mut reached = vec![START];
             let mut k = 0;
             while let Some(part) = reached.get(k).copied() {
@@ -654,7 +679,7 @@ mod tests {
                     talk.id
                 );
             }
-            for who in talk.cast() {
+            for who in talk.cast().chain(&talk.may) {
                 assert!(PEOPLE.contains_key(who), "who is {who}?");
             }
         }

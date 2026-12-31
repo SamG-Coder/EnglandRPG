@@ -1,0 +1,86 @@
+{
+ "id": "seals",
+ "arc": "chosen",
+ "basis": "C",
+ "kind": "story",
+ "called": "A clerk",
+ "known": {"why": "Somebody has called for the grave, because three strangers are at the tithe barn."},
+ "with": "peter",
+ "others": ["giles", "simon", "thomas"],
+ "days": ["1368-10-03", "1368-10-03"],
+ "hours": [13, 17.5],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {"who": "simon", "say": "I've come thirty miles with two wains! The prior has paid for this church, so it's his corn in there!", "to": "peter", "shot": "wide"},
+   {"who": "peter", "say": "And the king says that nobody was allowed to sell it to him. So the king's seal goes on this door, and it stays on.", "to": "simon"},
+   {"who": "giles", "say": "What does he say?", "to": "thomas"},
+   {"who": "thomas", "say": "The king wants the corn, and the prior wants it too.", "to": "giles"},
+   {"who": "giles", "say": "Then the archbishop's seal goes on below it, and nobody gets it before a judge has spoken.", "to": "peter"},
+   {"who": "peter", "say": "Are you the grave here? Good. We've each made a list of what's in there, and we need the grave's seal under it.", "to": "william", "hand": "open"},
+   {"ask": [{"say": "I haven't got a seal.", "then": "none"}, {"say": "What does your list say? I can't read it.", "then": "list"}, {"say": "What do you need my seal for?", "then": "need"}]}
+  ],
+  "none": [
+   {"who": "peter", "say": "Then we'll borrow one. That big man over there has got one on his belt.", "to": "william"},
+   {"go": "more"}
+  ],
+  "list": [
+   {"who": "peter", "say": "It says how many sheaves there are, as far as I can count them from the door. And you can borrow a seal from that man over there.", "to": "william"},
+   {"go": "more"}
+  ],
+  "need": [
+   {"who": "peter", "say": "If a sheaf is missing at Easter, somebody from here has to say that it was there today. Any seal will do, that man over there has got one.", "to": "william"},
+   {"go": "more"}
+  ],
+  "more": [
+   {"who": "peter", "say": "That's all that's in there, isn't it? There's nothing behind it? You'd tell me if there was?", "to": "william", "shot": "close"},
+   {"ask": [
+    {"say": "There are sixteen sacks at the back, threshed.", "if": ["sacks=counted"], "then": "sacks"},
+    {"say": "(Look at Sir Thomas.)", "if": ["sacks=counted"], "then": "look"},
+    {"say": "Not that I know of.", "then": "mark"}
+   ]}
+  ],
+  "look": [
+   {"wait": 1.4, "who": "thomas", "shot": "close"},
+   {"who": "thomas", "say": "There are sixteen sacks at the back as well, Peter. It's my wage for the year.", "to": "peter"},
+   {"go": "sheaves"}
+  ],
+  "sacks": [
+   {"who": "thomas", "say": "They're mine, Peter. It's my wage for the year.", "to": "peter"},
+   {"go": "sheaves"}
+  ],
+  "sheaves": [
+   {"who": "peter", "say": "I was told to count sheaves, and I've counted sheaves. If I put sacks on it, I'd have to write the whole thing out again.", "to": "thomas"},
+   {"who": "giles", "say": "Whatever's behind that door stays there. You ought to have taken them home while you could, Sir Thomas.", "to": "thomas"},
+   {"go": "mark"}
+  ],
+  "mark": [
+   {"who": "peter", "say": "Here, he's lent you his seal. Does it go under the king's list, or under the archbishop's?", "to": "william"},
+   {"ask": [
+    {"say": "I'll seal the king's list.", "sets": {"mark": "king"}, "then": "king"},
+    {"say": "I'll seal the archbishop's list.", "sets": {"mark": "church"}, "then": "church"},
+    {"say": "I'm not sealing anything that I can't read.", "sets": {"mark": "none"}, "then": "neither"}
+   ]}
+  ],
+  "king": [
+   {"who": "peter", "say": "Thank you. I'll write down that the grave of Wharram was a help to us.", "to": "william"},
+   {"go": "oath"}
+  ],
+  "church": [
+   {"who": "giles", "say": "Good. The archbishop will hear that it was the grave of Wharram who did that.", "to": "william"},
+   {"go": "oath"}
+  ],
+  "neither": [
+   {"wait": 1.6, "who": "peter", "shot": "close"},
+   {"who": "peter", "say": "Then I have to write that down as well. What was your name again?", "to": "william"},
+   {"go": "oath"}
+  ],
+  "oath": [
+   {"who": "giles", "say": "Sir Thomas, swear that you'll keep this door shut until a judge has spoken, even if one of us asks you to open it.", "to": "thomas"},
+   {"wait": 1.2, "who": "thomas", "shot": "hands", "looks": "down"},
+   {"who": "thomas", "say": "I swear it. I've got nothing else to do with this key now.", "to": "giles"},
+   {"who": "simon", "say": "And what am I to tell the prior, when I come home with two empty wains?", "to": "peter"},
+   {"who": "thomas", "say": "Well, I did ask you to keep it in there. I hope that the judge is quick about it.", "to": "william", "if": ["p6=made"]}
+  ]
+ }
+}

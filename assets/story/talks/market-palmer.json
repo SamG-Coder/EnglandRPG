@@ -44,7 +44,7 @@
    ]}
   ],
   "blow": [
-   {"who": "william-palmer", "say": "I've asked you twice now, in front of all these people.", "to": "william", "shot": "close"}
+   {"who": "william-palmer", "say": "I've asked you twice now, in front of all these people, so nobody can say that I didn't ask.", "to": "william", "shot": "close"}
   ],
   "paid": [
    {"who": "william-palmer", "say": "That's for the barley. She still owes me her work until Martinmas, and I'll say so to anybody who asks.", "to": "william"},

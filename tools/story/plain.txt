@@ -155,6 +155,7 @@ building
 bundle
 buried
 burn
+burned
 burning
 burnt
 bury
@@ -242,6 +243,7 @@ counter
 counting
 country
 county
+course
 cousin
 cover
 crack
@@ -282,6 +284,7 @@ didn't
 die
 died
 dig
+digging
 dirt
 ditch
 doe
@@ -365,6 +368,7 @@ face
 fairly
 faithful
 fall
+fallen
 family
 far
 fare
@@ -376,6 +380,8 @@ fat
 father
 fathom
 fault
+favor
+favour
 february
 fed
 feed
@@ -420,6 +426,7 @@ force
 forgave
 forget
 forgif
+forgive
 forgiven
 forgotten
 form
@@ -433,6 +440,7 @@ free
 freeze
 fresh
 friday
+friend
 friendlier
 friendly
 fright
@@ -477,6 +485,7 @@ grey
 grip
 ground
 grow
+grown
 guard
 guess
 had
@@ -485,6 +494,7 @@ hair
 half
 half-year
 hall
+ham
 hand
 handle
 hang
@@ -766,6 +776,7 @@ notch
 notched
 nothing
 notice
+noticed
 now
 nowhere
 number
@@ -776,6 +787,7 @@ off
 offer
 offered
 often
+older
 once
 one
 only
@@ -821,6 +833,7 @@ percy
 perhap
 pick
 picked
+picture
 piece
 pine
 pitch
@@ -851,6 +864,7 @@ promised
 prop
 proper
 properly
+proud
 psalm
 pull
 pulled
@@ -884,6 +898,7 @@ read
 reading
 ready
 really
+reaped
 reason
 red
 rein
@@ -941,6 +956,7 @@ saying
 scratch
 scream
 sea
+sealed
 sealing
 search
 seat
@@ -987,6 +1003,7 @@ shine
 shining
 ship
 shire
+shod
 shoe
 shoot
 shooting
@@ -1006,6 +1023,7 @@ shouting
 show
 showed
 shower
+showing
 shown
 shut
 shutter
@@ -1142,6 +1160,7 @@ tasted
 taster
 taught
 teach
+team
 tell
 telling
 tenth
@@ -1284,6 +1303,7 @@ welcome
 well
 went
 were
+weren't
 west
 wet
 what
@@ -1302,6 +1322,7 @@ whistle
 white
 who
 who'd
+who'll
 whoa
 whoever
 whole

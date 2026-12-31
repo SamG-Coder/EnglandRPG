@@ -1,0 +1,67 @@
+{
+ "id": "ask-margaret",
+ "arc": "asking",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "She has said that they have to talk about Michaelmas."},
+ "with": "margaret",
+ "days": ["1368-09-18", "1368-10-02"],
+ "comes": 5,
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "Sit down, Will. The lord's court is on the Tuesday after Michaelmas, and you ought to know what they'll ask me there.", "shot": "both"},
+   {"who": "margaret", "say": "I owe him two years of rent. That's thirty-six shillings, and he can take the land back for a good deal less."},
+   {"who": "margaret", "say": "And it's our turn to find somebody who collects his rent. They call him the grave, and if it's short, he pays the rest himself."},
+   {"ask": [{"say": "I thought that was Richard.", "then": "richard"}, {"say": "How much have you got?", "then": "stone"}, {"say": "Can't you say no?", "then": "turn"}]}
+  ],
+  "richard": [
+   {"who": "margaret", "say": "He's done it for nine years, but only because the others paid him to take their turn."},
+   {"go": "stone"}
+  ],
+  "turn": [
+   {"who": "margaret", "say": "Everybody who holds land takes a turn, and I hold land. I've got to find a man for it, or pay somebody."},
+   {"go": "stone"}
+  ],
+  "stone": [
+   {"who": "margaret", "say": "Richard wants five shillings to do it again, and the lord wants forty pence to let him. I've got eight shillings, under that stone."},
+   {"who": "margaret", "say": "But if Richard sees them, he has to take them for the rent that we owe. Then they're gone, and we've still got to find a man.", "hand": "open"},
+   {"ask": [{"say": "And if I pay him out of my own purse?", "then": "purse"}, {"say": "Then I suppose I'll have to do it.", "then": "do"}]}
+  ],
+  "purse": [
+   {"who": "margaret", "say": "It's the same house, Will. As long as we owe the lord anything, Richard can't take a penny from us for himself."},
+   {"go": "want"}
+  ],
+  "do": [
+   {"wait": 1.0, "who": "margaret", "shot": "close"},
+   {"who": "margaret", "say": "I didn't like to ask you for it."},
+   {"go": "want"}
+  ],
+  "want": [
+   {"who": "margaret", "say": "The steward will ask the neighbours if anybody speaks for us. Some of them will want a favour for it, so think about what you say."},
+   {"who": "margaret", "say": "And I want something too. If you do the work for the lord, then he can strike off my two years for it."},
+   {"go": "word"}
+  ],
+  "word": [
+   {"ask": [
+    {"say": "I promise you that they'll be struck off.", "sets": {"p4": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise that. The steward decides it.", "sets": {"p4": "refused"}, "then": "no"},
+    {"say": "What will you tell them about me?", "then": "back"},
+    {"say": "Let me sleep on it.", "leaves": true}
+   ]}
+  ],
+  "back": [
+   {"who": "margaret", "say": "That you came home, and that you've worked every day since. If I've got your word, I'll tell them that too."},
+   {"ask": [
+    {"say": "Then you've got it. They'll be struck off.", "sets": {"p4": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise that. The steward decides it.", "sets": {"p4": "refused"}, "then": "no"}
+   ]}
+  ],
+  "yes": [
+   {"who": "margaret", "say": "Then cut it on a stick and split it, the way your father did. I'll keep the one half, and yours goes up on the beam."}
+  ],
+  "no": [
+   {"wait": 1.2, "who": "margaret", "shot": "close"},
+   {"who": "margaret", "say": "No, I suppose not. I'd sooner hear that from you now than from him on the Tuesday."}
+  ]
+ }
+}

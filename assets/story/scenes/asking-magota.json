@@ -1,0 +1,25 @@
+{
+ "id": "asking-magota",
+ "arc": "asking",
+ "basis": "C",
+ "by": "william",
+ "name": "A word with Magota",
+ "when": ["1368-09-28", 16.0],
+ "until": "1368-10-02",
+ "where": {"place": "wharram", "who": "magota"},
+ "after": [],
+ "if": [],
+ "over": ["ask-magota"],
+ "missed": {"sets": {"p7": "refused"}, "says": "Magota stood at her gate twice and looked for you. Alan wants to know what it was about."},
+ "stands": [],
+ "acts": [],
+ "props": [
+  {"object": "tally-hung-3", "place": "wharram", "at": [-11.34, 14.3, 1.95], "turn": 2, "if": ["p7=made"]}
+ ],
+ "news": [
+  {"id": "kind-alan", "who": ["alan"], "if": ["p7=made"], "days": ["1368-09-29", "1368-10-02"],
+   "say": "My mother gave me the end of the bacon this morning, and she won't say what for. Do you know something?"},
+  {"id": "butts-alan", "who": ["alan"], "if": ["p7=refused"], "days": ["1368-09-29", "1368-10-02"],
+   "say": "My mother doesn't want me to go to the butts any more. What have you two been talking about?"}
+ ]
+}

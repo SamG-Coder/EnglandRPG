@@ -206,7 +206,22 @@ macro_rules! scenes {
     };
 }
 
-const FILES: &[(&str, &str)] = scenes!["market", "threshing", "work"];
+const FILES: &[(&str, &str)] = scenes![
+    "asking-agnes",
+    "asking-magota",
+    "asking-maud",
+    "asking-richard",
+    "asking-thomas",
+    "asking-walter",
+    "asking",
+    "chosen",
+    "evening",
+    "home",
+    "market",
+    "seals",
+    "threshing",
+    "work"
+];
 /// Somebody else has a scene of his own for the tests.
 #[cfg(test)]
 const TRY: &[(&str, &str)] = &[("try", include_str!("scenes/try.json"))];

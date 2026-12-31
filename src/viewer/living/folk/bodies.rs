@@ -75,7 +75,10 @@ impl Village {
         }
         self.asked = 0.;
         let stand = now.parish.who_stands().into_iter().map(|(who, _)| who);
-        let speak = now.parish.who_is_due().flat_map(|talk| talk.cast());
+        let speak = now
+            .parish
+            .who_is_due()
+            .flat_map(|talk| talk.cast().chain(&talk.may));
         self.needed = stand.map(str::to_owned).chain(speak.cloned()).collect();
     }
 

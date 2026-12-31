@@ -754,7 +754,7 @@ fn the_constable_comes_out_of_the_yard() {
             ("henry-rogerson", [-0.82, 3.02]),
         ] {
             let place = [at.into(), (lane - Vec2::from(at)).normalize()];
-            stage.village().brought.push((who.to_owned(), place));
+            stage.village().brought.push((who.to_owned(), place, true));
         }
         stage.draw(1. / 30.);
         let at = stage.view.eye - crate::footing::EYE * Vec3::Z;

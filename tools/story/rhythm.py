@@ -55,12 +55,23 @@ def spoken(line):
 
 
 def ways(talk):
-    """All ways through a talk, each as lines and where an exchange ends."""
+    """All ways through a talk, each as lines and where an exchange ends. Of two lines
+    with opposite conditions only one is on each way."""
     found = []
+    terms = {term for turns in talk["parts"].values() for turn in turns if len(turn.get("if", ())) == 1 for term in turn["if"]}
+    other = lambda term: term.replace("!=", "=") if "!=" in term else term.replace("=", "!=")
+    pairs = {term for term in terms if ">" not in term and "<" not in term and other(term) in terms}
 
-    def go(part, heard, ends, seen):
+    def go(part, heard, ends, seen, begin=0, holds=frozenset()):
         heard, ends = list(heard), list(ends)
-        for turn in talk["parts"][part]:
+        for k, turn in enumerate(talk["parts"][part][begin:], begin + 1):
+            own = [term for term in turn.get("if", ()) if term in pairs]
+            if any(other(term) in holds for term in own):
+                continue
+            for term in own:
+                if term not in holds:
+                    go(part, heard, ends, seen, k - 1, holds | {other(term)})
+                    holds = holds | {term}
             if "say" in turn:
                 heard.append(spoken(turn["say"]))
             elif "ask" in turn:
@@ -68,13 +79,16 @@ def ways(talk):
                 for choice in turn["ask"]:
                     line = [spoken(choice["say"])] if spoken(choice["say"]) else []
                     if choice.get("then") and choice["then"] not in seen:
-                        go(choice["then"], heard + line, ends, seen | {choice["then"]})
+                        go(choice["then"], heard + line, ends, seen | {choice["then"]}, holds=holds)
                     else:
                         found.append((heard + line, [*ends, len(heard) - 1]))
                 return
             elif "go" in turn:
                 if turn["go"] not in seen:
-                    go(turn["go"], heard, ends, seen | {turn["go"]})
+                    go(turn["go"], heard, ends, seen | {turn["go"]}, holds=holds)
+                    if "if" in turn and not own:
+                        # Whoever has not decided so goes on here.
+                        go(part, heard, ends, seen, k, holds)
                     return
         found.append((heard, [*ends, len(heard) - 1]))
 

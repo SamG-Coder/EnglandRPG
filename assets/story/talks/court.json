@@ -1,0 +1,99 @@
+{
+ "id": "court",
+ "arc": "chosen",
+ "basis": "R",
+ "kind": "story",
+ "known": {"why": "Everybody knows the day of the court."},
+ "with": "gilbert",
+ "near": 8,
+ "may": ["thomas-hudson", "margaret", "richard", "walter", "maud", "magota", "thomas", "henry-rogerson"],
+ "days": ["1368-10-03", "1368-10-03"],
+ "hours": [7.5, 12],
+ "comes": 9,
+ "parts": {
+  "start": [
+   {"who": "gilbert", "say": "Margaret Wedow holds two oxgangs, and she's two years behind with her rent. What do the twelve say about that?", "to": "thomas-hudson", "if": ["debt!=paid"], "shot": "wide"},
+   {"who": "gilbert", "say": "Margaret Wedow holds two oxgangs, and it's her turn to find the grave. What do the twelve say about her?", "to": "thomas-hudson", "if": ["debt=paid"], "shot": "wide"},
+   {"wait": 1.8, "who": "thomas-hudson", "shot": "close", "looks": "away"},
+   {"who": "thomas-hudson", "say": "What do we say about her. She always paid when her sons were here to plough. Now she's got one of them back.", "to": "gilbert"},
+   {"who": "gilbert", "say": "One of them, yes. And is there anybody here who'd answer for him, after two years as a soldier?", "to": "thomas-hudson"},
+   {"ask": [{"say": "I'll answer for myself, Master Gilbert.", "then": "self"}, {"say": "(Look round at the others.)", "then": "round"}, {"say": "(Look at your mother.)", "then": "mother"}]}
+  ],
+  "self": [
+   {"who": "gilbert", "say": "I'm sure that you would. I'd like to hear it from somebody else, though.", "to": "william"},
+   {"go": "speak"}
+  ],
+  "round": [
+   {"wait": 1.6, "who": "william", "shot": "wide"},
+   {"go": "speak"}
+  ],
+  "mother": [
+   {"who": "margaret", "say": "He's my son. He'll do the work, and I'll see to it that he does.", "to": "gilbert"},
+   {"go": "speak"}
+  ],
+  "speak": [
+   {"go": "nobody", "if": ["p1!=made", "p2!=made", "p3!=made", "p4!=made", "p5!=made", "p6!=made", "p7!=made"]},
+   {"who": "richard", "say": "I've had the tallies for nine years. I'd give them to him tomorrow, because he's honest and he can count.", "to": "gilbert", "if": ["p5=made"]},
+   {"who": "margaret", "say": "He's given me his word on it, and he's never broken that yet.", "to": "gilbert", "if": ["p4=made"]},
+   {"who": "thomas", "say": "She's paid the church in both of those years, Master Gilbert, and I've got it here in writing if you'd like to see it.", "to": "gilbert", "if": ["p6=made"]},
+   {"who": "magota", "say": "I hold land as well, so I may speak. She's had nobody to plough for two years. Leave her the land, now that she has.", "to": "gilbert", "if": ["p7=made"]},
+   {"who": "henry-rogerson", "say": "One of my reapers says that he's honest, and she's worked beside him for weeks. She couldn't come herself.", "to": "gilbert", "if": ["p1=made"]},
+   {"go": "clash", "if": ["p2=made", "p3=made"]},
+   {"who": "walter", "say": "I've had him on my land since he came home, and he's out there before it's properly light. Give him the year!", "to": "gilbert", "if": ["p2=made"]},
+   {"who": "maud", "say": "I speak for the twelve cottages that have no land, Master Gilbert, and we'd all like to have William for it.", "to": "gilbert", "if": ["p3=made"]},
+   {"go": "verdict"}
+  ],
+  "clash": [
+   {"who": "walter", "say": "I'll speak for him too, because he's promised me something and I believe him.", "to": "gilbert"},
+   {"wait": 1.4, "who": "maud", "shot": "close"},
+   {"who": "maud", "say": "What's that stick on your belt for, Walter? I've got one just like it.", "to": "walter"},
+   {"who": "walter", "say": "It's for some land, and I hope that yours isn't.", "to": "maud"},
+   {"who": "gilbert", "say": "Which land?", "to": "walter"},
+   {"who": "walter", "say": "It's nothing that need trouble the court, Master Gilbert.", "to": "gilbert"},
+   {"wait": 1.4, "who": "walter", "shot": "close"},
+   {"ask": [
+    {"say": "I can explain that, Walter.", "sets": {"voices": "-2", "clash": "seen"}, "then": "silent"},
+    {"say": "(Look at the ground.)", "sets": {"voices": "-2", "clash": "seen"}, "then": "silent"}
+   ]}
+  ],
+  "silent": [
+   {"who": "walter", "say": "I'll say no more about him, for him or against him.", "to": "gilbert"},
+   {"who": "maud", "say": "Then you can leave the cottages out of it as well.", "to": "gilbert"},
+   {"go": "verdict"}
+  ],
+  "nobody": [
+   {"wait": 2.2, "who": "gilbert", "shot": "wide"},
+   {"who": "thomas-hudson", "say": "We've got nothing against Margaret. It's only that he's been back for a month, and nobody here knows what he's like now.", "to": "gilbert"},
+   {"go": "pledge"}
+  ],
+  "verdict": [
+   {"go": "leave", "if": ["voices>=3"]},
+   {"who": "gilbert", "say": "That's not many.", "to": "william"},
+   {"go": "pledge"}
+  ],
+  "leave": [
+   {"who": "gilbert", "say": "That's more than I hear for most. So I won't ask for the forty pence that it costs to put a son in his mother's place.", "to": "william"},
+   {"go": "chosen"}
+  ],
+  "pledge": [
+   {"who": "gilbert", "say": "For a son to do it in his mother's place he needs the lord's leave, and that costs forty pence. Or I take her cow.", "to": "william"},
+   {"ask": [
+    {"say": "(Count out forty pence.)", "pence": -40, "sets": {"leave": "paid"}, "then": "paid"},
+    {"say": "Then you'll have to take the cow.", "sets": {"leave": "cow"}, "then": "cow"}
+   ]}
+  ],
+  "paid": [
+   {"wait": 1.4, "who": "gilbert", "shot": "hands", "looks": "down"},
+   {"who": "gilbert", "say": "Thank you, that saves me leading a cow all the way to Seamer.", "to": "william"},
+   {"go": "chosen"}
+  ],
+  "cow": [
+   {"wait": 1.4, "who": "margaret", "shot": "close", "looks": "down"},
+   {"who": "gilbert", "say": "She'll be looked after. You get her back when you bring me the forty pence.", "to": "margaret"},
+   {"go": "chosen"}
+  ],
+  "chosen": [
+   {"who": "gilbert", "say": "Then William Wedowson is grave of Wharram until next Michaelmas. Come here to me, and I'll tell you what that means.", "to": "william"}
+  ]
+ }
+}

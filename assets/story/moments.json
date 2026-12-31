@@ -68,10 +68,21 @@
      ],
      "wants": "to eat and to be asked nothing",
      "keeps": "the ten shillings, and that Adam asked for a cart"
+    },
+    "cecily": {
+     "does": "has put out four bowls and stays standing",
+     "since": "bound sheaves beside her mother",
+     "state": [
+      "awake",
+      "glad",
+      "watchful"
+     ],
+     "wants": "to look at him",
+     "keeps": "that her mother has lit a candle every Sunday"
     }
    },
    "past": "She has not seen her sons for two years. The last news was that the prince had won in Castile.",
-   "hears": "Cecily, who has put out the bowls and watches both of them"
+   "hears": "nobody else. The shutters are closed"
   },
   "home-margaret": {
    "day": "1368-09-04",
@@ -361,37 +372,36 @@
   "terms": {
    "day": "1368-10-03",
    "hours": [
-    9.0,
-    11.0
+    8.0,
+    12.5
    ],
-   "called": "in the morning, after Mass",
-   "place": "in the hall of the North Manor, before the table with the roll",
-   "weather": "rain since the night, the hall is dark",
-   "before": "The court has just named Margaret's holding for the office. Thomas Hudson looked at Richard before he said it. William has been pushed to the front.",
+   "called": "after the court has spoken",
+   "place": "on the green, beside the table",
+   "weather": "cold and dry",
+   "before": "The court has made William grave for his mother. Or it was held without him, and he comes now.",
    "who": {
     "gilbert": {
-     "does": "turns a leaf and keeps a finger on the line",
-     "since": "rode from Malton in the rain and has a second court in the afternoon",
+     "does": "closes the roll over his finger",
+     "since": "has sat since the early morning",
      "state": [
-      "wet",
-      "patient"
+      "courteous",
+      "tired"
      ],
-     "wants": "the rent, whole and on the day",
-     "keeps": "that he has asked himself why Wharram never falls short"
+     "wants": "a whole rent at Martinmas and no surprises",
+     "keeps": "that he has wondered for years why Wharram never falls short"
     },
     "william": {
-     "does": "stands with his hood in his hand",
-     "since": "has not sown his mother's strips today because of this",
+     "does": "stands on the other side of the table",
+     "since": "was looked at by everybody",
      "state": [
-      "angry",
-      "careful"
+      "tense"
      ],
-     "wants": "that his mother keeps the land",
-     "keeps": "that he does not know what a grave does all year"
+     "wants": "to know what he has let himself in for",
+     "keeps": "that he can neither read nor reckon in Latin"
     }
    },
-   "past": "They have never met. Gilbert knows the family as a line on a roll with a sum beside it.",
-   "hears": "the twelve jurors, Walter Colynson and half of the village along the walls"
+   "past": "The old lord has died. His widow has a third of the rents, and a new lord has the rest.",
+   "hears": "Walter, who stands a few steps off"
   },
   "robert": {
    "day": "1368-11-11",
@@ -1101,6 +1111,507 @@
    },
    "past": "She has never been to York. Her husband sold the wool, and after him nobody.",
    "hears": "Cecily, who wants to hear about the shops"
+  },
+  "ask-margaret": {
+   "day": "1368-09-18",
+   "hours": [
+    17.5,
+    21.5
+   ],
+   "called": "in the evening, after supper",
+   "place": "at the hearth in her house",
+   "weather": "dry, the shutters are still open",
+   "before": "Michaelmas is eleven days off. She has put off this talk since he came home.",
+   "who": {
+    "margaret": {
+     "does": "sits down for once",
+     "since": "baked, washed, gave the neighbours no answer when they asked about the court",
+     "state": [
+      "worried",
+      "resolved"
+     ],
+     "wants": "the land, and her two years struck off",
+     "keeps": "that Walter has asked the steward for it"
+    },
+    "william": {
+     "does": "has eaten and wanted to go to bed",
+     "since": "worked in the fields",
+     "state": [
+      "tired"
+     ],
+     "wants": "to hear how bad it is",
+     "keeps": "that he has no idea what a grave does all year"
+    }
+   },
+   "past": "Her husband died in 1361, and the turn has not come to her holding since.",
+   "hears": "Cecily, who knows which stone it is"
+  },
+  "ask-richard": {
+   "day": "1368-09-19",
+   "hours": [
+    6.5,
+    18.5
+   ],
+   "called": "in the forenoon",
+   "place": "where he counts sheaves or on his strips",
+   "weather": "dry",
+   "before": "Margaret has told William how things stand. Richard has seen him come out of the house.",
+   "who": {
+    "richard": {
+     "does": "puts his tally away before he speaks",
+     "since": "counted sheaves since sunrise",
+     "state": [
+      "tired",
+      "careful"
+     ],
+     "wants": "nobody to lift the cloth behind his bins",
+     "keeps": "that thirteen sacks of seed stand there, and whose rent he pays"
+    },
+    "william": {
+     "does": "has cut a stick in the evening for whoever has his word",
+     "since": "worked for whoever hired him",
+     "state": [
+      "tired",
+      "unsure"
+     ],
+     "wants": "his neighbours' good word and no quarrel",
+     "keeps": "how many he has said yes to"
+    }
+   },
+   "past": "Richard has been grave for nine years. He spoke to William first when he came home.",
+   "hears": "nobody, he has made sure of that"
+  },
+  "ask-walter": {
+   "day": "1368-09-20",
+   "hours": [
+    6.5,
+    18.5
+   ],
+   "called": "between two loads",
+   "place": "at the end of his strips",
+   "weather": "dry, windy",
+   "before": "The last of Margaret's corn has been shared out.",
+   "who": {
+    "walter": {
+     "does": "shouts something to his ploughman first",
+     "since": "reaped since sunrise",
+     "state": [
+      "busy",
+      "in a good mood"
+     ],
+     "wants": "six oxgangs at half the rent",
+     "keeps": "that he asked Master Gilbert for Margaret's land at Lammas, until it slips out"
+    },
+    "william": {
+     "does": "has cut a stick in the evening for whoever has his word",
+     "since": "worked for whoever hired him",
+     "state": [
+      "tired",
+      "unsure"
+     ],
+     "wants": "his neighbours' good word and no quarrel",
+     "keeps": "how many he has said yes to"
+    }
+   },
+   "past": "Walter ploughed and sowed Margaret's strips for half of the crop.",
+   "hears": "Robert Perysman, who pretends to look at a hoof"
+  },
+  "ask-maud": {
+   "day": "1368-09-22",
+   "hours": [
+    6.0,
+    18.5
+   ],
+   "called": "while the bread is in",
+   "place": "before the common oven",
+   "weather": "dry, smoke hangs over the lane",
+   "before": "The cottagers have talked about it at the oven the whole week.",
+   "who": {
+    "maud": {
+     "does": "leans on the peel",
+     "since": "fired the oven before it was light",
+     "state": [
+      "hot",
+      "determined"
+     ],
+     "wants": "something to dig, and grass for one cow to each cottage",
+     "keeps": "that she heard thirty rents counted at Whitsun"
+    },
+    "william": {
+     "does": "has cut a stick in the evening for whoever has his word",
+     "since": "worked for whoever hired him",
+     "state": [
+      "tired",
+      "unsure"
+     ],
+     "wants": "his neighbours' good word and no quarrel",
+     "keeps": "how many he has said yes to"
+    }
+   },
+   "past": "Twelve households have a cottage and no land. Maud speaks for them because she is not afraid of Walter.",
+   "hears": "three women who wait for their loaves"
+  },
+  "ask-thomas": {
+   "day": "1368-09-24",
+   "hours": [
+    10.0,
+    17.0
+   ],
+   "called": "on Sunday after mass",
+   "place": "in the churchyard",
+   "weather": "mild, the leaves are turning",
+   "before": "A letter has come for Sir Thomas on Friday. He has read it four times.",
+   "who": {
+    "thomas": {
+     "does": "still has the stole over his arm",
+     "since": "said mass and forgot a line of it",
+     "state": [
+      "worried"
+     ],
+     "wants": "the corn to stay where it is until a judge has spoken",
+     "keeps": "that both parties have written to him, and that one of the hands is that of a boy he learned his letters with"
+    },
+    "william": {
+     "does": "has cut a stick in the evening for whoever has his word",
+     "since": "worked for whoever hired him",
+     "state": [
+      "tired",
+      "unsure"
+     ],
+     "wants": "his neighbours' good word and no quarrel",
+     "keeps": "how many he has said yes to"
+    }
+   },
+   "past": "The king had the manor taken into his hand, because it changed owners without his leave. The prior of Haltemprice has bought the church.",
+   "hears": "people who stand about and talk of the weather"
+  },
+  "ask-agnes": {
+   "day": "1368-09-25",
+   "hours": [
+    16.0,
+    19.5
+   ],
+   "called": "at dusk, when the reapers go home",
+   "place": "in the lane at the north end",
+   "weather": "clear and cold",
+   "before": "John Carter has come back from Malton with news.",
+   "who": {
+    "agnes": {
+     "does": "has her bundle under her arm though she is not going anywhere",
+     "since": "reaped the last of the barley",
+     "state": [
+      "cold",
+      "watchful"
+     ],
+     "wants": "his word that nobody hands her over",
+     "keeps": "that she has thought of leaving tonight"
+    },
+    "william": {
+     "does": "has cut a stick in the evening for whoever has his word",
+     "since": "worked for whoever hired him",
+     "state": [
+      "tired",
+      "unsure"
+     ],
+     "wants": "his neighbours' good word and no quarrel",
+     "keeps": "how many he has said yes to"
+    }
+   },
+   "past": "Whatever he said at York, she has been careful with him since.",
+   "hears": "nobody, the houses here are empty"
+  },
+  "ask-magota": {
+   "day": "1368-09-28",
+   "hours": [
+    7.0,
+    19.0
+   ],
+   "called": "on the eve of Michaelmas",
+   "place": "at her gate",
+   "weather": "grey, a few drops",
+   "before": "She has heard from John Carter whom he had on his cart.",
+   "who": {
+    "magota": {
+     "does": "holds the gate and does not open it",
+     "since": "milked, made cheese, looked three times whether Alan was in the barn",
+     "state": [
+      "anxious"
+     ],
+     "wants": "his word that Alan stays at home",
+     "keeps": "that she carried Stephen on her hip when he was a baby"
+    },
+    "william": {
+     "does": "has cut a stick in the evening for whoever has his word",
+     "since": "worked for whoever hired him",
+     "state": [
+      "tired",
+      "unsure"
+     ],
+     "wants": "his neighbours' good word and no quarrel",
+     "keeps": "how many he has said yes to"
+    }
+   },
+   "past": "She lost her husband in 1361, in the same week as Margaret. Alan is her only child.",
+   "hears": "Alan is threshing behind the house"
+  },
+  "court": {
+   "day": "1368-10-03",
+   "hours": [
+    7.8,
+    11.5
+   ],
+   "called": "in the forenoon, after the cocks and the first bread",
+   "place": "on the green, before Master Gilbert's table",
+   "weather": "cold and dry, breath in the air",
+   "before": "The steward has gone through two fines and a quarrel about a hedge. Now it is Margaret's turn.",
+   "who": {
+    "gilbert": {
+     "does": "sits behind a small table with the roll before him",
+     "since": "rode over from Malton before it was light",
+     "state": [
+      "courteous",
+      "cold"
+     ],
+     "wants": "the office filled and the rent safe",
+     "keeps": "that Walter Colynson has asked him for this land"
+    },
+    "thomas-hudson": {
+     "does": "turns his hood in his hands and looks at Richard",
+     "since": "has thought about his sentence since Sunday",
+     "state": [
+      "uneasy"
+     ],
+     "wants": "to say nothing wrong",
+     "keeps": "that the twelve swore at midsummer to a list that was not true"
+    },
+    "margaret": {
+     "does": "stands before the table with her sleeves down",
+     "since": "up since before it was light, has eaten nothing",
+     "state": [
+      "afraid"
+     ],
+     "wants": "her land",
+     "keeps": "how much lies under the stone"
+    },
+    "william": {
+     "does": "stands behind her",
+     "since": "slept badly",
+     "state": [
+      "tense"
+     ],
+     "wants": "to get through it",
+     "keeps": "how many of those round him have his word, and for what"
+    }
+   },
+   "past": "Whoever has William's word has said that he would speak. Whoever has not is standing there too.",
+   "hears": "the whole village"
+  },
+  "tallies": {
+   "day": "1368-10-03",
+   "hours": [
+    8.5,
+    18.0
+   ],
+   "called": "when people go back to work",
+   "place": "at the edge of the green",
+   "weather": "cold and dry",
+   "before": "Master Gilbert has sent him to Richard for the tallies.",
+   "who": {
+    "richard": {
+     "does": "holds one bundle in his hand and has another one under his arm",
+     "since": "stood through the court",
+     "state": [
+      "tired",
+      "relieved"
+     ],
+     "wants": "to hand over what is the lord's and no more",
+     "keeps": "what the second bundle is"
+    },
+    "william": {
+     "does": "holds out his hand",
+     "since": "has just been made grave",
+     "state": [
+      "uneasy"
+     ],
+     "wants": "to know how it is done",
+     "keeps": "what he has promised to others"
+    }
+   },
+   "past": "Richard has cut these sticks himself, nine years long.",
+   "hears": "people who go past and look the other way"
+  },
+  "tallies-late": {
+   "day": "1368-10-05",
+   "hours": [
+    7.0,
+    18.5
+   ],
+   "called": "on the day after the steward has left",
+   "place": "where Richard works",
+   "weather": "cold and dry",
+   "before": "The court was held, and nobody could find William. Richard has carried the bundle about with him since.",
+   "who": {
+    "richard": {
+     "does": "has the bundle under his arm",
+     "since": "sowed since sunrise",
+     "state": [
+      "tired",
+      "a little angry"
+     ],
+     "wants": "to be rid of the sticks",
+     "keeps": "that he spoke for Margaret because nobody else could say where William was"
+    },
+    "william": {
+     "does": "has come at last",
+     "since": "was somewhere else",
+     "state": [
+      "ashamed"
+     ],
+     "wants": "to hear what happened without him",
+     "keeps": "where he was"
+    }
+   },
+   "past": "Master Gilbert has gone on to his next court.",
+   "hears": "nobody"
+  },
+  "seals": {
+   "day": "1368-10-03",
+   "hours": [
+    13.0,
+    17.0
+   ],
+   "called": "in the afternoon",
+   "place": "before the south door of the tithe barn",
+   "weather": "grey, the wind gets up",
+   "before": "Three strangers have come to the barn within an hour of each other. Two of them have wax with them.",
+   "who": {
+    "peter": {
+     "does": "holds a stick of wax over a candle",
+     "since": "rode from Driffield since the morning",
+     "state": [
+      "busy"
+     ],
+     "wants": "the king's seal on the door and a list with a mark under it",
+     "keeps": "that he learned his letters beside Sir Thomas"
+    },
+    "giles": {
+     "does": "leans on his stick and has everything said to him twice",
+     "since": "came from Weaverthorpe on a slow mare",
+     "state": [
+      "patient",
+      "suspicious"
+     ],
+     "wants": "to find every sheaf where he left it",
+     "keeps": "that four of nine barns were empty when he came back in 1361"
+    },
+    "simon": {
+     "does": "walks up and down before two empty wains",
+     "since": "on the road since yesterday",
+     "state": [
+      "angry",
+      "hurried"
+     ],
+     "wants": "the corn that his prior has paid for",
+     "keeps": "how much the priory owes"
+    },
+    "thomas": {
+     "does": "holds the key with both hands",
+     "since": "had a letter from each of them",
+     "state": [
+      "unhappy"
+     ],
+     "wants": "nobody to touch the corn",
+     "keeps": "that his wage is in there"
+    },
+    "william": {
+     "does": "has been called for, because the grave is needed",
+     "since": "grave since this morning",
+     "state": [
+      "tired"
+     ],
+     "wants": "to do nothing wrong on the first day",
+     "keeps": "that sixteen sacks stand at the back, if he has counted them"
+    }
+   },
+   "past": "The barn belongs to the manor. The corn in it is the tenth sheaf of five townships.",
+   "hears": "half the village, at a distance"
+  },
+  "evening": {
+   "day": "1368-10-03",
+   "hours": [
+    18.0,
+    21.5
+   ],
+   "called": "in the evening, by the fire",
+   "place": "at the hearth in her house",
+   "weather": "cold, wind in the thatch",
+   "before": "He has hung Richard's bundle on the beam. It has been a long day for all three of them.",
+   "who": {
+    "margaret": {
+     "does": "puts the pot on the table",
+     "since": "baked, stood at the court, washed",
+     "state": [
+      "worn out"
+     ],
+     "wants": "her children at the table",
+     "keeps": "that she knows how many hearths are cold"
+    },
+    "cecily": {
+     "does": "puts out the bowls",
+     "since": "carried water, stood at the court",
+     "state": [
+      "awake"
+     ],
+     "wants": "to know what a grave does",
+     "keeps": "that she has counted fires today"
+    },
+    "william": {
+     "does": "stands under the beam",
+     "since": "grave since this morning",
+     "state": [
+      "tired"
+     ],
+     "wants": "to eat and to be asked nothing",
+     "keeps": "what he has promised to whom"
+    }
+   },
+   "past": "On the first evening she put out four bowls, and she has done it every evening since.",
+   "hears": "nobody"
+  },
+  "home-cecily": {
+   "day": "1368-09-05",
+   "hours": [
+    6.0,
+    21.0
+   ],
+   "called": "the first time that their mother is out of hearing",
+   "place": "in the yard before the house",
+   "weather": "dry",
+   "before": "She has lain awake and has heard what William told their mother about Adam.",
+   "who": {
+    "cecily": {
+     "does": "wrings out a cloth and does not look up at first",
+     "since": "up since before it was light, fetched water",
+     "state": [
+      "awake",
+      "careful"
+     ],
+     "wants": "to know more than her mother was told",
+     "keeps": "that she has wanted to go into service at Malton since the spring"
+    },
+    "william": {
+     "does": "is on his way out",
+     "since": "slept badly",
+     "state": [
+      "tired",
+      "ashamed"
+     ],
+     "wants": "to have said enough about it",
+     "keeps": "the ten shillings, and that Adam asked for a cart"
+    }
+   },
+   "past": "She was sixteen when her brothers went. She has been the only one at home with their mother since.",
+   "hears": "nobody. Margaret is at the oven"
   }
  },
  "street": {
