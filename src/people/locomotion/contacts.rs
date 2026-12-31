@@ -95,16 +95,36 @@ impl Patch {
     }
 }
 
+/// The shortest steps on which he goes, as in the houses of a town, whose
+/// stairs are as steep as a ladder, in metres.
+const SHORT: f32 = 0.14;
+
 /// How long the steps of a stair along his way are and how much each one
 /// rises, in metres, below zero if it leads down. One edge alone makes none,
 /// and neither does a steep bank.
 pub(crate) fn treads(centre: Vec2, way: Vec2, ground: &impl Fn(Vec2) -> f32) -> Option<[f32; 2]> {
-    const APART: f32 = 0.08;
-    let at = |i: i32| ground(centre + i as f32 * APART * way);
-    let (mut last, mut edges) = (at(-7), [0f32; 2]);
+    // Two edges in a row look like one if a step is hardly longer than the
+    // distance from one place to the next.
+    measured(centre, way, ground, 0.08).unwrap_or_else(|| {
+        let near = measured(centre, way, ground, 0.05);
+        near.flatten()
+    })
+}
+
+/// The same with places so far apart. None if there are edges that make no
+/// stair.
+fn measured(
+    centre: Vec2,
+    way: Vec2,
+    ground: &impl Fn(Vec2) -> f32,
+    apart: f32,
+) -> Option<Option<[f32; 2]>> {
+    let at = |i: i32| ground(centre + i as f32 * apart * way);
+    let [first, end] = [0.56, 0.80].map(|far: f32| (far / apart).round() as i32);
+    let (mut last, mut edges) = (at(-first), [0f32; 2]);
     let (mut rises, mut count) = (0f32, 0);
     let mut within = [0f32; 2];
-    for i in -6..=10 {
+    for i in 1 - first..=end {
         let z = at(i);
         let rise = z - last;
         last = z;
@@ -124,8 +144,8 @@ pub(crate) fn treads(centre: Vec2, way: Vec2, ground: &impl Fn(Vec2) -> f32) -> 
             (rises, count) = (high, count + 1);
         }
     }
-    let long = APART * (edges[1] - edges[0]) / (count - 1).max(1) as f32;
-    (count > 1 && (0.2..0.5).contains(&long)).then_some([long, rises])
+    let long = apart * (edges[1] - edges[0]) / (count - 1).max(1) as f32;
+    Some((count > 1 && (SHORT..0.5).contains(&long)).then_some([long, rises]))
 }
 
 /// How far along his `way` a boot comes down from where the stride alone would
@@ -1005,11 +1025,11 @@ impl Pace {
         [stair.long, stair.rise] = steps.unwrap_or([stair.long, stair.rise]);
         stair.share += (f32::from(u8::from(steps.is_some())) - stair.share) * gain(dt, 9.);
         // He takes them one by one, however fast he goes.
-        let single = speed / stair.long.max(0.2);
+        let single = speed / stair.long.max(SHORT);
         // A boot that has to come down farther on takes longer, until each
         // one meets its step.
         let farther = feet.iter().find_map(|f| f.swing).map_or(0., |s| s.onto);
-        let keeps = (1. - 0.6 * farther / stair.long.max(0.2)).clamp(0.6, 1.4);
+        let keeps = (1. - 0.6 * farther / stair.long.max(SHORT)).clamp(0.6, 1.4);
         let paced = (single * keeps).max(1.4);
         let stair = self.stair;
         let paced = free.rate + (paced - free.rate) * stair.share;

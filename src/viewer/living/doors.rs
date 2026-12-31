@@ -129,7 +129,7 @@ struct Turns {
 }
 
 #[derive(Default)]
-pub(super) struct Doors {
+pub(in crate::viewer) struct Doors {
     all: Vec<Leaf>,
     near: HashMap<IVec2, Vec<usize>>,
     /// The parts that can turn, by the name of their leaf, and which of them do.
@@ -257,6 +257,38 @@ impl Doors {
         all.min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 
+    /// He has gone on to there, on the floor that he has under him then. Gives
+    /// back how far he went.
+    pub fn climbs(&mut self, floor: &mut Footing, eye: Vec3) -> Vec2 {
+        let at = eye.truncate();
+        let went = self.last.replace(at).map_or(Vec2::ZERO, |last| at - last);
+        self.rises(floor, eye, went);
+        went
+    }
+
+    #[cfg(test)]
+    pub fn lofts(&self) -> &[Arc<Loft>] {
+        &self.lofts
+    }
+
+    /// He is somewhere else at once.
+    #[cfg(test)]
+    pub fn leaves(&mut self) {
+        self.last = None;
+    }
+
+    /// Only these stairs, without a door.
+    #[cfg(test)]
+    pub fn with(lofts: Vec<Loft>) -> Self {
+        let mut it = Self::default();
+        for loft in lofts {
+            let here = it.stairs.entry(square(loft.at.into())).or_default();
+            here.push(it.lofts.len());
+            it.lofts.push(Arc::new(loft));
+        }
+        it
+    }
+
     /// He goes up and down the stairs of a house. From the first step on the
     /// floor under him is that of the stairs or of the room above.
     fn rises(&self, floor: &mut Footing, eye: Vec3, went: Vec2) {
@@ -278,6 +310,8 @@ impl Doors {
                 floor.aloft = Some(loft.takes(at, On::Stairs));
             } else if loft.holds(eye) {
                 floor.aloft = Some(loft.takes(at, On::Boards));
+            } else if loft.minds(eye) {
+                floor.aloft = Some(loft.takes(at, On::Foot));
             } else {
                 continue;
             }
@@ -296,7 +330,8 @@ impl Doors {
 
 impl System for Doors {
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        let door = (!now.fights()).then(|| self.before(now)).flatten();
+        let free = !now.fights() && !now.floor.is_aloft();
+        let door = free.then(|| self.before(now)).flatten();
         let offer = |i: usize| {
             let it = &self.all[i];
             Offer {
@@ -324,12 +359,11 @@ impl System for Doors {
             return Ok(());
         }
         let at = now.view.eye.truncate();
-        let went = self.last.replace(at).map_or(Vec2::ZERO, |last| at - last);
+        let went = self.climbs(now.floor, now.view.eye);
         self.rests = (self.rests - now.dt).max(0.);
-        self.rises(now.floor, now.view.eye, went);
         // Whoever walks straight at a door pushes it open.
         let walks = now.dt > 0. && went.length() < 1. && went.length() > WALKS * now.dt;
-        if walks && self.rests == 0. {
+        if walks && self.rests == 0. && !now.floor.is_aloft() {
             let way = went.normalize_or_zero();
             let before = self.around(at, PUSHES).find(|&i| {
                 let to = self.all[i].middle() - at;
@@ -493,13 +527,18 @@ mod tests {
         let mut floor = Footing::new(&scene).unwrap();
         let mut doors = Doors::default();
         doors.settle(&scene);
-        let mut shut = vec![];
+        let (mut shut, mut away) = (vec![], 0);
         for i in 0..doors.all.len() {
             let it = &doors.all[i];
             if it.door.barred {
                 continue;
             }
             let [out, within] = [-1.2, 0.95].map(|far| it.middle() + far * it.inward);
+            // Behind the wall of a closed yard nobody gets to it.
+            if floor.nearest(out).is_none() {
+                away += 1;
+                continue;
+            }
             let start = floor.step(out.extend(0.), Vec3::ZERO);
             let end = walks(&mut doors, &mut floor, start, within, 4.);
             // Something may stand near the door, but he is inside.
@@ -510,13 +549,18 @@ mod tests {
             floor.aloft = None;
         }
         println!(
-            "{} doors, he does not come through {shut:?}",
+            "{} doors, {away} where nobody gets, he does not come through {shut:?}",
             doors.all.len()
         );
         let mut below = vec![];
+        away = 0;
         for loft in doors.lofts.clone() {
             let [foot, top, aside] = loft.way();
             floor.aloft = None;
+            if floor.nearest(foot).is_none() {
+                away += 1;
+                continue;
+            }
             let start = floor.step(foot.extend(0.), Vec3::ZERO);
             let up = walks(&mut doors, &mut floor, start, top, 6.);
             let on = walks(&mut doors, &mut floor, up, aside, 2.);
@@ -532,7 +576,10 @@ mod tests {
                 below.push((loft.at, start, up, on, down));
             }
         }
-        println!("{} stairs, he does not climb {below:?}", doors.lofts.len());
+        println!(
+            "{} stairs, {away} where nobody gets, he does not climb {below:?}",
+            doors.lofts.len()
+        );
         assert!(shut.is_empty() && below.is_empty());
     }
 }

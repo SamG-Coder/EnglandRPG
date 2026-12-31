@@ -21,8 +21,12 @@ const RINGS: [f32; 2] = [0.02, 1.1];
 /// How fast one takes the steps of a stair, up and down, at a walk and at a
 /// run, in metres a second along the ground.
 const STAIRS: [[f32; 2]; 2] = [[0.72, 0.85], [1.05, 1.25]];
-/// And no more than so many steps in a second.
-const QUICK: f32 = 4.2;
+/// And no more than so many steps in a second at a walk and at a run. On one
+/// as steep as a ladder a walk is slower still, by so many for each metre that
+/// it rises on a metre beyond the usual.
+const QUICK: [f32; 2] = [3., 4.2];
+const USUAL: f32 = 0.6;
+const SLOWER: f32 = 1.8;
 /// Whoever is faster than this runs, in metres a second.
 const RUNS: f32 = 2.5;
 
@@ -559,7 +563,9 @@ impl Footing {
             return None;
         }
         let [long, rise] = treads(at, way, &|p| self.ground_height(p))?;
-        Some(STAIRS[usize::from(runs)][usize::from(rise < 0.)].min(QUICK * long))
+        let steep = (rise.abs() / long - USUAL).clamp(0., 0.45);
+        let quick = QUICK[usize::from(runs)] - SLOWER * steep;
+        Some(STAIRS[usize::from(runs)][usize::from(rise < 0.)].min(quick * long))
     }
 
     /// How fast somebody goes here who would go like this on level ground.

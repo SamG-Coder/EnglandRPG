@@ -24,7 +24,7 @@ use std::path::PathBuf;
 pub(super) mod crossing;
 mod debt;
 mod doom;
-mod doors;
+pub(super) mod doors;
 mod dress;
 mod eat;
 mod fight;

@@ -112,6 +112,8 @@ An inn is one house. The others have to be entered by the thousand, so what is i
 
 **The room above.** The map of heights has one level at every point, and in a house that is the hall. `site.lofts` gives the stairs of each house and the chamber over them: how high its boards lie, its walls, the opening, and what stands there. When the player steps onto the first tread, [lofts.rs](../../src/footing/lofts.rs) gives him a floor of his own. Within 1.7 m of him the ground is that of the steps or of the boards, and only the rail, the walls and the furniture up there stop him. Everybody else, and everything farther away, stays on the ground. He comes off the stairs over the landing, which has no rail. If he loads a game that he left up there he is up there again.
 
+The lens knows that floor as well. It stays out of the wood of the steps, out of the floor between the hall and the chamber, and within the walls and under the beams of the chamber (`Loft::lets`). When his head goes through the opening it comes closer, so that the edge of the floor does not hide him. Whoever is above gets no answer from the doors below. Stairs with steps shorter than 15.5 cm would be a ladder against the wall, and are boarded in (`within.LADDER`).
+
 `within.chamber` draws that room into the front, with its boards, its rail and the rafters. `household.Chamber` furnishes it. Behind the windows of the storeys above stand the cards that shine after dark. In the chamber such a card lies on its back wall.
 
 A house with a ground floor of stone has the same rooms. `House.masonry` leaves the doorway and the windows open in its wall, and `within.Plan` lines it from inside.

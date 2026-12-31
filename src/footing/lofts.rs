@@ -32,9 +32,12 @@ pub struct Loft {
     pub solids: Vec<[f32; 4]>,
 }
 
-/// He is on the stairs, or in the room above.
+/// He is before the first step, on the stairs, or in the room above.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum On {
+    /// He is still on the ground and is stopped by what stops everybody. Only
+    /// his boots know already where the steps are.
+    Foot,
     Stairs,
     Boards,
 }
@@ -54,9 +57,17 @@ const NEAR: f32 = 1.7;
 /// from it he is off them again, in metres.
 const COMES: f32 = 0.50;
 const GOES: f32 = 0.56;
+/// So far away from the first step his boots begin to mind it.
+const MINDS: f32 = 1.4;
 /// So far beside the opening he is in the room, and so near to it on the stairs.
 const LEAVES: f32 = 0.30;
 const ENTERS: f32 = 0.18;
+/// How thick the floor between the hall and the room is with its joists.
+const FLOOR: f32 = 0.30;
+/// So far the lens stays from the walls of the room above.
+const POSTS: f32 = 0.05;
+/// So high over the boards the beams of the next floor or of the roof begin.
+const BEAMS: f32 = 1.90;
 /// Half the thickness of a rail or a wall.
 const THIN: f32 = 0.03;
 
@@ -67,7 +78,7 @@ impl Loft {
 
     /// How far up the stairs a point lies, from the first step on, and how far
     /// beside their middle, towards the back of the house.
-    fn along(&self, p: Vec2) -> Vec2 {
+    pub(crate) fn along(&self, p: Vec2) -> Vec2 {
         let q = self.local(p);
         let [x0, y0, x1, y1] = self.stairs;
         let s = if self.east { q.x - x0 } else { x1 - q.x };
@@ -174,12 +185,73 @@ impl Loft {
         straight && (-COMES..0.1).contains(&q.x) && q.y.abs() < self.half() - 0.1
     }
 
+    /// He is before the first step, so near that his boots have to know of it.
+    pub fn minds(&self, eye: Vec3) -> bool {
+        let q = self.along(eye.truncate());
+        let level = (eye.z - EYE - self.foot).abs() < 0.4;
+        level && (-MINDS..0.).contains(&q.x) && q.y.abs() < self.half() + 0.4
+    }
+
     /// Whether somebody whose eyes are so high stands in the room above.
     pub fn holds(&self, eye: Vec3) -> bool {
         let q = self.local(eye.truncate());
         let [a, b, c, d] = self.room;
         let inside = (a..c).contains(&q.x) && (b..d).contains(&q.y);
         inside && (eye.z - EYE - self.level).abs() < 0.4
+    }
+
+    /// Whether the lens could be there, with so much room around it: not under
+    /// the steps, in the floor between the hall and the room above, in the
+    /// walls of that room or among the beams over it.
+    pub(crate) fn lets(&self, p: Vec3, room: f32) -> bool {
+        let (at, q) = (self.local(p.truncate()), self.along(p.truncate()));
+        let [a, b, c, d] = self.room;
+        let within = (a - 0.3..c + 0.3).contains(&at.x) && (b - 0.3..d + 0.3).contains(&at.y);
+        if !within {
+            return true;
+        }
+        if p.z + room > self.level + BEAMS {
+            return false;
+        }
+        // Posts stand out from the walls of the room.
+        let off = POSTS + room;
+        let [a, b, c, d] = [a + off, b + off, c - off, d - off];
+        if p.z > self.level && !((a..c).contains(&at.x) && (b..d).contains(&at.y)) {
+            return false;
+        }
+        let beside = q.y.abs();
+        let over = (-room..self.long() + 0.1).contains(&q.x) && beside < self.half() + 0.05;
+        if over && p.z < self.step(q.x, true) + room + 0.05 {
+            return false;
+        }
+        let open = (0.5 * room..self.long()).contains(&q.x) && beside < self.half() - 0.5 * room;
+        open || !(self.level - FLOOR - room..self.level + room).contains(&p.z)
+    }
+
+    /// How far the lens gets on this way, in metres.
+    fn reach(&self, from: Vec3, to: Vec3, room: f32) -> f32 {
+        const APART: f32 = 0.04;
+        let far = from.distance(to);
+        let parts = (far / APART).ceil().max(1.) as usize;
+        let mut free = false;
+        for i in 0..=parts {
+            let share = i as f32 / parts as f32;
+            let lets = self.lets(from.lerp(to, share), room);
+            if free && !lets {
+                return far * (i - 1) as f32 / parts as f32;
+            }
+            free |= lets;
+        }
+        far
+    }
+
+    /// Whether this lies within the walls round the stairs and the room, or in
+    /// the hall before the first step.
+    #[cfg(test)]
+    pub fn shelters(&self, p: Vec2) -> bool {
+        let q = self.local(p);
+        let [a, b, c, d] = self.room;
+        (a - 0.1..c + 0.1).contains(&q.x) && (b - 0.1..d + 0.1).contains(&q.y)
     }
 
     /// Before the first step, on the landing, and beside it in the room.
@@ -209,6 +281,11 @@ impl Loft {
 }
 
 impl Aloft {
+    #[cfg(test)]
+    pub fn on(&self) -> On {
+        self.on
+    }
+
     /// He has gone on to there. None when he is back on the ground.
     pub fn goes_on(mut self, at: Vec2) -> Option<Self> {
         let it = &self.loft;
@@ -225,7 +302,7 @@ impl Aloft {
             _ => {}
         }
         self.at = at;
-        Some(self)
+        (self.on != On::Foot).then_some(self)
     }
 
     fn height(&self, p: Vec2, even: bool) -> Option<f32> {
@@ -235,6 +312,10 @@ impl Aloft {
         let it = &self.loft;
         let q = it.along(p);
         match self.on {
+            On::Foot => {
+                let on = (0.0..it.flight()).contains(&q.x) && q.y.abs() < it.half();
+                on.then(|| it.step(q.x, even))
+            }
             On::Boards => Some(it.level),
             On::Stairs if q.y.abs() < it.half() + 0.12 => Some(it.step(q.x, even)),
             On::Stairs => (q.x > it.flight() - 0.2).then_some(it.level),
@@ -256,14 +337,32 @@ impl Footing {
         self.aloft.as_ref().and_then(|it| it.height(p, even))
     }
 
+    /// He is on the stairs of a house or above them, and what is below is out of
+    /// his reach.
+    pub(crate) fn is_aloft(&self) -> bool {
+        self.aloft.as_ref().is_some_and(|it| it.on != On::Foot)
+    }
+
+    /// How far the lens gets on this way before the stairs that are near him or
+    /// the floor over the hall.
+    pub(super) fn lens_reach(&self, from: Vec3, to: Vec3, room: f32) -> f32 {
+        let far = from.distance(to);
+        (self.aloft.as_ref()).map_or(far, |it| it.loft.reach(from, to, room))
+    }
+
+    /// He is on the stairs of a house and has the rail and the wall beside him.
+    pub(crate) fn railed(&self) -> bool {
+        self.aloft.as_ref().is_some_and(|it| it.on == On::Stairs)
+    }
+
     /// What stops him there, if he is not on the ground.
     pub(super) fn above(&self, p: Vec2) -> Option<&[Obstacle]> {
-        let it = self.aloft.as_ref()?;
+        let it = self.aloft.as_ref().filter(|it| it.on != On::Foot)?;
         (p.distance(it.at) < NEAR).then(|| it.solids())
     }
 
     pub(super) fn clear_above(&self, p: Vec2) -> Option<bool> {
-        let it = self.aloft.as_ref()?;
+        let it = self.aloft.as_ref().filter(|it| it.on != On::Foot)?;
         (p.distance(it.at) < NEAR).then(|| it.is_clear(p))
     }
 }
