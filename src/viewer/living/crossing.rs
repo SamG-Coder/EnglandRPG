@@ -148,6 +148,10 @@ impl Living {
             let theirs = &mut from.systems.folk;
             (self.systems.folk).takes_over(theirs, &route.driver, by, floor);
             self.parish.hidden.remove(&route.driver);
+            if let Some(it) = self.parish.folk.get_mut(&route.driver) {
+                // Whoever has spoken to her there did so before she came.
+                it.called = None;
+            }
         }
         for route in &all.routes {
             // Where they came from he is seen no more.

@@ -161,6 +161,34 @@ fn she_takes_him_over_the_mounth_to_the_gate_of_the_castle() {
 }
 
 #[test]
+fn she_takes_him_home_over_the_mounth_to_the_tay() {
+    let mut it = beside(Place::Urquhart, 8.);
+    let hint = it.living.hint();
+    assert_eq!(hint, "X   Ride to the Tay with Bethoc for 1s");
+    assert!(it.press(K::KeyX));
+    it.run(60., 45.);
+    assert!(it.living.parish.haul("mounth").unwrap().goes);
+    follows(&it);
+    goes_over(&mut it, 60.);
+    goes_over(&mut it, 60.);
+    let long = Route::of("mounth").unwrap().leg(2).long();
+    is_so_far(&mut it, long - 16.);
+    it.run(60., 60.);
+    let haul = it.living.parish.haul("mounth").unwrap();
+    assert!(haul.leg == 3 && haul.goes, "{haul:?}");
+    goes_over(&mut it, 60.);
+    follows(&it);
+    let long = Route::of("mounth").unwrap().leg(3).long();
+    is_so_far(&mut it, long - 16.);
+    it.run(60., 24.);
+    assert!(it.press(K::KeyX));
+    it.run(60., 6.);
+    let parish = &it.living.parish;
+    assert!(parish.mounted.is_none() && parish.rope.is_none() && parish.paid.is_none());
+    assert_eq!((parish.place, parish.days_owed()), (Place::Tay, 11));
+}
+
+#[test]
 fn he_sleeps_in_the_saddle_until_they_are_nearly_there() {
     let mut it = beside(Place::Tay, 8.);
     assert!(it.press(K::KeyX));
@@ -186,6 +214,25 @@ fn he_sleeps_in_the_saddle_until_they_are_nearly_there() {
     assert_eq!(there.living.parish.days_owed(), 4);
     follows(&there);
     assert!(there.living.parish.haul("mounth").unwrap().goes);
+}
+
+#[test]
+fn whoever_falls_asleep_on_the_pass_wakes_up_behind_her_at_the_hut() {
+    let mut it = beside(Place::Tay, 8.);
+    assert!(it.press(K::KeyX));
+    it.run(60., 40.);
+    goes_over(&mut it, 60.);
+    let from = it.at(0);
+    assert!(it.press(K::KeyT));
+    it.run(60., 20.);
+    let parish = &it.living.parish;
+    assert!(parish.place == Place::Mounth && !parish.paid.as_ref().unwrap().sleeps);
+    let left = Route::of("mounth").unwrap().leg(0).long() - parish.haul("mounth").unwrap().gone;
+    assert!((10. ..60.).contains(&left), "{left}");
+    assert!(it.at(0).distance(from) > 60.);
+    let saddle = pony(&it, HIS).point("seat").unwrap().truncate();
+    assert!(saddle.distance(it.at(0)) < 0.5);
+    follows(&it);
 }
 
 #[test]
