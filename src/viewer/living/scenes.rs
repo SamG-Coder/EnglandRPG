@@ -2,6 +2,7 @@
 //! where a scene needs them, he does what there is to do, and what belongs to
 //! it lies there. Two who have agreed to go at each other do so here as well.
 use super::*;
+use crate::footing::{Obstacle, Shut};
 use crate::parish::{Did, Errand, HIM, Stand};
 use glam::{Mat4, Quat};
 
@@ -39,6 +40,8 @@ pub(super) struct Scenes {
     brings: Vec<(String, [Vec2; 2])>,
     /// What lies there now.
     lies: Vec<(&'static str, Mat4)>,
+    /// The doors of the barn that somebody has shut.
+    shut: Vec<Shut>,
     round: Option<Round>,
 }
 
@@ -56,6 +59,20 @@ fn hides(at: Vec2, now: &Now) -> bool {
     let way = head - now.lens.eye;
     let aside = way.normalize_or_zero().dot(now.lens.forward) < ASIDE && way.length() > LATE;
     now.is_dark() || way.length() > TINY || aside || !now.floor.in_sight(head, now.lens.eye)
+}
+
+/// Two leaves that meet between their hinges keep everybody out.
+fn across(one: Vec3, other: Vec3) -> Shut {
+    let way = (other - one).truncate();
+    let low = one.z.min(other.z);
+    Shut {
+        solid: Obstacle {
+            centre: one.truncate() + 0.5 * way,
+            along: way.normalize_or(Vec2::X),
+            half: Vec2::new(0.5 * way.length(), 0.06),
+        },
+        heights: [low - 0.3, low + 3.4],
+    }
 }
 
 impl Scenes {
@@ -139,13 +156,23 @@ impl Scenes {
             )
         };
         self.lies = now.parish.props().map(lies).collect();
+        self.shut.clear();
+        if now.parish.place != parish::Place::Wharram {
+            return;
+        }
         // Until somebody shuts it the barn stands open.
-        if now.parish.place == parish::Place::Wharram {
-            for (leaf, hinge) in parish::LEAVES {
-                if !self.lies.iter().any(|(object, _)| *object == leaf) {
-                    let at = hinge.extend(now.floor.ground_height(hinge));
-                    self.lies.push((leaf, Mat4::from_translation(at)));
-                }
+        for pair in parish::LEAVES.chunks_exact(2) {
+            let shut = |(leaf, _): &(&str, Vec2)| {
+                let it = self.lies.iter().find(|(object, _)| object == leaf);
+                it.map(|(_, at)| at.w_axis.truncate())
+            };
+            if let [Some(one), Some(other)] = [shut(&pair[0]), shut(&pair[1])] {
+                self.shut.push(across(one, other));
+                continue;
+            }
+            for (leaf, hinge) in pair {
+                let at = hinge.extend(now.floor.ground_height(*hinge));
+                self.lies.push((*leaf, Mat4::from_translation(at)));
             }
         }
     }
@@ -230,6 +257,9 @@ impl System for Scenes {
         if !now.parish.speaks {
             self.fights(now);
         }
+        if now.parish.place == parish::Place::Wharram {
+            now.floor.doors.clone_from(&self.shut);
+        }
         self.since += now.dt;
         let time = now.parish.now;
         let last = self.last.replace(time);
@@ -252,5 +282,22 @@ impl System for Scenes {
         for (n, (name, at)) in self.lies.iter().enumerate() {
             objects.put(name, (HOLDER, n as u64), *at);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_shut_leaves_fill_their_door_and_nothing_else() {
+        let [one, other] = [[-51.67, 125.13, 10.], [-51.32, 121.95, 10.1]].map(Vec3::from);
+        let it = across(one, other);
+        for share in [0.02, 0.3, 0.5, 0.98] {
+            let at = one.lerp(other, share).truncate();
+            assert!(it.solid.distance(at) == 0.);
+            assert!(it.solid.distance(at + Vec2::X) > 0.9);
+        }
+        assert!(it.heights[0] < 10. && it.heights[1] > 12.);
     }
 }

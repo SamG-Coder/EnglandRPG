@@ -92,3 +92,11 @@ An object of `assets/life/objects.json`, metres east, north and above the ground
 ```
 
 Without `ask` it is the first thing that this person says when they next speak, once. With `ask` it is something that William can ask. An empty `who` is anybody in the village who is grown up. The first one that fits is taken, so what is special comes before what is general.
+
+## What somebody holds out
+
+```json
+{ "who": "stephen", "say": "It's all in here.", "to": "york-gilbert-kirkby", "holds": "sheet-roll" }
+```
+
+This is a line of a talk. He lifts the object of `assets/life/objects.json` in his right fist and holds it upright before him, for as long as the others speak with him. With the first line that is not for him he takes it away again. It has to be thin enough for a fist, and its middle lies 5.5 cm below the hand.

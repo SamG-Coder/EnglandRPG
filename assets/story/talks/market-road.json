@@ -10,7 +10,7 @@
  "after": "market-sheet",
  "days": ["1368-09-16", "1368-09-16"],
  "comes": 8,
- "stands": {"stephen": [[27.2, 34.2], [29.2, 35.2]], "agnes": [[28.5, 32.7], [28.8, 35.2]]},
+ "stands": {"stephen": [[25.2, 41.6], [27.4, 41.4]], "agnes": [[25.9, 43.2], [27.0, 41.0]]},
  "parts": {
   "start": [
    {"who": "john-carter", "say": "So that's three of them for you to pull home now, lass. You'll wish that you still had the wool.", "to": "stephen", "shot": "wide"},

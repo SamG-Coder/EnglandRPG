@@ -7,7 +7,7 @@
  "with": "gilbert",
  "after": "court",
  "days": ["1368-10-03", "1368-10-04"],
- "comes": 7,
+ "calls": 3.6,
  "parts": {
   "start": [
    {"who": "gilbert", "say": "You're the one who came back from Spain, then.", "shot": "both"},

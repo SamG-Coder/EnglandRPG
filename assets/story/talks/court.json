@@ -9,7 +9,8 @@
  "may": ["thomas-hudson", "margaret", "richard", "walter", "maud", "magota", "thomas", "henry-rogerson"],
  "days": ["1368-10-03", "1368-10-03"],
  "hours": [7.5, 12],
- "comes": 9,
+ "calls": 3.6,
+ "stands": {"gilbert": [[13.0, 22.0], [13.0, 30.0]]},
  "parts": {
   "start": [
    {"who": "gilbert", "say": "Margaret Wedow holds two oxgangs, and she's two years behind with her rent. What do the twelve say about that?", "to": "thomas-hudson", "if": ["debt!=paid"], "shot": "wide"},
