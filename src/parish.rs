@@ -436,6 +436,7 @@ impl Parish {
                 && self.herbs.is_sound()
                 && self.horses_are_sound(kinds)
                 && self.hauls_are_sound()
+                && self.favours.is_sound()
                 && self.travels.is_none_or(Travels::is_sound)
                 && self.wood_is_sound()
                 && self.wounds_are_sound()

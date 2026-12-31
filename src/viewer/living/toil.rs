@@ -9,7 +9,7 @@ use super::{
     *,
 };
 use crate::{
-    parish::{Skill, Step, Task},
+    parish::{Place, Skill, Step, Task},
     people::{Walk, joint},
 };
 use glam::Mat4;
@@ -115,26 +115,33 @@ impl Toil {
                 spots: work.spots.iter().map(|it| it.map(Vec2::from)).collect(),
             })
         });
-        let asked = parish.promises().filter_map(|(favour, it)| {
-            let Step::Work(work) = favour.steps.get(it.step)? else {
-                return None;
-            };
-            Some(Want {
-                whose: Whose::Favour(favour.id.clone()),
-                line: &work.line,
-                craft: &work.work,
-                rounds: work.rounds,
-                spots: parish.yards_of(&it.who),
-            })
-        });
+        // Whoever asks for work has his yard in the parish, and in no other place
+        // do its spots mean anything.
+        let home = parish.place == Place::Wharram;
+        let asked = parish
+            .promises()
+            .filter(|_| home)
+            .filter_map(|(favour, it)| {
+                let Step::Work(work) = favour.steps.get(it.step)? else {
+                    return None;
+                };
+                Some(Want {
+                    whose: Whose::Favour(favour.id.clone()),
+                    line: &work.line,
+                    craft: &work.work,
+                    rounds: work.rounds,
+                    spots: parish.yards_of(&it.who),
+                })
+            });
         own.into_iter().chain(asked).collect()
     }
 
     /// He has done one whole piece of it.
     fn counts(whose: &Whose, now: &mut Now) {
         match whose {
-            Whose::Master(_) => {
-                if let Some(task) = now.parish.next_task() {
+            Whose::Master(id) => {
+                // Midnight can have come over it.
+                if let Some(task) = now.parish.next_task().filter(|it| it.id == *id) {
                     Self::is_paid(task, now);
                 }
             }

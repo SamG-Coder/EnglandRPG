@@ -454,19 +454,20 @@ impl System for Crafts {
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
         let day = now.parish.now.day_number();
         let eye = now.lens.eye;
-        // Things that are taken in this picture, so that two do not share one.
-        let mut taken: Vec<&str> = vec![];
         for i in 1..self.all.len().min(frames.len()) {
             let who = &now.cast[i];
-            let slot = &mut self.all[i];
             let Some(person) = now.parish.folk.get(who) else {
-                *slot = None;
+                self.all[i] = None;
                 continue;
             };
-            let near = frames[i].root.distance(eye) < SEEN;
             let goes = person.does.is_none();
             if !goes && self.was[i] != person.place {
                 self.was[i].clone_from(&person.place);
+            }
+            // Nobody sees what whoever is far away has in his hands.
+            if frames[i].root.distance(eye) >= SEEN {
+                self.all[i] = None;
+                continue;
             }
             // On his way he has what he brings, or what he needs there.
             let load = goes.then(|| brings(&self.was[i], &person.place)).flatten();
@@ -474,26 +475,29 @@ impl System for Crafts {
                 Some(_) => format!("from {}", self.was[i]),
                 None => person.place.clone(),
             };
-            if let Some(it) = slot.as_mut().filter(|it| Some(it.craft) == load) {
+            if let Some(it) = self.all[i].as_mut().filter(|it| Some(it.craft) == load) {
                 it.place.clone_from(&place);
             }
-            let stays = (slot.as_ref())
+            let stays = (self.all[i].as_ref())
                 .is_some_and(|it| it.who == *who && it.place == place || it.share > 0.);
-            if !stays || !near {
-                let count = |name: &str| taken.iter().filter(|it| **it == name).count();
+            if !stays {
+                // So many of the others have one, so that two never share it.
+                let others = self.all.iter().enumerate().filter(|(k, _)| *k != i);
+                let others: Vec<_> = others.filter_map(|(_, it)| it.as_ref()).collect();
+                let count = |name: &str| {
+                    let has = |it: &&&Hands| ALL.crafts[it.craft].thing.as_deref() == Some(name);
+                    others.iter().filter(has).count()
+                };
                 let free = |k: &usize| {
                     let name = ALL.crafts[*k].thing.as_deref();
                     name.is_none_or(|name| count(name) < now.objects.count(name))
                 };
                 let own = load.map_or_else(|| choices(who, &place, day), |load| vec![load]);
                 let choice = own.into_iter().find(free);
-                *slot = choice
-                    .filter(|_| near)
-                    .map(|craft| Hands::new(who, &place, craft));
+                self.all[i] = choice.map(|craft| Hands::new(who, &place, craft));
             }
-            let Some(it) = slot else { continue };
+            let Some(it) = &mut self.all[i] else { continue };
             let craft = &ALL.crafts[it.craft];
-            taken.extend(craft.thing.as_deref());
             let there = it.who == *who
                 && it.place == place
                 && (Self::is_free(who, person, now) || craft.walks && goes);
@@ -681,6 +685,8 @@ mod tests {
                 craft.hangs.or(craft.shoulder).is_some() || !keys.is_empty(),
                 "{id} has no keys"
             );
+            let end = keys.last().map_or(1., |key| key.at);
+            assert!(craft.still || end > 0., "{id} never comes to an end");
             // One round ends as it began.
             if let [first, .., last] = keys.as_slice() {
                 let apart = Vec3::from(first.hand).distance(last.hand.into());

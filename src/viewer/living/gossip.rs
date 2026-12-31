@@ -74,12 +74,17 @@ fn dice(a: usize, b: u32) -> usize {
 
 impl Gossip {
     pub fn settle(&mut self, walks: Vec<Arc<Walk>>) {
-        self.heads = vec![Head::default(); walks.len()];
+        // Nobody has just listened to somebody.
+        let head = Head {
+            nodded: NODS,
+            ..Default::default()
+        };
+        self.heads = vec![head; walks.len()];
         self.walks = walks;
     }
 
     /// Everybody who stands about and could talk, by his number.
-    fn idle(now: &Now, frames: &[Frame], eye: Vec3) -> Vec<usize> {
+    fn idle(&self, now: &Now, frames: &[Frame], eye: Vec3) -> Vec<usize> {
         let parish = &now.parish;
         let free = |i: &usize| {
             let who = &now.cast[*i];
@@ -92,7 +97,25 @@ impl Gossip {
                 && !parish.errands.contains_key(who)
                 && !parish.is_dead(who)
         };
-        (1..frames.len().min(now.cast.len())).filter(free).collect()
+        let all = frames.len().min(now.cast.len()).min(self.walks.len());
+        (1..all).filter(free).collect()
+    }
+
+    /// Those who stand together: a chain of neighbours leads from each of them
+    /// to all the others. Whoever stands alone is left out.
+    fn companies(all: impl Iterator<Item = (usize, Vec3)>) -> Vec<Vec<usize>> {
+        let mut companies: Vec<Vec<(usize, Vec3)>> = vec![];
+        for (i, at) in all {
+            // He may stand between two companies, which are one with him.
+            let near = |it: &mut Vec<(usize, Vec3)>| it.iter().any(|k| k.1.distance(at) < NEAR);
+            let mut own: Vec<_> = companies.extract_if(.., near).flatten().collect();
+            own.push((i, at));
+            own.sort_unstable_by_key(|it| it.0);
+            companies.push(own);
+        }
+        companies.retain(|it| it.len() > 1);
+        let numbers = |it: Vec<(usize, Vec3)>| it.into_iter().map(|it| it.0).collect();
+        companies.into_iter().map(numbers).collect()
     }
 }
 
@@ -102,23 +125,14 @@ impl System for Gossip {
     }
 
     fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
-        if now.bout.as_ref().is_some_and(|_| now.fights()) {
-            return Ok(());
-        }
-        let mut idle = Self::idle(now, frames, now.lens.eye);
-        idle.truncate(self.walks.len());
-        // They stand together if a chain of neighbours leads from one to the
-        // other. The first of them gives the company its number.
-        let mut companies: Vec<Vec<usize>> = vec![];
-        for &i in &idle {
-            let at = frames[i].root;
-            let near = |all: &Vec<usize>| all.iter().any(|k| frames[*k].root.distance(at) < NEAR);
-            match companies.iter_mut().find(|all| near(all)) {
-                Some(all) => all.push(i),
-                None => companies.push(vec![i]),
-            }
-        }
-        companies.retain(|all| all.len() > 1);
+        // Nobody goes on talking beside a fight.
+        let idle = if now.fights() {
+            vec![]
+        } else {
+            self.idle(now, frames, now.lens.eye)
+        };
+        // The first of them gives the company its number.
+        let companies = Self::companies(idle.into_iter().map(|i| (i, frames[i].root)));
         self.all
             .retain(|first, _| companies.iter().any(|all| all[0] == *first));
         let mut busy = vec![false; self.heads.len()];
@@ -215,4 +229,15 @@ impl System for Gossip {
         }
         Ok(())
     }
+}
+
+#[test]
+fn whoever_stands_between_two_companies_makes_them_one() {
+    let at = |x: f32| Vec3::new(x, 0., 0.);
+    let all = |places: &[f32]| Gossip::companies(places.iter().copied().map(at).enumerate());
+    assert_eq!(
+        all(&[0., 4., 2., 20., 30., 31.]),
+        [vec![0, 1, 2], vec![4, 5]]
+    );
+    assert!(all(&[0., 4.]).is_empty());
 }

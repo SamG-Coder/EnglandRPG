@@ -152,6 +152,11 @@ impl Favours {
         let good = self.good.get(who).copied().unwrap_or(0);
         TRUST * good.clamp(0, MOST) as u32
     }
+
+    pub(super) fn is_sound(&self) -> bool {
+        let begun = self.taken.values().map(|it| &it.since);
+        begun.chain(self.done.values()).all(|it| it.is_sound())
+    }
 }
 
 /// What he says about a favour in a talk.
@@ -182,23 +187,23 @@ impl Favour {
         ALL.iter().find(|it| it.id == id)
     }
 
-    fn is_time(&self, now: Moment) -> bool {
-        let date = now.date();
-        let name = format!("{:02}-{:02}", date.month, date.day);
-        (self.days.as_ref()).is_none_or(|[from, until]| *from <= name && name < *until)
+    /// Whether somebody could ask for it on this day of the year, by month and
+    /// day.
+    fn is_time(&self, day: &str) -> bool {
+        let within = |[from, until]: &[String; 2]| **from <= *day && *day < **until;
+        self.days.as_ref().is_none_or(within)
     }
 
     /// Who asks for it now, and since which day. The same people take turns.
-    fn turn(&self, now: Moment) -> (&'static str, i64) {
-        let own = Self::of(&self.id).expect("one of them");
+    fn turn(&'static self, now: Moment) -> (&'static str, i64) {
         let Some(every) = self.every.map(i64::from) else {
-            return (&own.who[0], 0);
+            return (&self.who[0], 0);
         };
         let seed = seed(&self.id);
         let apart = (seed % every as u64) as i64;
         let turn = (now.day_number() + apart).div_euclid(every);
-        let who = (chance(seed, turn, 1) * own.who.len() as f64) as usize;
-        (&own.who[who], turn * every - apart)
+        let who = (chance(seed, turn, 1) * self.who.len() as f64) as usize;
+        (&self.who[who], turn * every - apart)
     }
 }
 
@@ -210,13 +215,16 @@ impl Parish {
         }
         let own = &self.favours;
         let mut all: Vec<(&'static Favour, &'static str)> = vec![];
-        let taken = own.taken.keys().filter_map(|id| Favour::of(id));
-        let mut once = taken.filter(|it| it.every.is_none()).count();
-        for favour in ALL.iter().filter(|it| it.is_time(self.now)) {
+        let taken = self.promises().filter(|(it, _)| it.every.is_none());
+        let mut once = taken.count();
+        let date = self.now.date();
+        let day = format!("{:02}-{:02}", date.month, date.day);
+        for favour in ALL.iter().filter(|it| it.is_time(&day)) {
             let (who, since) = favour.turn(self.now);
             let had = (own.done.get(&favour.id))
                 .is_some_and(|at| favour.every.is_none() || at.day_number() >= since);
-            if had || own.taken.contains_key(&favour.id) {
+            // Whoever has died asks for nothing, and keeps nobody waiting.
+            if had || own.taken.contains_key(&favour.id) || self.is_dead(who) {
                 continue;
             }
             if favour.every.is_none() {
@@ -228,17 +236,25 @@ impl Parish {
             let refused = own.refused.get(&favour.id) == Some(&self.now.day_number());
             let busy = all.iter().any(|(_, other)| *other == who)
                 || own.taken.values().any(|it| it.who == who);
-            if !refused && !busy && !self.is_dead(who) {
+            if !refused && !busy {
                 all.push((favour, who));
             }
         }
         all
     }
 
-    /// What he has promised and what comes next of it.
+    /// What he has promised and what comes next of it. Nothing comes any more of
+    /// what somebody has asked who is dead, or of what a dead man should hear.
     pub fn promises(&self) -> impl Iterator<Item = (&'static Favour, &Promise)> {
         let all = self.favours.taken.iter();
-        all.filter_map(|(id, it)| Some((Favour::of(id)?, it)))
+        let all = all.filter_map(|(id, it)| Some((Favour::of(id)?, it)));
+        all.filter(|(favour, it)| {
+            let hears = match favour.steps.get(it.step) {
+                Some(Step::Tell(tell)) => &tell.tell,
+                _ => &it.who,
+            };
+            !self.is_dead(&it.who) && !self.is_dead(hears)
+        })
     }
 
     /// Whether something comes of it if he speaks with this one about a favour
@@ -272,75 +288,29 @@ impl Parish {
         })
     }
 
-    /// What they say to each other about it, whoever of the two begins.
+    /// What they say to each other about it, whoever of the two begins. What he
+    /// can tell or hand over comes before what somebody only waits for.
     pub fn favour_talk(&self, who: &str) -> Option<Talk> {
-        let name = |who: &str| PEOPLE.get(who).map_or("them", |it| it.known());
-        let part = |name: &str, turns| (name.to_owned(), turns);
-        let line = |say: &str| Talk::line(who, say);
+        let mut waits = None;
         for (favour, it) in self.promises() {
-            let step = favour.steps.get(it.step);
-            // The one to whom he has something to say.
-            if let Some(Step::Tell(tell)) = step
+            if let Some(Step::Tell(tell)) = favour.steps.get(it.step)
                 && tell.tell == who
             {
-                let ask = tell.ways.iter().enumerate().map(|(n, way)| Choice {
-                    say: way.say.clone(),
-                    then: Some(format!("way {n}")),
-                    deal: Some(Deal::Tells(favour.id.clone(), n)),
-                    ..Choice::default()
-                });
-                let ask = Turn::Asks(Asks { ask: ask.collect() });
-                let first = tell.opens.iter().map(|it| line(it)).chain([ask]);
-                let ends = it.who == who && it.step + 1 == favour.steps.len();
-                let ways = tell.ways.iter().enumerate().map(|(n, way)| {
-                    let thanks = way.thanks.iter().filter(|_| ends).map(|it| line(it));
-                    let said = [line(&way.answer)].into_iter().chain(thanks);
-                    part(&format!("way {n}"), said.collect())
-                });
-                let parts = ways.chain([part(START, first.collect())]).collect();
-                return Some(Talk::of_parts(who, parts));
+                return Some(Self::tells(favour, it, tell));
             }
             if it.who != who {
                 continue;
             }
-            let him = PEOPLE.get(who).map_or("them", |it| it.him());
-            let (say, whole) = match step {
-                Some(Step::Bring(bring)) => {
-                    let has = self.has_of(&bring.bring).min(bring.count - it.done);
-                    let whole = has + it.done >= bring.count;
-                    let what = if has > 1 { "them" } else { "it" };
-                    ((has > 0).then(|| format!("(Give {what} to {him}.)")), whole)
-                }
-                Some(_) => (None, false),
-                None => {
-                    let last = favour.steps.last();
-                    let say = match last {
-                        Some(Step::Tell(tell)) => format!("I've spoken to {}.", name(&tell.tell)),
-                        _ => "It's done.".into(),
-                    };
-                    (Some(say), true)
-                }
-            };
-            let Some(say) = say else {
-                let parts = [part(START, vec![line(&favour.waits)])];
-                return Some(Talk::of_parts(who, parts.into()));
-            };
-            let end = if whole {
-                Self::thanks(favour, it)
-            } else {
-                favour.waits.clone()
-            };
-            let ask = Choice {
-                say,
-                then: Some(THANKS.into()),
-                deal: Some(Deal::Gives(favour.id.clone())),
-                ..Choice::default()
-            };
-            let parts = [
-                part(START, vec![Turn::Asks(Asks { ask: vec![ask] })]),
-                part(THANKS, vec![line(&end)]),
-            ];
-            return Some(Talk::of_parts(who, parts.into()));
+            if let Some(talk) = self.favour_given(favour, it) {
+                return Some(talk);
+            }
+            waits.get_or_insert(&favour.waits);
+        }
+        if let Some(line) = waits {
+            return Some(Talk::of_parts(
+                who,
+                [(START.into(), vec![Talk::line(who, line)])].into(),
+            ));
         }
         let (favour, _) = self.asks().into_iter().find(|(_, it)| *it == who)?;
         let answer = |say: &str, deal| Choice {
@@ -354,8 +324,77 @@ impl Parish {
                 answer(&favour.no, Deal::Refuses(favour.id.clone())),
             ],
         });
-        let first = favour.asks.iter().map(|it| line(it)).chain([ask]);
-        Some(Talk::of_parts(who, [part(START, first.collect())].into()))
+        let first = favour.asks.iter().map(|it| Talk::line(who, it));
+        let first = first.chain([ask]).collect();
+        Some(Talk::of_parts(who, [(START.into(), first)].into()))
+    }
+
+    /// He has something to say to this one, in one way or the other.
+    fn tells(favour: &'static Favour, it: &Promise, tell: &'static Tell) -> Talk {
+        let who = tell.tell.as_str();
+        let line = |say: &str| Talk::line(who, say);
+        let ask = tell.ways.iter().enumerate().map(|(n, way)| Choice {
+            say: way.say.clone(),
+            then: Some(format!("way {n}")),
+            deal: Some(Deal::Tells(favour.id.clone(), n)),
+            ..Choice::default()
+        });
+        let ask = Turn::Asks(Asks { ask: ask.collect() });
+        let first = tell.opens.iter().map(|it| line(it)).chain([ask]);
+        // Whoever has asked hears the end of it himself.
+        let ends = it.who == who && it.step + 1 == favour.steps.len();
+        let ways = tell.ways.iter().enumerate().map(|(n, way)| {
+            let thanks = way.thanks.iter().filter(|_| ends).map(|it| line(it));
+            let said = [line(&way.answer)].into_iter().chain(thanks);
+            (format!("way {n}"), said.collect())
+        });
+        let parts = ways.chain([(START.to_owned(), first.collect())]).collect();
+        Talk::of_parts(who, parts)
+    }
+
+    /// He hands over what he has of it, or says that it is done. None if there
+    /// is nothing yet.
+    fn favour_given(&self, favour: &'static Favour, it: &Promise) -> Option<Talk> {
+        let who = it.who.as_str();
+        let (say, whole) = match favour.steps.get(it.step) {
+            Some(Step::Bring(bring)) => {
+                let wants = bring.count.saturating_sub(it.done);
+                let has = self.has_of(&bring.bring).min(wants);
+                if has == 0 {
+                    return None;
+                }
+                let what = if has > 1 { "them" } else { "it" };
+                let him = PEOPLE.get(who).map_or("them", |it| it.him());
+                (format!("(Give {what} to {him}.)"), has == wants)
+            }
+            Some(_) => return None,
+            None => {
+                let say = match favour.steps.last() {
+                    Some(Step::Tell(tell)) => {
+                        let name = PEOPLE.get(&tell.tell).map_or("them", |it| it.known());
+                        format!("I've spoken to {name}.")
+                    }
+                    _ => "It's done.".into(),
+                };
+                (say, true)
+            }
+        };
+        let end = if whole {
+            Self::thanks(favour, it)
+        } else {
+            favour.waits.clone()
+        };
+        let ask = Choice {
+            say,
+            then: Some(THANKS.into()),
+            deal: Some(Deal::Gives(favour.id.clone())),
+            ..Choice::default()
+        };
+        let parts = [
+            (START.into(), vec![Turn::Asks(Asks { ask: vec![ask] })]),
+            (THANKS.into(), vec![Talk::line(who, &end)]),
+        ];
+        Some(Talk::of_parts(who, parts.into()))
     }
 
     fn thinks(&mut self, who: &str, more: i32) {
@@ -384,18 +423,18 @@ impl Parish {
                 let Some(it) = self.favours.taken.get_mut(id) else {
                     return;
                 };
-                let step = it.step;
-                it.ways.push([step, *n]);
-                it.step += 1;
-                let ends = it.step == favour.steps.len();
-                let Step::Tell(tell) = &favour.steps[step] else {
+                // He can have done with it while they still speak.
+                let Some(Step::Tell(tell)) = favour.steps.get(it.step) else {
                     return;
                 };
-                let own = ends && it.who == tell.tell;
-                for (who, more) in &tell.ways[*n].good {
+                let Some(way) = tell.ways.get(*n) else { return };
+                it.ways.push([it.step, *n]);
+                it.step += 1;
+                let own = it.step == favour.steps.len() && it.who == tell.tell;
+                for (who, more) in &way.good {
                     self.thinks(who, *more);
                 }
-                let pence = tell.ways[*n].pence;
+                let pence = way.pence;
                 if pence > 0 {
                     self.man.purse.add(Purse::of(pence * PENNY));
                     self.gained = Some(gained(&tell.tell, pence * PENNY, None));
@@ -441,9 +480,12 @@ impl Parish {
         let Some(it) = self.favours.taken.get_mut(id) else {
             return;
         };
-        it.done += 1;
         let step = Favour::of(id).and_then(|favour| favour.steps.get(it.step));
-        if matches!(step, Some(Step::Water { water }) if it.done >= 2 * water) {
+        let Some(Step::Water { water }) = step else {
+            return;
+        };
+        it.done += 1;
+        if it.done >= 2 * water {
             self.favour_goes_on(id);
         }
     }
@@ -717,5 +759,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn what_he_can_tell_somebody_comes_before_what_that_one_waits_for() {
+        let mut it = begin();
+        // Thomas has sent him to Nicholas, and somebody else to Thomas.
+        it.deals(&Deal::Takes("lock".into(), "thomas".into()));
+        assert!(!it.speaks_of_favour("thomas"));
+        let wax = Favour::of("wax").unwrap();
+        it.deals(&Deal::Takes("wax".into(), wax.who[0].clone()));
+        assert!(it.speaks_of_favour("thomas"));
+        // Whoever says it twice has said it once.
+        let ways = choices(&it.favour_talk("thomas").unwrap(), START);
+        it.decides(&ways[0]);
+        it.decides(&ways[0]);
+        assert_eq!(it.favours.taken["wax"].step, 1);
+    }
+
+    #[test]
+    fn nothing_comes_any_more_of_what_the_dead_have_asked_for() {
+        let mut it = begin();
+        it.deals(&Deal::Takes("lock".into(), "thomas".into()));
+        let before = it.asks().len();
+        it.buried.insert("nicholas".into());
+        assert!(it.promises().next().is_none() && it.favour_talk("thomas").is_none());
+        // Somebody else has the place of this one.
+        let once = |it: &Parish| it.asks().iter().filter(|(f, _)| f.every.is_none()).count();
+        assert_eq!(once(&it), ONCE);
+        assert!(it.asks().len() >= before);
+        it.buried.insert(it.asks()[0].1.into());
+        assert_eq!(once(&it), ONCE);
     }
 }

@@ -4,7 +4,7 @@
 //! `toil.rs`, and what they say to each other in `folk/talk.rs`.
 use super::{crafts, rest::Approach, *};
 use crate::{
-    parish::Step,
+    parish::{Place, Step},
     people::{Walk, joint},
 };
 use glam::Mat4;
@@ -70,16 +70,23 @@ impl Favours {
         self.aside
     }
 
-    /// The water that he has promised somebody: whose it is, whether the pail
-    /// is full, and where the water is and has to go.
-    fn water(now: &Now) -> Option<(String, bool, [[Vec2; 2]; 2])> {
-        let parish = &*now.parish;
-        parish.promises().find_map(|(favour, it)| {
-            let step = favour.steps.get(it.step)?;
-            let water = matches!(step, Step::Water { .. });
-            let places = water.then(|| parish.water_for(&it.who))??;
-            Some((favour.id.clone(), it.done % 2 == 1, places))
+    /// The water that he has promised somebody: whose it is, and whether the
+    /// pail is full.
+    fn water(now: &Now) -> Option<(String, bool)> {
+        now.parish.promises().find_map(|(favour, it)| {
+            let water = matches!(favour.steps.get(it.step)?, Step::Water { .. });
+            water.then(|| (favour.id.clone(), it.done % 2 == 1))
         })
+    }
+
+    /// Where the water is and where it has to go. All who ask for some live in
+    /// the parish, and nowhere else do these places mean anything.
+    fn places(now: &Now, favour: &str) -> Option<[[Vec2; 2]; 2]> {
+        let parish = &*now.parish;
+        let who = &parish.favours.taken.get(favour)?.who;
+        parish
+            .water_for(who)
+            .filter(|_| parish.place == Place::Wharram)
     }
 
     /// Where he stands, and what he has before him.
@@ -122,7 +129,9 @@ impl System for Favours {
 
     fn offers(&self, now: &Now) -> Vec<Offer> {
         let busy = self.at.is_some() || self.walk.is_none() || now.parish.asked.is_some();
-        let Some((_, full, [from, to])) = Self::water(now).filter(|_| !busy) else {
+        let water = Self::water(now).filter(|_| !busy);
+        let water = water.and_then(|(id, full)| Some((full, Self::places(now, &id)?)));
+        let Some((full, [from, to])) = water else {
             return vec![];
         };
         // With a full pail in his hand he is not free for anything else.
@@ -149,7 +158,10 @@ impl System for Favours {
     }
 
     fn take(&mut self, _: usize, now: &mut Now) -> Result<()> {
-        let Some((favour, down, [from, _])) = Self::water(now) else {
+        let Some((favour, down)) = Self::water(now) else {
+            return Ok(());
+        };
+        let Some([from, _]) = Self::places(now, &favour) else {
             return Ok(());
         };
         if now.parish.man.torch.is_some() || now.parish.man.held.is_some() {
@@ -191,9 +203,9 @@ impl System for Favours {
         let Some(walk) = self.walk.clone() else {
             return Ok(());
         };
-        let mut full = Self::water(now).filter(|(_, full, _)| *full);
+        let mut full = Self::water(now).filter(|(_, full)| *full);
         if now.fights()
-            && let Some((id, ..)) = full.take()
+            && let Some((id, _)) = full.take()
         {
             // He lets it fall, and has to go for more.
             if let Some(it) = now.parish.favours.taken.get_mut(&id) {
@@ -222,7 +234,7 @@ impl System for Favours {
                         self.left = Some(down);
                     }
                     now.parish.moves_pail(&at.favour);
-                    full = Self::water(now).filter(|(_, full, _)| *full);
+                    full = Self::water(now).filter(|(_, full)| *full);
                 }
                 if at.age >= STOOPS {
                     self.at = None;
