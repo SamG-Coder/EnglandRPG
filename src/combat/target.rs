@@ -222,7 +222,7 @@ impl Duel {
             let Some((it, at)) = self.stands_there(*man) else {
                 return false;
             };
-            let up = !it.response.down() && it.plea.is_none();
+            let up = it.is_up();
             up && (at - from).truncate().length() < KEEPS
         };
         (self.target.man.filter(there)).filter(|_| self.target.holds && self.may_lock())
@@ -247,14 +247,14 @@ impl Duel {
     pub(crate) fn minds(&self) -> Option<Vec3> {
         let (man, (other, at)) = (&self.fighters[0], self.meant());
         let apart = man.last.as_ref()?.root.truncate().distance(at.truncate());
-        let up = !man.response.down() && !other.response.down() && other.plea.is_none();
+        let up = !man.response.down() && other.is_up();
         (self.alert.on && up && apart < LOSE).then_some(at)
     }
 
     /// The way to the man he means and how far it is, if there is one.
     fn means(&self, eye: Vec3) -> Option<(Vec2, f32)> {
         let (man, (other, at)) = (&self.fighters[0], self.meant());
-        let up = !man.response.down() && !other.response.down() && other.plea.is_none();
+        let up = !man.response.down() && other.is_up();
         let [far, off] = self.bearing(eye, self.target.look?);
         let way = (at - eye).truncate().normalize_or(Vec2::Y);
         (self.alert.on && up && far < NEAR && off < MEANS).then_some((way, far))

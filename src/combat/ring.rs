@@ -388,7 +388,7 @@ impl Duel {
             let it = self.man(man)?;
             let way = self.mind(man)?.eye.truncate() - from;
             let (far, off) = (way.length(), look.angle_to(way).abs());
-            let up = !it.response.down() && it.plea.is_none();
+            let up = it.is_up();
             let share = if self.is_meant(man) { KEEPS } else { 1. };
             (up && far < near && off < BESIDE).then_some((share * (far + TURN * off), man))
         };
@@ -462,7 +462,7 @@ impl Duel {
         let fit = |man: usize| {
             let (it, mind) = (self.man(man)?, self.mind(man)?);
             let far = (mind.eye - eye).truncate().length();
-            let up = !it.response.down() && it.plea.is_none() && mind.hostile();
+            let up = it.is_up() && mind.hostile();
             (up && far < FIT).then_some((!it.has_sword(), far, man))
         };
         let best = (self.led().skip(1).filter_map(fit))
