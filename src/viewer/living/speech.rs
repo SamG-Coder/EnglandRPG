@@ -48,6 +48,8 @@ const FITS: [f32; 2] = [0.95, 1.85];
 /// Whoever wants to speak to him stops there, and begins when he is so near.
 const COMES: f32 = 1.3;
 const BEGINS: f32 = 2.2;
+/// The same for somebody who has others with him.
+const AMONG: f32 = 3.6;
 /// Seconds after which somebody speaks from elsewhere too.
 const WAITS: f32 = 6.;
 const PACE: f32 = 1.25;
@@ -958,7 +960,7 @@ impl Speech {
         }
         let away = (him - at).normalize_or(-now.view.forward.truncate());
         let far = him.distance(at);
-        let most = opens.talk.calls.map_or(FITS[1], |far| far + 0.3);
+        let most = calls(&opens.talk).map_or(FITS[1], |far| far + 0.3);
         let there = if (FITS[0]..most).contains(&far) {
             him
         } else {
@@ -1137,7 +1139,7 @@ impl Speech {
             let place = talk.stands.get(&talk.with).filter(|_| talk.calls.is_some());
             let there = place.is_none_or(|[it, _]| at.distance(Vec2::from(*it)) < 0.4);
             // In a small house he can be in the way himself.
-            let near = far < talk.calls.unwrap_or(BEGINS);
+            let near = far < calls(&talk).unwrap_or(BEGINS);
             self.waited = if near && !there {
                 self.waited + now.dt
             } else {
@@ -1147,7 +1149,13 @@ impl Speech {
                 begins = Some(Arc::new(talk.clone()));
                 break;
             }
-            if talk.calls.is_some() {
+            // He does not leave behind those who belong to it.
+            let leaves = |who: &String| {
+                let it = now.parish.folk.get(who);
+                let most = talk.near.unwrap_or(NEAR);
+                it.is_none_or(|it| Vec2::from(it.at).distance(him) > most)
+            };
+            if talk.calls.is_some() || talk.others.iter().any(leaves) {
                 continue;
             }
             let errand = Errand {
@@ -1167,6 +1175,12 @@ impl Speech {
         self.sent = sent;
         begins
     }
+}
+
+/// So far away he already speaks to him, if he does not have to come up first.
+fn calls(talk: &Talk) -> Option<f32> {
+    let among = (!talk.others.is_empty()).then_some(AMONG);
+    talk.calls.or(among)
 }
 
 /// How high above the ground a face is, roughly.
