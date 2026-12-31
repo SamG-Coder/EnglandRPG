@@ -67,7 +67,8 @@ const fn takes(place: Place) -> Takes {
             [34, 38, 58]
         }
         Place::York => [61, 76, 110],
-        Place::Wharram => [63, 88, 105],
+        // with 57 people, their corn and their rick
+        Place::Wharram => [71, 95, 114],
     };
     const TENTH: u64 = (1 << 30) / 10;
     Takes {

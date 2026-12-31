@@ -20,8 +20,10 @@ use std::{
 #[cfg(test)]
 mod tests;
 
-/// If the card has more than this left, everybody keeps what he has.
-const PLENTY: u64 = 3 << 30;
+/// If the card has more than this left, everybody keeps what he has. It is more
+/// than the next place asks for (`viewer::locks::needs`), so that there is
+/// always room for the road out of a village full of people.
+const PLENTY: u64 = 7 << 30;
 /// So many pictures after he was last shown nothing on the card reads it.
 const UNSEEN: u32 = 2;
 /// How long to wait before the next look at how much is left, or after the
