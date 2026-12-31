@@ -35,6 +35,8 @@ struct Controls {
     /// long the others take to read.
     turn: AtomicU32,
     rate: AtomicU32,
+    /// How many devices have begun so far.
+    devices: AtomicU32,
     /// The sounds of a place that he comes to, and those of one that he has
     /// left. The callback neither makes nor frees any.
     comes: ArrayQueue<Option<Voice>>,
@@ -65,8 +67,6 @@ impl Controls {
         Some(update)
     }
 
-    /// Whatever he comes to begins, and what has faded is handed back.
-    fn crosses(&self, mixer: &mut Mixer) {
     /// The sounds of a place have been read, unless he has gone on since.
     fn settles(&self, turn: u32, place: Option<Arc<Place>>, voice: Option<Voice>) {
         let mut here = self.place.lock().unwrap();
@@ -76,6 +76,8 @@ impl Controls {
         }
     }
 
+    /// Whatever he comes to begins, and what has faded is handed back.
+    fn crosses(&self, mixer: &mut Mixer) {
         let old = self.comes.pop().and_then(|place| mixer.enters(place));
         for old in [old, mixer.faded()].into_iter().flatten() {
             self.gone.force_push(old);
@@ -181,6 +183,8 @@ pub struct Output {
     /// What music would suit it.
     pub mood: Mood,
     score: Score,
+    /// The device on which the music plays, as `Controls` counts them.
+    device: u32,
 }
 
 impl Output {
@@ -210,11 +214,12 @@ impl Output {
                 queue: ArrayQueue::new(16),
                 muted: AtomicBool::new(true),
                 place: Mutex::new(place),
+                turn: AtomicU32::new(0),
                 rate: AtomicU32::new(0),
+                devices: AtomicU32::new(0),
                 comes: ArrayQueue::new(2),
                 gone: ArrayQueue::new(4),
                 orders: ArrayQueue::new(4),
-                turn: AtomicU32::new(0),
                 played: ArrayQueue::new(8),
                 #[cfg(test)]
                 callbacks: Default::default(),
@@ -229,6 +234,7 @@ impl Output {
             hour: 12.,
             mood: Mood::Quiet,
             score: Score::default(),
+            device: 0,
         }
     }
 
@@ -239,13 +245,13 @@ impl Output {
             return;
         }
         let (controls, scene) = (self.controls.clone(), scene.to_path_buf());
+        let turn = controls.turn.fetch_add(1, Ordering::AcqRel) + 1;
         let reads = move || {
             let place = Place::beside(&scene).unwrap_or_else(|reason| {
                 eprintln!("No sounds of this place: {reason:#}");
                 None
             });
             let rate = controls.rate.load(Ordering::Acquire);
-        let turn = controls.turn.fetch_add(1, Ordering::AcqRel) + 1;
             let voice = place.clone().map(|place| Voice::new(rate, place));
             controls.settles(turn, place, voice);
         };
@@ -315,6 +321,10 @@ impl Output {
             hour: self.hour,
         });
         while self.controls.gone.pop().is_some() || self.controls.played.pop().is_some() {}
+        let device = self.controls.devices.load(Ordering::Acquire);
+        if std::mem::replace(&mut self.device, device) != device {
+            self.score.is_lost();
+        }
         if self.player.is_some()
             && let Some(order) = self.score.update(self.mood, self.motion.seconds)
         {
@@ -332,6 +342,7 @@ fn build<T: SizedSample + FromSample<f32>>(
     let place = controls.place.lock().unwrap().clone();
     let mut mixer = Mixer::new(config.sample_rate, place)?;
     controls.rate.store(config.sample_rate, Ordering::Release);
+    controls.devices.fetch_add(1, Ordering::AcqRel);
     let channels = config.channels as usize;
     let stream = device.build_output_stream(
         config,
@@ -392,13 +403,6 @@ fn the_sound_goes_on_where_windows_sends_it() -> Result<()> {
 }
 
 #[test]
-#[ignore = "opens the default output device with silence"]
-fn audio_device_stream_runs() {
-    let output = Output::open(None).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(400));
-    assert!(output.controls.callbacks.load(Ordering::Relaxed) >= 2);
-}
-#[test]
 fn only_the_place_that_he_came_to_last_is_heard() {
     let output = Output::with(None);
     let controls = &output.controls;
@@ -410,3 +414,10 @@ fn only_the_place_that_he_came_to_last_is_heard() {
     assert!(controls.comes.pop().is_none());
 }
 
+#[test]
+#[ignore = "opens the default output device with silence"]
+fn audio_device_stream_runs() {
+    let output = Output::open(None).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert!(output.controls.callbacks.load(Ordering::Relaxed) >= 2);
+}
