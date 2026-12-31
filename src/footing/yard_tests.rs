@@ -65,11 +65,11 @@ pub(crate) fn scene() -> Scene {
     let yard = file("ENGLANDRPG_YARD", "out/yard/yard.json");
     let rooms = env::var_os("ENGLANDRPG_ROOMS").map(PathBuf::from);
     let added: Vec<_> = [&yard].into_iter().chain(&rooms).map(|p| &**p).collect();
-    let stable = crate::scene::Stable {
+    let wanted = crate::scene::Wanted {
         added: &added,
         ..Default::default()
     };
-    Scene::load_with_stable(&village, None, None, &[], &[], &[], stable).unwrap()
+    Scene::load_with(&village, wanted).unwrap()
 }
 
 pub(crate) fn floor() -> Footing {

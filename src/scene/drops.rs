@@ -69,7 +69,5 @@ pub(super) fn append(scene: &mut Scene) {
             });
         }
     }
-    if !scene.wind.is_empty() {
-        scene.wind.resize(scene.vertices.len(), 0);
-    }
+    scene.new_ones_hold_still();
 }

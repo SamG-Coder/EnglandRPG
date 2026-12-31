@@ -65,7 +65,8 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>, omitted: usize) -> Result
     // that actually remain in the storage buffer against its byte limit.
     let resident = &data[omitted..];
     // Keep the Village and its filtered mip levels on the same budget.
-    // Only an appended outfit can draw on the separately capped allowance.
+    // Only what is appended with a layer of its own, such as clothes, things
+    // and painted walls, can draw on the separately capped allowance.
     let limit = if (s.parts.iter()).any(|p| p.layer.is_some_and(|l| l != Layer::Water)) {
         MAX_WORDS
     } else {

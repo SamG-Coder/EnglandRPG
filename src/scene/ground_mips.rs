@@ -42,8 +42,8 @@ fn start(words: usize) -> Result<usize> {
     Ok(first)
 }
 
-// Retain unquantized sums at every level. Each linear channel fits in a
-// u32 even for the final 2048² texel footprint (255 * 2^22 < 2^30).
+// Retain unquantized sums at every level. Slopes and roughness fit in a u32
+// even for the final 2048² texel footprint (255 * 2^22 < 2^30).
 #[derive(Clone, Copy, Default)]
 struct Sum {
     rgb: [f64; 3],

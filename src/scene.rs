@@ -345,16 +345,209 @@ fn read_geometry(
     ))
 }
 
-/// What only the living village has: the yard of the stable and what was put
-/// into the rooms, and the horses, each with his `horse.json`.
+/// What comes into a scene besides that which its own files have.
 #[derive(Clone, Copy, Default)]
-pub struct Stable<'a> {
+pub struct Wanted<'a> {
+    /// Its corners as they are, or in pages of a folder.
+    pub pages: mesh_merge::Input<'a>,
+    /// More plants of the kinds that it has.
+    pub plants: Option<&'a Path>,
+    /// Up to two who can carry swords, and those who only live there.
+    pub residents: &'a [&'a Path],
+    pub neighbours: &'a [&'a Path],
+    /// The small things of the living game. Whoever has them can also change
+    /// his clothes.
+    pub objects: &'a [objects::Model],
     /// The yard, the rooms, and land beyond the village, each like the others.
     pub added: &'a [&'a Path],
+    /// Horses, each with his `horse.json`.
     pub beasts: &'a [&'a Path],
     /// The near forms of a crowd (src/crowd.rs), for a card that can bring
     /// them while he plays.
     pub crowd: Option<&'a Path>,
+}
+
+/// Everybody and everything that is wanted, counted before the scene itself is
+/// read, for its lists get room for all of them at once.
+struct Guests<'a> {
+    wanted: Wanted<'a>,
+    annexes: Vec<annex::Annex>,
+    outfits: Vec<resident::Outfit>,
+    herd: Vec<beast::Beast>,
+    shelf: objects::Shelf,
+    rack: Option<arms::Rack>,
+    book: Option<std::sync::Arc<crate::crowd::Book>>,
+    /// Whether each of the people can fight, and whether a blade can open him.
+    able: Vec<[bool; 2]>,
+    /// Those with a sword, and those whom a blade can open.
+    swords: Vec<usize>,
+    opened: Vec<usize>,
+    /// Somebody can go into the water here.
+    wet: bool,
+}
+
+impl<'a> Guests<'a> {
+    fn open(
+        wanted: Wanted<'a>,
+        desc: &Header,
+        path: &Path,
+        capacity: &mut Capacity,
+    ) -> Result<Self> {
+        let Wanted {
+            residents,
+            neighbours,
+            objects,
+            added,
+            beasts,
+            crowd,
+            ..
+        } = wanted;
+        let book = (crowd.map(|file| crate::crowd::Book::open(file).map(std::sync::Arc::new)))
+            .transpose()?;
+        let annexes = (added.iter())
+            .map(|file| annex::Annex::open(file, path, capacity))
+            .collect::<Result<Vec<_>>>()?;
+        ensure!(residents.len() <= FIGHTERS, "too many residents");
+        // Clothes come off where people live by the clock. Only that village
+        // has small things of its own.
+        let change = !objects.is_empty();
+        let files = || residents.iter().chain(neighbours);
+        let outfits = files()
+            .map(|file| {
+                ensure!(
+                    desc.site.is_some() || desc.parts.iter().any(|p| p.is_level_deck()),
+                    "resident requires a site or a level studio deck"
+                );
+                resident::Outfit::open(file, change, capacity, book.as_deref())
+            })
+            .collect::<Result<Vec<_>>>()?;
+        resident::reserve(&outfits, capacity)?;
+        let (crowd, whole): (Vec<_>, Vec<_>) = outfits.iter().partition(|it| it.light);
+        ensure!(
+            whole.len() <= FIGHTERS + resident::NEIGHBOURS && crowd.len() <= resident::CROWD,
+            "too many residents"
+        );
+        ensure!(
+            crowd.iter().map(|it| it.vertices).sum::<usize>() <= resident::CROWDED,
+            "a crowd with too many corners"
+        );
+        ensure!(
+            beasts.is_empty() || !outfits.is_empty() && beasts.len() <= HERD,
+            "too many horses, or nobody who looks after them"
+        );
+        let herd = (beasts.iter())
+            .map(|file| {
+                let opening = || format!("opening {}", file.display());
+                beast::Beast::open(file, capacity).with_context(opening)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let shelf = objects::Shelf::open(objects, capacity)?;
+        let wet = change || desc.site.as_ref().is_some_and(|site| site.open);
+        if wet {
+            drops::reserve(capacity);
+        }
+        // Of those who only live there he can fight whoever has an anatomy.
+        let armed = residents.len() == FIGHTERS;
+        let able = files().enumerate().map(|(i, file)| {
+            let has = |is: fn(&Path) -> bool| armed && (i < FIGHTERS || is(file));
+            [has(spare::has_body), has(spare::has_flesh)]
+        });
+        let able: Vec<[bool; 2]> = able.collect();
+        // One of a crowd has a sword only if he was made to have one.
+        let swords: Vec<usize> = (outfits.iter().zip(&able).enumerate())
+            .filter(|(_, (it, [fights, flesh]))| *flesh || *fights && it.armed)
+            .map(|(i, _)| i)
+            .collect();
+        // Only the living village lets him change his sword.
+        let rack = armed
+            .then(|| arms::Rack::open(change, swords.len(), capacity))
+            .transpose()?;
+        let opened = able.iter().enumerate().filter(|(_, it)| it[1]);
+        let opened: Vec<usize> = opened.map(|(man, _)| man).collect();
+        spare::reserve(capacity, opened.len());
+        Ok(Self {
+            wanted,
+            annexes,
+            outfits,
+            herd,
+            shelf,
+            rack,
+            book,
+            able,
+            swords,
+            opened,
+            wet,
+        })
+    }
+
+    /// Lay out the ground with its water, its plants and whatever is added.
+    fn prepare(&mut self, scene: &mut Scene, path: &Path) -> Result<()> {
+        let Some(mut site) = scene.site.take() else {
+            return Ok(());
+        };
+        let Wanted { added, objects, .. } = self.wanted;
+        let adding = |file: &Path| format!("adding {}", file.display());
+        for (annex, file) in self.annexes.iter_mut().zip(added) {
+            annex.clear(&mut site).with_context(|| adding(file))?;
+        }
+        crate::pond::Basin::check(&site.waters)?;
+        if !objects.is_empty() && site.place == crate::parish::Place::Wharram {
+            let pond = crate::pond::Pond::read()?;
+            pond.dig(scene, &mut site);
+            site.pond = Some(crate::pond::Waters::Mill(pond).into());
+        } else if self.wet && !site.waters.is_empty() {
+            let waters = std::mem::take(&mut site.waters);
+            site.pond = Some(crate::pond::Waters::new(waters, &site.deep).into());
+        }
+        let deep = std::mem::take(&mut site.deep);
+        site.barriers.extend(deep);
+        site.place(scene, path)?;
+        for (annex, file) in self.annexes.drain(..).zip(added) {
+            (annex.append(scene, &mut site)).with_context(|| adding(file))?;
+        }
+        let leaves = if added.is_empty() { &[][..] } else { &LEAVES };
+        for part in &mut scene.parts {
+            if leaves.contains(&part.name.as_str()) {
+                part.kind = Kind::Interactive;
+            }
+        }
+        scene.site = Some(site);
+        crate::load_mark("trees planted");
+        Ok(())
+    }
+
+    /// All of them come in, in the only order that the card can take.
+    fn settle(mut self, scene: &mut Scene, path: &Path) -> Result<()> {
+        self.prepare(scene, path)?;
+        if let Some(rack) = self.rack {
+            rack.append(scene, &self.swords)?;
+        }
+        self.shelf.append(scene)?;
+        if scene.site.as_ref().is_some_and(|site| site.pond.is_some()) {
+            drops::append(scene);
+        }
+        // The card keeps people in a form of their own, so nothing else may
+        // come after the first of them.
+        let residents = self.wanted.residents.len();
+        for (k, (outfit, able)) in self.outfits.into_iter().zip(self.able).enumerate() {
+            let manner = (k + 1).saturating_sub(residents);
+            outfit.append(scene, manner as u32, able)?;
+            crate::load_mark(format_args!("man {k}"));
+        }
+        for (k, (beast, file)) in self.herd.into_iter().zip(self.wanted.beasts).enumerate() {
+            let adding = || format!("adding {}", file.display());
+            beast.append(scene).with_context(adding)?;
+            crate::load_mark(format_args!("beast {k}"));
+        }
+        // Room for opened bodies belongs at the end.
+        ensure!(
+            residents != FIGHTERS || scene.men().len() >= FIGHTERS,
+            "combat requires two animated fittings"
+        );
+        spare::append(scene, &self.opened);
+        crate::load_mark("small things");
+        Ok(())
+    }
 }
 
 /// The prepared village, for the tests that need the real one.
@@ -398,28 +591,14 @@ impl Scene {
         }
     }
 
+    #[cfg(test)]
     pub fn load(path: &Path) -> Result<Self> {
-        Self::load_geometry(
-            path,
-            mesh_merge::Input::Original,
-            None,
-            &[],
-            &[],
-            &[],
-            Stable::default(),
-        )
+        Self::load_with(path, Wanted::default())
     }
 
+    #[cfg(test)]
     pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_geometry(
-            path,
-            mesh_merge::Input::Stream(dir),
-            None,
-            &[],
-            &[],
-            &[],
-            Stable::default(),
-        )
+        Self::load_for_view(path, Some(dir), None, &[], &[], &[])
     }
 
     #[cfg(test)]
@@ -431,30 +610,24 @@ impl Scene {
         neighbours: &[&Path],
         objects: &[objects::Model],
     ) -> Result<Self> {
-        let none = Stable::default();
-        Self::load_with_stable(path, pages, plants, residents, neighbours, objects, none)
+        let wanted = Wanted {
+            pages: pages.map_or_else(Default::default, mesh_merge::Input::Stream),
+            plants,
+            residents,
+            neighbours,
+            objects,
+            ..Wanted::default()
+        };
+        Self::load_with(path, wanted)
     }
 
-    /// The same with the yard and the horses of the living village.
-    pub fn load_with_stable(
-        path: &Path,
-        pages: Option<&Path>,
-        plants: Option<&Path>,
-        residents: &[&Path],
-        neighbours: &[&Path],
-        objects: &[objects::Model],
-        stable: Stable<'_>,
-    ) -> Result<Self> {
-        let bare = plants.is_none() && residents.is_empty() && objects.is_empty();
-        if bare && stable.added.is_empty() {
-            ensure!(neighbours.is_empty(), "neighbours need a resident");
-            return match pages {
-                None => Self::load(path),
-                Some(dir) => Self::load_streamed(path, dir),
-            };
-        }
-        let input = pages.map_or(mesh_merge::Input::Original, mesh_merge::Input::Stream);
-        Self::load_geometry(path, input, plants, residents, neighbours, objects, stable)
+    pub fn load_with(path: &Path, wanted: Wanted<'_>) -> Result<Self> {
+        ensure!(
+            wanted.neighbours.is_empty() || !wanted.residents.is_empty(),
+            "neighbours need a resident"
+        );
+        // Several places are read, and some of them beside a game.
+        Self::assemble(path, wanted).with_context(|| format!("loading {}", path.display()))
     }
 
     /// Everybody who walks on two legs. The beasts come after them.
@@ -482,47 +655,21 @@ impl Scene {
     }
 
     pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        Self::load_geometry(
-            path,
-            mesh_merge::Input::Pack(dir),
-            None,
-            &[],
-            &[],
-            &[],
-            Stable::default(),
-        )
-        .map(drop)
+        let wanted = Wanted {
+            pages: mesh_merge::Input::Pack(dir),
+            ..Wanted::default()
+        };
+        Self::load_with(path, wanted).map(drop)
     }
 
-    fn load_geometry(
-        path: &Path,
-        input: mesh_merge::Input<'_>,
-        plants: Option<&Path>,
-        residents: &[&Path],
-        neighbours: &[&Path],
-        objects: &[objects::Model],
-        stable: Stable<'_>,
-    ) -> Result<Self> {
-        // Several places are read, and some of them beside a game.
-        Self::assemble(path, input, plants, residents, neighbours, objects, stable)
-            .with_context(|| format!("loading {}", path.display()))
-    }
-
-    fn assemble(
-        path: &Path,
-        input: mesh_merge::Input<'_>,
-        plants: Option<&Path>,
-        residents: &[&Path],
-        neighbours: &[&Path],
-        objects: &[objects::Model],
-        stable: Stable<'_>,
-    ) -> Result<Self> {
+    fn assemble(path: &Path, wanted: Wanted<'_>) -> Result<Self> {
+        let (input, plants) = (wanted.pages, wanted.plants);
         ensure!(
             cfg!(target_endian = "little"),
             "little endian data required"
         );
         if path.extension().is_some_and(|e| e == "treegen") {
-            ensure!(residents.is_empty(), "resident requires a site");
+            ensure!(wanted.residents.is_empty(), "resident requires a site");
             ensure!(plants.is_none(), "additional plantings require a site");
             ensure!(
                 matches!(input, mesh_merge::Input::Original),
@@ -559,76 +706,7 @@ impl Scene {
         }
         let words = (desc.maps.then(|| map_words(&materials))).transpose()?;
         let mut capacity = Capacity::planned(&desc, &path, words.unwrap_or(0))?;
-        let Stable {
-            added,
-            beasts,
-            crowd,
-        } = stable;
-        let book = (crowd.map(|file| crate::crowd::Book::open(file).map(std::sync::Arc::new)))
-            .transpose()?;
-        let mut annexes = (added.iter())
-            .map(|file| annex::Annex::open(file, &path, &mut capacity))
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(residents.len() <= FIGHTERS, "too many residents");
-        // Clothes come off where people live by the clock. Only that village
-        // has small things of its own.
-        let change = !objects.is_empty();
-        let outfits = residents
-            .iter()
-            .chain(neighbours)
-            .map(|file| {
-                ensure!(
-                    desc.site.is_some() || desc.parts.iter().any(|p| p.is_level_deck()),
-                    "resident requires a site or a level studio deck"
-                );
-                resident::Outfit::open(file, change, &mut capacity, book.as_deref())
-            })
-            .collect::<Result<Vec<_>>>()?;
-        resident::reserve(&outfits, &mut capacity)?;
-        let (crowd, whole): (Vec<_>, Vec<_>) = outfits.iter().partition(|it| it.light);
-        ensure!(
-            whole.len() <= FIGHTERS + resident::NEIGHBOURS && crowd.len() <= resident::CROWD,
-            "too many residents"
-        );
-        ensure!(
-            crowd.iter().map(|it| it.vertices).sum::<usize>() <= resident::CROWDED,
-            "a crowd with too many corners"
-        );
-        ensure!(
-            beasts.is_empty() || !outfits.is_empty() && beasts.len() <= HERD,
-            "too many horses, or nobody who looks after them"
-        );
-        let herd = (beasts.iter())
-            .map(|file| {
-                let opening = || format!("opening {}", file.display());
-                beast::Beast::open(file, &mut capacity).with_context(opening)
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let shelf = objects::Shelf::open(objects, &mut capacity)?;
-        let wet = change || desc.site.as_ref().is_some_and(|site| site.open);
-        if wet {
-            drops::reserve(&mut capacity);
-        }
-        // Of those who only live there he can fight whoever has an anatomy.
-        let armed = residents.len() == FIGHTERS;
-        let files = residents.iter().chain(neighbours).enumerate();
-        let able = files.map(|(i, file)| {
-            let has = |is: fn(&Path) -> bool| armed && (i < FIGHTERS || is(file));
-            [has(spare::has_body), has(spare::has_flesh)]
-        });
-        let able: Vec<[bool; 2]> = able.collect();
-        // One of a crowd has a sword only if he was made to have one.
-        let swords: Vec<usize> = (outfits.iter().zip(&able).enumerate())
-            .filter(|(_, (it, [fights, flesh]))| *flesh || *fights && it.armed)
-            .map(|(i, _)| i)
-            .collect();
-        // Only the living village lets him change his sword.
-        let rack = armed
-            .then(|| arms::Rack::open(!objects.is_empty(), swords.len(), &mut capacity))
-            .transpose()?;
-        let opened = able.iter().enumerate().filter(|(_, it)| it[1]);
-        let opened: Vec<usize> = opened.map(|(man, _)| man).collect();
-        spare::reserve(&mut capacity, opened.len());
+        let mut guests = Guests::open(wanted, &desc, &path, &mut capacity)?;
         capacity.map_words += fold::MOVES;
         let mib = |count: usize, each: usize| (count * each) >> 20;
         crate::load_mark(format_args!(
@@ -698,7 +776,7 @@ impl Scene {
             rooms: Vec::new(),
             store: 0..0,
             hair: None,
-            crowd: book.map(crowd::Crowd::new),
+            crowd: guests.book.take().map(crowd::Crowd::new),
         };
         // Pack the original Blender slabs. Interactive bindings, TreeGen
         // wind recipes and repeated placements stay on the shared path.
@@ -720,61 +798,7 @@ impl Scene {
         }
         // Whatever changes the ground of a site goes from face to corner.
         scene.check_faces()?;
-        if let Some(mut site) = scene.site.take() {
-            let adding = |file: &Path| format!("adding {}", file.display());
-            for (annex, file) in annexes.iter_mut().zip(added) {
-                annex.clear(&mut site).with_context(|| adding(file))?;
-            }
-            crate::pond::Basin::check(&site.waters)?;
-            if change && site.place == crate::parish::Place::Wharram {
-                let pond = crate::pond::Pond::read()?;
-                pond.dig(&mut scene, &mut site);
-                site.pond = Some(crate::pond::Waters::Mill(pond).into());
-            } else if wet && !site.waters.is_empty() {
-                let waters = std::mem::take(&mut site.waters);
-                site.pond = Some(crate::pond::Waters::new(waters, &site.deep).into());
-            }
-            let deep = std::mem::take(&mut site.deep);
-            site.barriers.extend(deep);
-            site.place(&mut scene, &path)?;
-            let leaves = if added.is_empty() { &[][..] } else { &LEAVES };
-            for (annex, file) in annexes.into_iter().zip(added) {
-                (annex.append(&mut scene, &mut site)).with_context(|| adding(file))?;
-            }
-            for part in &mut scene.parts {
-                if leaves.contains(&part.name.as_str()) {
-                    part.kind = Kind::Interactive;
-                }
-            }
-            scene.site = Some(site);
-            crate::load_mark("trees planted");
-        }
-        if let Some(rack) = rack {
-            rack.append(&mut scene, &swords)?;
-        }
-        shelf.append(&mut scene)?;
-        if scene.site.as_ref().is_some_and(|site| site.pond.is_some()) {
-            drops::append(&mut scene);
-        }
-        // The card keeps people in a form of their own, so nothing else may
-        // come after the first of them.
-        for (k, (outfit, able)) in outfits.into_iter().zip(able).enumerate() {
-            let manner = (k + 1).saturating_sub(residents.len());
-            outfit.append(&mut scene, manner as u32, able)?;
-            crate::load_mark(format_args!("man {k}"));
-        }
-        for (k, (beast, file)) in herd.into_iter().zip(beasts).enumerate() {
-            let adding = || format!("adding {}", file.display());
-            beast.append(&mut scene).with_context(adding)?;
-            crate::load_mark(format_args!("beast {k}"));
-        }
-        // Room for opened bodies belongs at the end.
-        ensure!(
-            !armed || scene.men().len() >= FIGHTERS,
-            "combat requires two animated fittings"
-        );
-        spare::append(&mut scene, &opened);
-        crate::load_mark("small things");
+        guests.settle(&mut scene, &path)?;
         hair::gather(&mut scene);
         crate::load_mark("hair gathered");
         crowd::number(&mut scene)?;
@@ -838,6 +862,13 @@ impl Scene {
 
     pub fn hearths(&self) -> &[[f32; 4]] {
         self.site.as_ref().map_or(&self.fires, |site| &site.fires)
+    }
+
+    /// The wind moves none of the corners that somebody has just added.
+    fn new_ones_hold_still(&mut self) {
+        if !self.wind.is_empty() {
+            self.wind.resize(self.vertices.len(), 0);
+        }
     }
 
     /// Every face has its corners.

@@ -4,8 +4,9 @@
 //! was put into its rooms, and tools/way/make.py the lane that leads away to
 //! York, which also cuts into the ground of the village and goes on beyond it.
 //! tools/way/wharram.py adds holdings all over the village and what lies round it.
-//! Only the living village has them. Their surfaces take the maps of the village
-//! by their names and can bring charts of their own, as a painted wall does.
+//! Only the living game has them, York among its places. Here "the village" is
+//! whatever they are added to. Their surfaces take the maps of the village by
+//! their names and can bring charts of their own, as a painted wall does.
 use super::{
     Capacity, Kind, Scene, Vertex, map_address, map_words, next_map, read_geometry, resident,
     section::Section,
@@ -25,8 +26,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// People have buffers of their own, so what their loader keeps free behind
-/// the village has room for so much.
+/// The most corners and faces that one of them may have.
 const VERTICES: usize = 6_000_000;
 const TRIANGLES: usize = 9_000_000;
 
@@ -334,9 +334,7 @@ impl Annex {
         }
         scene.vertices.append(&mut self.vertices);
         (scene.indices).extend(self.indices.iter().map(|i| i + start));
-        if !scene.wind.is_empty() {
-            scene.wind.resize(scene.vertices.len(), 0);
-        }
+        scene.new_ones_hold_still();
         for (name, mut rows) in self.header.patches {
             // Its own mesh, or one that another added place has brought.
             let mut parts = scene.parts.iter();
@@ -726,19 +724,11 @@ mod tests {
         let whole = fs::read(room.with_extension("bin")).unwrap();
         let load = |mesh: &[u8]| {
             fs::write(folder.join("village.bin"), mesh).unwrap();
-            let stable = crate::scene::Stable {
+            let wanted = crate::scene::Wanted {
                 added: &[&folder.join("yard.json")],
                 ..Default::default()
             };
-            Scene::load_with_stable(
-                &folder.join("village.json"),
-                None,
-                None,
-                &[],
-                &[],
-                &[],
-                stable,
-            )
+            Scene::load_with(&folder.join("village.json"), wanted)
         };
         load(&whole).unwrap();
         let mut harmed = whole.clone();
