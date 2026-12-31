@@ -34,6 +34,8 @@ const BREATHES: [f32; 2] = [3., 8.];
 const APART: f32 = 0.09;
 /// Seconds from one draught or bite to the next.
 const SIPS: [f32; 2] = [9., 24.];
+/// A thread is never shorter than this, in metres.
+const SHORTEST: f32 = 0.01;
 /// Which part of the spindle its thread is.
 const THREAD: usize = 2;
 /// The craft of whoever only stands there.
@@ -538,7 +540,8 @@ impl System for Crafts {
             if let Some(thread) = craft.thread {
                 let [long, turned] = spins(thread, it.at, end);
                 let hand = has.w_axis.truncate();
-                let grows = Mat4::from_scale(Vec3::new(1., 1., long * share));
+                // Without any length it would be no thing any more.
+                let grows = Mat4::from_scale(Vec3::new(1., 1., (long * share).max(SHORTEST)));
                 has = Mat4::from_translation(hand - long * Vec3::Z);
                 it.thread = Some(lain(has) * grows);
                 has *= Mat4::from_rotation_z(turned);

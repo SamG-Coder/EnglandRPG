@@ -203,6 +203,13 @@
       { "from": 9.4, "to": "yard", "wet": "hall" },
       { "from": 11.4, "to": "table" },
       { "from": 13.3, "to": "bed" } ] },
+    { "id": "baker", "basis": "R, the common oven is fired in the morning. C for the hours", "legs": [
+      { "from": -1, "to": "oven-mouth" },
+      { "from": 5.8, "to": "table" },
+      { "from": 6.8, "to": ["hall", "oven-mouth"] },
+      { "from": 9.4, "to": "yard", "wet": "hall" },
+      { "from": 11.4, "to": "table" },
+      { "from": 13.3, "to": "bed" } ] },
     { "id": "faggots", "basis": "R, he carries faggots to the oven. C for the hours", "legs": [
       { "from": -0.4, "to": "common-oven" },
       { "from": 3, "to": "table" },
@@ -484,7 +491,7 @@
     { "who": "joan-hobson", "work": "gleaner" },
     { "who": "thomas-hobson", "with": "joan-hobson" },
     { "who": "thomas", "work": "priest", "rest": "holy-priest" },
-    { "who": "maud", "work": "oven" },
+    { "who": "maud", "work": "baker" },
     { "who": "john-atte-kirk", "work": "faggots" },
     { "who": "philip-spynk", "work": "guard-older", "rest": "holy-guard-older", "days": ["08-01", "09-29"], "away": "malton" },
     { "who": "edmund-tuke", "work": "guard-younger", "rest": "holy-guard-younger", "days": ["08-01", "09-29"], "away": "malton" }
