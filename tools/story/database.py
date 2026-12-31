@@ -38,6 +38,8 @@ create table debts(id text primary key, person text, creditor text, farthings in
 create table secrets(id text primary key, text text, words text);
 create table knows(secret text, person text, "from" text, needs text);
 create table burials(person text, date text);
+create table stages(id text primary key, arc text, name text, begins text, hour real, ends text, over text, missed text);
+create table stands(stage text, place text, person text, x real, y real, when_ text);
 create table claims(id text primary key, topic text, text text, grade text, "from" text, "to" text, place text, hold text, sum text);
 create table sources(claim text, name text, link text, at text);
 create table covers(word text, claim text);
@@ -157,6 +159,14 @@ def fill(db):
             event(own, scene)
             for who in scene["people"]:
                 put("present", own, who)
+    for path in sorted((lines.STORY / "scenes").glob("*.json")):
+        play = read(path)
+        day, hour = play.get("when", (None, None))
+        put("stages", play["id"], play["arc"], play["name"], day, hour, play.get("until", day), json.dumps(play["over"]), json.dumps(play.get("missed")))
+        for it in play["stands"]:
+            when = " ".join(f"{k} {json.dumps(it[k])}" for k in ("days", "hours", "after", "before", "if") if k in it)
+            for who, (at, _) in it["who"].items():
+                put("stands", play["id"], it["place"], who, *at, when)
     for name, town in (("rounds", "Wharram Percy"), ("york-rounds", "York")):
         book = read(lines.LIFE / f"{name}.json")
         legs = {day["id"]: day for day in book["days"]}

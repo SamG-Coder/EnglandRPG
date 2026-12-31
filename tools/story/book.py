@@ -182,6 +182,17 @@ def scene(book, own, talks):
         book.put(row)
     for it in talks.get(own, ()):
         talk(book, it)
+    for play in book.db.execute("select * from stages where arc=? order by begins, id", (own,)).fetchall():
+        book.head(4, f"As it can be played: {play['name']}", f"{play['id']}. {book.day(play['begins'])}, {play['hour']:g} o'clock, until {play['ends']}" if play["begins"] else play["id"])
+        for row in book.some("talk=? and part='stage'", play["id"]):
+            book.put(row)
+        for row in book.db.execute("select * from stands where stage=? order by rowid", (play["id"],)).fetchall():
+            book.part(f"{book.names.get(row['person'], row['person'])} is at {row['place']} {row['x']:g}, {row['y']:g} {row['when_']}")
+        said = book.some("talk=? and part='news'", play["id"])
+        if said:
+            book.part("What people say of it")
+        for row in said:
+            book.put(row)
     spelled = book.some("scene=? and file like '%scenes.md'", own)
     if spelled:
         book.head(4, "Written out, not in the game yet", spelled[0]["part"])

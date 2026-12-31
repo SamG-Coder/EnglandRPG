@@ -132,6 +132,8 @@ def told():
 def group(line):
     """Whose street line this is: somebody with lines of his own, or people who do
     the same."""
+    if line.part == "news":
+        return f"news {line.talk}"
     if line.part == "work":
         return f"work {line.talk}"
     if line.part == "program":
@@ -167,7 +169,7 @@ program lets people say. No line of these follows another. What moments.json cal
     short on purpose, with a reason, is left out."""
     all_of, left = {}, brief()
     for line in source.everything():
-        if line.kind == "said" and line.part in ("street", "work", "program") and line.speaker != "william":
+        if line.kind == "said" and line.part in ("street", "work", "program", "news") and line.speaker != "william":
             if line.part == "street" and line.talk in left:
                 continue
             text = re.sub(r"\{\w*\}", "somebody", line.text)

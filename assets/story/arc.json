@@ -461,7 +461,8 @@
         "isabel-joandoghter",
         "henry-rogerson",
         "john-carter",
-        "thomas"
+        "thomas",
+        "margaret"
       ],
       "what": "The harvest pays fourpence a day and food. Walter hires William, and Walter's ploughman Robert Perysman binds behind him, a mild man who answers a moment late. Agnes reaps further than the men, wants her money every evening and sleeps in a house that is said to stand empty. Nicholas the smith weighs William's sword in his hand, twists the grip until it gives and names a price. Henry Rogerson, who is constable this year, wants it left at home after dark. John Carter has a horse that has to go to the pond. On Sundays the young men shoot at the butts. William shows them what he learned in Spain, and before long Alan Magotson is better at it than he is. Isabel brings up the ale with a small boy on her hip. The boy is Robert Dobson's, who went to Hull three years ago. Alan misses when she is looking. Sir Thomas has a year's wage lying in the tithe barn, and he wants it threshed before anybody comes for the rest. In the end sixteen sacks stand on the floor.",
       "play": "Reap, bind, carry dough to the oven and shut the gate. Fight the bout that Alan has been waiting for. Thresh a day in the tithe barn for Sir Thomas and count the sacks at the end of it. After work Nicholas teaches sword and buckler. At the butts the player shoots, and then moves Alan's feet and elbow until his arrows go where they should.",
@@ -506,10 +507,10 @@
         "william-palmer",
         "stephen",
         "margaret",
-        "york-hugh-wake",
-        "york-thomas-milner"
+        "york-ralph-raskelf",
+        "york-gilbert-kirkby"
       ],
-      "what": "John Carter's cart goes to York on a Saturday, and William and Agnes ride along with a stone of wool, shorn from Margaret's sheep in June. He tells his horses what he thinks of the two of them. Blades stay under the straw, because the law forbids them in a market. In the Thursday Market stands William Palmer of Fimber. Agnes was hired to him until Martinmas, and two acres of his barley have shed while he looked for hands. She points at William. I'm his cousin, she says, from Settrington. The keeper of the market wants to lock all of them up until somebody has asked there, and then a man in a blue coat unrolls a sheet with the king's seal on it and says that these people are with him. The keeper looks at the wax and lets them go. The man is Stephen of Duggleby. William has known that sheet since Bordeaux and has never asked what it says. In August a writer at York has read three lines of it to Stephen.",
+      "what": "John Carter's cart goes to York on a Saturday, and William and Agnes ride along with a stone of wool, shorn from Margaret's sheep in June. He tells his horses what he thinks of the two of them. Blades stay under the straw, because the law forbids them in a market. In the Thursday Market stands William Palmer of Fimber. Agnes was hired to him until Martinmas, and two acres of his barley have shed while he looked for hands. She points at William. I'm his cousin, she says, from Settrington. A serjeant of the city wants to lock all of them up until the justices have heard it, and then a man in a blue coat unrolls a sheet with the king's seal on it and says that these people are with him. The serjeant looks at the wax and lets them go. The man is Stephen of Duggleby. William has known that sheet since Bordeaux and has never asked what it says. In August a writer at York has read three lines of it to Stephen.",
       "play": "Sell the wool, keep the price up, get Agnes away from the stalls. Stephen waits by the cart and rides along as far as the turning for Duggleby. Whoever asks about the sheet hears that the king thinks well of him, and that the clerk wanted fourpence for reading him the rest. He asks after people himself. Does old Dobson ever hear from his boy? He is at Hull, says William, and John Carter gets down to look at a horse's foot.",
       "choice": {
         "id": "market",
@@ -571,14 +572,14 @@
           }
         },
         "lost": {
-          "text": "William sits on the stones when the keeper comes, and Palmer has a shilling of the wool money in his hand for his barley.",
+          "text": "William sits on the stones when the serjeant comes, and Palmer has a shilling of the wool money in his hand for his barley.",
           "sets": {
             "palmer": "lost"
           }
         }
       },
       "basis": "C",
-      "source": "arms at markets: Statute of Northampton 1328; the days of the Thursday Market and wool sold there: History of the County of York, the City of York, pp. 481-491, Tuesday, Thursday and Saturday, on record only in the sixteenth century; its keepers late in the fourteenth century: the same; wool of the Wolds at nine and a half marks a sack: price list of 1357, Munro, Textile History 10, pp. 211-214",
+      "source": "arms at markets: Statute of Northampton 1328; the days of the Thursday Market and wool sold there: History of the County of York, the City of York, pp. 481-491, Tuesday, Thursday and Saturday, on record only in the sixteenth century; wool of the Wolds at nine and a half marks a sack: price list of 1357, Munro, Textile History 10, pp. 211-214",
       "missed": {
         "text": "William was not at York that Saturday. John Carter sold the wool for him, and Agnes stayed at home.",
         "sets": {
@@ -3237,7 +3238,8 @@
       "id": "shilling",
       "at": "walk",
       "if": [
-        "palmer=lost"
+        "palmer=lost",
+        "market=stood"
       ],
       "text": "William Palmer took a shilling of the wool money home to Fimber for his barley."
     },

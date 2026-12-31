@@ -175,7 +175,7 @@
      "keeps": "why he was awake"
     }
    },
-   "past": "They grew up two doors from each other. Alan was fifteen when William left.",
+   "past": "They grew up two doors from each other. Alan was eighteen when William left.",
    "hears": "Walter, a field away, who counts who is there"
   },
   "first-sword": {
@@ -680,6 +680,427 @@
    },
    "past": "Simon has sung since Northallerton. William has walked beside the wheels to get warm and has looked at them.",
    "hears": "the horse and the dog"
+  },
+  "first-bout-after": {
+   "day": "1368-09-05",
+   "hours": [
+    14.5,
+    20.5
+   ],
+   "called": "in the evening, when the last load is in",
+   "place": "where they have fought, before the yard",
+   "weather": "dry, the dust still hangs in the light",
+   "before": "They have gone at each other with two sticks until one of them had enough.",
+   "who": {
+    "alan": {
+     "does": "rubs his arm and laughs",
+     "since": "stacked sheaves since sunrise",
+     "state": [
+      "out of breath",
+      "cheerful"
+     ],
+     "wants": "to know what happened to Adam",
+     "keeps": "that his mother has told him not to ask"
+    },
+    "william": {
+     "does": "leans on his stick",
+     "since": "bound sheaves the whole day",
+     "state": [
+      "out of breath",
+      "tired"
+     ],
+     "wants": "to talk about sticks and not about Spain",
+     "keeps": "that he left Adam behind"
+    }
+   },
+   "past": "Adam taught both of them behind Margaret's barn, before the brothers went.",
+   "hears": "nobody. Magota is at the pond"
+  },
+  "thresh": {
+   "day": "1368-09-13",
+   "hours": [
+    6.5,
+    15
+   ],
+   "called": "in the morning, when the dew is off",
+   "place": "before the south door of the barn of the North Manor",
+   "weather": "dry, swallows under the eaves",
+   "before": "Alan and Robert Perysman have threshed for him since Monday. The guards count who goes in and out.",
+   "who": {
+    "thomas": {
+     "does": "stands before the door and has counted sheaves in his head",
+     "since": "said mass, looked after a sick child, ate nothing yet",
+     "state": [
+      "hungry",
+      "worried"
+     ],
+     "wants": "his sixteen sacks tied before the prior's bailiff comes",
+     "keeps": "that he had to live on what people brought him last winter"
+    },
+    "william": {
+     "does": "comes past with nothing in his hands",
+     "since": "slept badly, carried water for his mother",
+     "state": [
+      "awake"
+     ],
+     "wants": "twopence and a day without questions",
+     "keeps": "that he has not been inside a church since Spain, except on Sundays with his mother"
+    }
+   },
+   "past": "Sir Thomas has known him since he was fifteen. The vicar who should pay him lives elsewhere, so his wage comes out of the tithe.",
+   "hears": "Philip Spynk at the door"
+  },
+  "sixteen": {
+   "day": "1368-09-13",
+   "hours": [
+    14.5,
+    18.5
+   ],
+   "called": "late in the afternoon",
+   "place": "before the south door of the barn",
+   "weather": "still, chaff in the air",
+   "before": "The last sacks are tied. William has counted them and comes out with dust in his hair.",
+   "who": {
+    "thomas": {
+     "does": "has waited outside and has not looked in",
+     "since": "went round the houses with the holy oil and came back twice to listen to the flails",
+     "state": [
+      "anxious"
+     ],
+     "wants": "to hear a number",
+     "keeps": "that he has counted them already"
+    },
+    "william": {
+     "does": "shakes out his shoes",
+     "since": "threshed since the morning",
+     "state": [
+      "tired",
+      "dusty"
+     ],
+     "wants": "to wash",
+     "keeps": "nothing"
+    }
+   },
+   "past": "The two have eaten together at noon, and it was burned.",
+   "hears": "Alan and Robert, who wash at the trough"
+  },
+  "market-wool": {
+   "day": "1368-09-11",
+   "hours": [
+    6,
+    19
+   ],
+   "called": "when she has her hands free for once",
+   "place": "in the yard or in the house",
+   "weather": "dry",
+   "before": "She has counted what there is in the house for Michaelmas.",
+   "who": {
+    "margaret": {
+     "does": "wipes her hands and has a sack before her",
+     "since": "baked since before it was light",
+     "state": [
+      "tired",
+      "busy"
+     ],
+     "wants": "money for her wool, and somebody at the market who is not talked round",
+     "keeps": "that she has already counted what is under the hearthstone"
+    },
+    "william": {
+     "does": "is on his way to work or home from it",
+     "since": "worked in the fields",
+     "state": [
+      "willing"
+     ],
+     "wants": "to be of some use to her",
+     "keeps": "that he has no idea what wool is worth"
+    }
+   },
+   "past": "Merser of Malton owes Juliana for her wool since July.",
+   "hears": "Cecily, who has washed the fleeces"
+  },
+  "market-seat": {
+   "day": "1368-09-12",
+   "hours": [
+    7,
+    18.5
+   ],
+   "called": "any time between two loads",
+   "place": "beside the cart",
+   "weather": "dry",
+   "before": "Margaret has asked him for a place for the wool.",
+   "who": {
+    "john-carter": {
+     "does": "greases an axle and speaks past the horse",
+     "since": "carried sheaves since sunrise",
+     "state": [
+      "cheerful"
+     ],
+     "wants": "company on the road",
+     "keeps": "that he does not like to be asked about the road to Hull"
+    },
+    "william": {
+     "does": "stands on the other side of the wheel",
+     "since": "worked in the fields",
+     "state": [
+      "curious"
+     ],
+     "wants": "to know the way and what it costs",
+     "keeps": "that he has never been to York"
+    }
+   },
+   "past": "John has driven to York for ten years.",
+   "hears": "the horses, to whom he says everything"
+  },
+  "market-agnes": {
+   "day": "1368-09-12",
+   "hours": [
+    7,
+    18.5
+   ],
+   "called": "between two rows of sheaves",
+   "place": "on the way to the strips",
+   "weather": "dry, mornings are getting cold",
+   "before": "John Carter has told her who else is coming.",
+   "who": {
+    "agnes": {
+     "does": "ties up her sleeve and goes on",
+     "since": "reaped since sunrise, further than the men",
+     "state": [
+      "in a hurry"
+     ],
+     "wants": "shoes, and somebody beside her who is known",
+     "keeps": "that she ran off from William Palmer"
+    },
+    "william": {
+     "does": "has stopped beside her",
+     "since": "worked near her",
+     "state": [
+      "curious"
+     ],
+     "wants": "to be friendly",
+     "keeps": "nothing"
+    }
+   },
+   "past": "They have worked beside each other for a week and hardly talked.",
+   "hears": "nobody"
+  },
+  "market-sell": {
+   "day": "1368-09-16",
+   "hours": [
+    9,
+    14.5
+   ],
+   "called": "in the forenoon, when the market is full",
+   "place": "at a stall with cloth in the Thursday Market at York",
+   "weather": "dry, warm between the houses",
+   "before": "William has come in at Monk Bar with a sack on his shoulder and has asked for the clothier who buys wool.",
+   "who": {
+    "york-ralph-raskelf": {
+     "does": "stands behind his board and looks at people's sacks",
+     "since": "on his feet in the market since it got light",
+     "state": [
+      "bored",
+      "sharp"
+     ],
+     "wants": "clean wool for three shillings",
+     "keeps": "that he needs wool more than he says"
+    },
+    "william": {
+     "does": "puts down the sack",
+     "since": "on the road since two hours after sunrise",
+     "state": [
+      "hot",
+      "unsure"
+     ],
+     "wants": "to bring home more than his mother expects",
+     "keeps": "that he has never sold anything"
+    }
+   },
+   "past": "They have never seen each other. Ralph Raskelf has bought from Wharram before.",
+   "hears": "half the market"
+  },
+  "market-palmer": {
+   "day": "1368-09-16",
+   "hours": [
+    9.5,
+    15
+   ],
+   "called": "around noon",
+   "place": "in the Thursday Market at York, between the stalls with cloth",
+   "weather": "dry, warm",
+   "before": "Agnes has been looking at shoes. William Palmer has gone round her twice to be sure.",
+   "who": {
+    "william-palmer": {
+     "does": "points at her with his whole arm",
+     "since": "walked and rode from Fimber since the middle of the night",
+     "state": [
+      "angry",
+      "tired"
+     ],
+     "wants": "his servant back, or money for his barley, and to be in the right",
+     "keeps": "that he still owes her for the summer"
+    },
+    "agnes": {
+     "does": "holds her basket before her",
+     "since": "on the cart since the morning",
+     "state": [
+      "frightened",
+      "quick"
+     ],
+     "wants": "not to be taken along",
+     "keeps": "that every word he says is true"
+    },
+    "william": {
+     "does": "stands between them without having wanted to",
+     "since": "has sold the wool or not",
+     "state": [
+      "surprised"
+     ],
+     "wants": "no trouble",
+     "keeps": "that he has just understood why she does not go to Malton"
+    }
+   },
+   "past": "Agnes was hired to Palmer until Martinmas and left on the first of August.",
+   "hears": "the people at the next stalls, who have stopped talking"
+  },
+  "market-sheet": {
+   "day": "1368-09-16",
+   "hours": [
+    9.5,
+    15
+   ],
+   "called": "around noon",
+   "place": "at the same place",
+   "weather": "dry, warm",
+   "before": "There has been shouting, or a fight. A serjeant has come over from the cross, and Stephen of Duggleby has watched all of it with an apple in his hand.",
+   "who": {
+    "york-gilbert-kirkby": {
+     "does": "pushes people aside",
+     "since": "has settled two quarrels about short weight since the morning",
+     "state": [
+      "annoyed"
+     ],
+     "wants": "quiet in his market before dinner",
+     "keeps": "that he cannot read"
+    },
+    "stephen": {
+     "does": "steps up and lets the sheet drop open",
+     "since": "slept at the inn, has looked for a lord who needs archers",
+     "state": [
+      "amused"
+     ],
+     "wants": "to show Will what he can do",
+     "keeps": "what stands in the fourth line"
+    },
+    "agnes": {
+     "does": "says nothing more",
+     "since": "on the cart since the morning",
+     "state": [
+      "frightened"
+     ],
+     "wants": "to be gone",
+     "keeps": "what she thinks of the man in the blue coat"
+    },
+    "william-palmer": {
+     "does": "holds his mouth or his purse",
+     "since": "on his feet since the night",
+     "state": [
+      "sore"
+     ],
+     "wants": "to be told that he is right",
+     "keeps": "that he has no paper about her"
+    },
+    "william": {
+     "does": "breathes",
+     "since": "has just been shouted at or hit",
+     "state": [
+      "ashamed",
+      "relieved"
+     ],
+     "wants": "to go home",
+     "keeps": "that he has known this sheet since Bordeaux and never asked"
+    }
+   },
+   "past": "William has marched under Stephen. They have not seen each other since the winter at Bordeaux.",
+   "hears": "half the market"
+  },
+  "market-road": {
+   "day": "1368-09-16",
+   "hours": [
+    9.5,
+    16
+   ],
+   "called": "when the cart is loaded",
+   "place": "on the road before Monk Bar, beside John Carter's cart",
+   "weather": "dry, the wind goes round",
+   "before": "They have come out through the bar. Agnes stands behind the cart and eats Stephen's apple.",
+   "who": {
+    "stephen": {
+     "does": "leans on the wheel",
+     "since": "has been at York since Tuesday and has slept at the inn",
+     "state": [
+      "cheerful",
+      "awake"
+     ],
+     "wants": "to hear what Will has told them at home, and whether anybody misses Robert Dobson",
+     "keeps": "that he killed Robert"
+    },
+    "john-carter": {
+     "does": "sees to the harness and listens",
+     "since": "waited here since the morning",
+     "state": [
+      "quiet"
+     ],
+     "wants": "to be on the road",
+     "keeps": "that he has heard of a Robert of Wharram who was killed at Beverley"
+    },
+    "william": {
+     "does": "holds the bridle",
+     "since": "sold wool, was shouted at",
+     "state": [
+      "glad",
+      "uneasy"
+     ],
+     "wants": "Stephen to speak more quietly",
+     "keeps": "that he has told only half of it at home"
+    }
+   },
+   "past": "Stephen was there when they left Adam. John has seen him once or twice on the road.",
+   "hears": "John Carter, though Stephen has forgotten him"
+  },
+  "market-home": {
+   "day": "1368-09-16",
+   "hours": [
+    17,
+    21.5
+   ],
+   "called": "in the evening, when the cart is back",
+   "place": "in the house",
+   "weather": "cool, clear",
+   "before": "He has come home from York.",
+   "who": {
+    "margaret": {
+     "does": "has kept the pot warm",
+     "since": "at the oven since before it was light",
+     "state": [
+      "tired",
+      "curious"
+     ],
+     "wants": "to hear a number that is higher than three",
+     "keeps": "that she has already counted on it"
+    },
+    "william": {
+     "does": "feels for the purse",
+     "since": "on the road and in the market since the morning",
+     "state": [
+      "tired"
+     ],
+     "wants": "to put the money down and sit",
+     "keeps": "what happened with Palmer"
+    }
+   },
+   "past": "She has never been to York. Her husband sold the wool, and after him nobody.",
+   "hears": "Cecily, who wants to hear about the shops"
   }
  },
  "street": {

@@ -1,0 +1,52 @@
+{
+ "id": "sixteen",
+ "arc": "work",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "thresh", "why": "Sir Thomas is waiting outside to hear how many there are."},
+ "with": "thomas",
+ "after": "count-sacks",
+ "days": ["1368-09-13", "1368-09-16"],
+ "comes": 9,
+ "stands": {"thomas": [[-55.4, 122.6], [-51, 125]]},
+ "parts": {
+  "start": [
+   {"who": "thomas", "say": "I couldn't hear the flails any more, so I thought you must be done. How many sacks are there now?", "shot": "both"},
+   {"ask": [{"say": "Sixteen, and every one of them is tied.", "then": "right"}, {"say": "Fifteen, as far as I can see.", "then": "fifteen"}, {"say": "You'd better go in and count them yourself.", "then": "self"}]}
+  ],
+  "right": [
+   {"who": "thomas", "say": "Then I've got my year. I can pay Emma Webster for her wax at last, and look at her again when she comes to church."},
+   {"go": "stay"}
+  ],
+  "fifteen": [
+   {"wait": 1.8, "who": "thomas", "shot": "close"},
+   {"who": "thomas", "say": "Fifteen? Then they've left one on the straw, or I've worked it out wrong."},
+   {"who": "william", "say": "It's sixteen, Sir Thomas. I'm sorry, I only wanted to see your face."},
+   {"go": "stay"}
+  ],
+  "self": [
+   {"who": "thomas", "say": "I'd sooner hear it from you. If I say it's sixteen, people will think that I've helped myself to one."},
+   {"who": "william", "say": "It's sixteen, then, and I'll tell that to anybody who asks me."},
+   {"go": "stay"}
+  ],
+  "stay": [
+   {"who": "thomas", "say": "They can stand at the back there until I've made some room at home, where the mice can't get at them."},
+   {"who": "thomas", "say": "And this is yours. It's twopence, as I said.", "hand": "open"},
+   {"ask": [
+    {"say": "(Take the twopence.)", "pence": 2, "then": "take"},
+    {"say": "Keep it, and say a mass for Adam.", "if": ["home=bed"], "sets": {"mass": "paid"}, "then": "mass"},
+    {"say": "Keep it, and pray that Adam finds his way home.", "if": ["home=sick|unknown"], "sets": {"mass": "paid"}, "then": "road"}
+   ]}
+  ],
+  "take": [
+   {"who": "thomas", "say": "If anybody asks you what's in there, just tell them that it's the tithe. I'd rather they didn't know which part of it is mine."}
+  ],
+  "mass": [
+   {"wait": 1.0, "who": "thomas", "shot": "close", "looks": "down"},
+   {"who": "thomas", "say": "Your mother has paid for one, for Adam and for the priest who was with him. I'll say yours on Monday morning."}
+  ],
+  "road": [
+   {"who": "thomas", "say": "I've done that every morning since you came home, but I'll do it with a better conscience now that it's paid for."}
+  ]
+ }
+}

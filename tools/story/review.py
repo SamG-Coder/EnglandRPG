@@ -296,7 +296,7 @@ def moments(found):
 
 # Whether it fits the time.
 
-SUM = re.compile(rf"\b(?:(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
+SUM = re.compile(rf"\b(?:(?P<shillings>one|two|three|four|five|six|seven|eight) and (?P<over>two|four|six|eight|ten)pence|(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
 
 
 #: Words that stand beside many sums and say nothing about what is paid for.
@@ -304,6 +304,8 @@ GENERAL = set("man men day days year company food house village lord people work
 
 
 def farthings(m):
+    if m["shillings"]:
+        return 48 * NUMBERS[m["shillings"].lower()] + 4 * NUMBERS[m["over"].lower()]
     if m["joined"]:
         n = 0.5 if m["joined"].lower() == "half" else NUMBERS[m["joined"].lower()]
         return n * 4

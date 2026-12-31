@@ -1,0 +1,27 @@
+{
+ "id": "work",
+ "arc": "work",
+ "basis": "C",
+ "by": "william",
+ "name": "The working week",
+ "after": [],
+ "if": [],
+ "over": [],
+ "stands": [],
+ "acts": [],
+ "props": [],
+ "news": [
+  {"id": "bout-won-magota", "who": ["magota"], "if": ["first-bout=won"], "days": ["1368-09-05", "1368-09-24"],
+   "say": "My Alan came home with straw in his ears and said that you'd hit him. He was so pleased that I couldn't even be angry."},
+  {"id": "bout-won-nicholas", "who": ["nicholas"], "if": ["first-bout=won"], "days": ["1368-09-05", "1368-09-24"],
+   "say": "I hear that you put young Alan on the ground. Come by some evening when the fire's out, and I'll see if it was luck."},
+  {"id": "bout-lost-isabel", "who": ["isabel-joandoghter"], "if": ["first-bout=lost"], "days": ["1368-09-05", "1368-09-24"],
+   "say": "Alan was in last night. He told us how he had you on your back, and I think he'd have liked me to say something."},
+  {"id": "bout-left-robert", "who": ["robert-perysman"], "if": ["first-bout=left"], "days": ["1368-09-05", "1368-09-24"],
+   "say": "Alan says that you put the stick down in the middle of it. I'd have thought that a soldier isn't allowed to."},
+  {"id": "ask-bout", "who": ["alan"], "after": ["first-bout-after"], "if": ["first-bout=won"], "days": ["1368-09-05", "1368-09-24"],
+   "ask": "How's your head?", "say": "It only hurts when my mother looks at it."},
+  {"id": "thresh-alan", "who": ["alan"], "before": ["thresh"], "days": ["1368-09-11", "1368-09-14"],
+   "say": "Sir Thomas wants one more man for the threshing. It's twopence and he does the cooking, so eat something before you go."}
+ ]
+}

@@ -1,0 +1,74 @@
+{
+ "id": "market",
+ "arc": "market",
+ "basis": "C",
+ "by": "william",
+ "name": "The market at York",
+ "when": ["1368-09-16", 7.6],
+ "where": {"place": "wharram", "who": "john-carter"},
+ "after": ["market-wool"],
+ "if": [],
+ "over": ["market-sheet"],
+ "missed": {"sets": {"market": "missed"}, "gives": {"wool": -1}, "says": "John Carter was at York without you. He sold your mother's wool there, for three shillings."},
+ "stands": [
+  {"place": "wharram", "days": ["1368-09-16", "1368-09-16"], "hours": [6.5, 8.3],
+   "who": {"agnes": [[-134.6, 88.4], [-138.4, 90.6]]}},
+  {"place": "york", "days": ["1368-09-16", "1368-09-16"], "hours": [8.5, 15.5],
+   "who": {
+    "york-ralph-raskelf": [[-217.06, -357.87], [-219.2, -355.6]],
+    "john-carter": [[27.6, 42.4], [25.6, 40.4]]
+   }},
+  {"place": "york", "days": ["1368-09-16", "1368-09-16"], "hours": [8.8, 14.5], "before": ["market-palmer", "market-sheet"],
+   "who": {
+    "agnes": [[-220.8, -354.2], [-218.6, -356.0]],
+    "william-palmer": [[-226.4, -349.6], [-220.8, -354.2]],
+    "stephen": [[-231.0, -351.4], [-222.0, -354.0]],
+    "york-gilbert-kirkby": [[-231.6, -346.2], [-222.0, -353.0]]
+   }},
+  {"place": "york", "days": ["1368-09-16", "1368-09-16"], "hours": [8.8, 14.5], "after": ["market-palmer"], "before": ["market-sheet"],
+   "who": {
+    "agnes": [[-220.6, -354.6], [-224.2, -354.4]],
+    "william-palmer": [[-222.8, -351.6], [-224.4, -354.0]],
+    "stephen": [[-222.8, -357.0], [-224.4, -354.6]],
+    "york-gilbert-kirkby": [[-225.0, -354.4], [-222.0, -354.0]]
+   }},
+  {"place": "york", "days": ["1368-09-16", "1368-09-16"], "hours": [8.8, 15.5], "after": ["market-sheet"],
+   "who": {
+    "stephen": [[23.9, 41.6], [27.4, 40.2]],
+    "agnes": [[30.4, 45.2], [27.4, 41.8]],
+    "william-palmer": [[-233.4, -339.8], [-240.0, -334.0]]
+   }}
+ ],
+ "acts": [],
+ "props": [
+  {"object": "wool-sack", "place": "york", "at": [-215.7, -358.6, 0], "turn": 40, "after": ["market-sell"], "days": ["1368-09-16", "1368-09-16"]}
+ ],
+ "news": [
+  {"id": "tooth-alan", "who": ["alan"], "if": ["palmer=won"], "days": ["1368-09-17", "1368-09-30"],
+   "say": "Agnes says that you knocked a man down in the Thursday Market. Is that true? She wouldn't tell us what it was about."},
+  {"id": "beaten-alan", "who": ["alan"], "if": ["palmer=lost"], "days": ["1368-09-17", "1368-09-30"],
+   "say": "What have you done to your face? Agnes says that you were standing in front of her, and it was meant for her."},
+  {"id": "lied-agnes", "who": ["agnes"], "if": ["market=lied"], "days": ["1368-09-17", "1368-09-24"],
+   "say": "He'll go to Settrington and ask for me, he does what he says. And I've never even been there."},
+  {"id": "stood-agnes", "who": ["agnes"], "if": ["market=stood"], "days": ["1368-09-17", "1368-09-24"],
+   "say": "I never bought the shoes, with all that. I'll have to wrap something round my feet until Martinmas."},
+  {"id": "paid-agnes", "who": ["agnes"], "if": ["market=paid"], "days": ["1368-09-17", "1368-09-24"],
+   "say": "I've got a penny towards your shilling. Do you want it now, or do you want to wait until there are twelve?"},
+  {"id": "told-agnes", "who": ["agnes"], "if": ["market=told"], "days": ["1368-09-17", "1368-09-24"],
+   "say": "I've tied up my bundle. I'd be gone already if I knew where to."},
+  {"id": "ask-fimber", "who": ["agnes"], "after": ["market-palmer"], "days": ["1368-09-16", "1368-10-02"],
+   "ask": "What was it like at Fimber?", "say": "He isn't a bad man. He hired me for the year, and when I asked for some of my money at Lammas he was hurt."},
+  {"id": "missed-john", "who": ["john-carter"], "if": ["market=missed"], "days": ["1368-09-17", "1368-09-30"],
+   "say": "A farmer went round all the carts at York, asking for a girl from Fimber. I told him that I hadn't seen her."},
+  {"id": "foot-john", "who": ["john-carter"], "after": ["market-road"], "days": ["1368-09-17", "1368-10-02"],
+   "ask": "How's the mare's foot?", "say": "There's nothing wrong with her foot. Leave it, Will, will you?"},
+  {"id": "quiet-joan", "who": ["joan"], "after": ["market-road"], "days": ["1368-09-17", "1368-09-24"],
+   "say": "John Carter sat here on Saturday and didn't say a word to anybody, not even to the horse. What happened at York?"},
+  {"id": "good-hudson", "who": ["thomas-hudson"], "if": ["wool=good"], "days": ["1368-09-17", "1368-09-30"],
+   "say": "Three and eightpence, your mother says. Three and eightpence. I'd told everybody that he only did that for me."},
+  {"id": "kept-margaret", "who": ["margaret"], "if": ["rest=kept"], "days": ["1368-09-18", "1368-09-30"],
+   "say": "John Carter spoke to that clothier. He says that my wool went for more than three shillings."},
+  {"id": "spent-margaret", "who": ["margaret"], "if": ["rest=spent"], "days": ["1368-09-18", "1368-09-30"],
+   "say": "Juliana asked me what the wool brought. I told her that I'd forgotten, because I didn't want to say it."}
+ ]
+}

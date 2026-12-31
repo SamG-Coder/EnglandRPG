@@ -19,6 +19,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import play
+
 DATA = Path(__file__).resolve().parents[2] / "assets" / "story"
 WALKS = 4000
 #: Miles from the village, and how far a loaded cart gets in a day.
@@ -562,14 +564,17 @@ def check_talks(arc, people):
                 yield f"{name}: does not say where it waits for him"
         elif not last or not scene["date"] <= first <= until or last < first or number(last) - number(until) > 7:
             yield f"{name}: {first} to {last} are not the days of {scene['id']}"
-        if talk.get("after") and talk["after"] not in names and talk["after"] not in arc["_talks"]:
+        before = names | set(arc["_talks"]) | {a["id"] for s in arc.get("_scenes", {}).values() for a in s["acts"]}
+        before |= {c["fight"]["id"] for t in arc["_talks"].values() for c in play.choices(t) if "fight" in c}
+        if talk.get("after") and talk["after"] not in before:
             yield f"{name}: comes after a talk that nobody has"
         if talk.get("kind") not in ("story", "favour"):
             yield f"{name}: the compass does not know what it is"
         by = talk.get("known", {}).get("by")
         if by and (by not in arc["_talks"] or arc["_talks"][by].get("by") != talk.get("by")):
             yield f"{name}: he cannot have heard of it in {by}"
-        options = {o["id"]: o for o in scene.get("choice", {}).get("options", ())}
+        options = {o["id"]: o for c in decisions(scene) for o in c["options"]}
+        ours = {f for s in arc["scenes"] for c in decisions(s) for o in c["options"] for f in o.get("sets", ())}
         own = {(f, v) for o in options.values() for f, v in o.get("sets", {}).items()}
         said, asked = set(), False
         for part in talk["parts"].values():
@@ -583,19 +588,32 @@ def check_talks(arc, people):
                             yield f"{name}: '{hit[0]}' is {why}"
                 for choice in turn.get("ask", ()):
                     sets = set(choice.get("sets", {}).items())
-                    asked |= bool(sets)
+                    asked |= bool({f for f, _ in sets} & {f for f, _ in own})
                     said |= sets
                     for flag, value in sets - own:
+                        # What only these scenes know is looked at in play.py.
+                        if arc.get("_scenes") and flag not in ours:
+                            continue
                         yield f"{name}: the story knows no {flag}={value}"
                     for option in options.values():
                         if sets and sets == set(option["sets"].items()) and choice.get("pence", 0) != option.get("pence", 0):
                             yield f"{name}: '{option['id']}' costs something else in the story"
+        # Several talks may share the decision of one scene.
+        said |= {(f, v) for t in arc["_talks"].values() if t["arc"] == talk["arc"] for c in play.choices(t) for f, v in c.get("sets", {}).items()}
+        said |= {(f, v) for s in arc.get("_scenes", {}).values() if s["arc"] == talk["arc"] for it in (s.get("missed", {}), *s["acts"]) for f, v in it.get("sets", {}).items()}
         if asked and own - said:
             yield f"{name}: nobody can choose {', '.join(sorted('='.join(it) for it in own - said))}"
 
 
+def check_scenes(arc, people):
+    """The scenes that stand in files, played from beginning to end."""
+    walks = 60 if arc.get("_quick") else play.WALKS
+    yield from play.faults(arc, people, arc.get("_talks", {}), arc.get("_scenes", {}), walks)
+
+
 TESTS = [
     check_talks,
+    check_scenes,
     check_dates,
     check_waits,
     check_roads,
@@ -673,6 +691,18 @@ def spoil(arc, people):
     yield edit("too far", lambda a, p: scene(a, "gate").update(date="1369-12-10"))
     yield edit("after a defeat", lambda a, p: scene(a, "seal")["fight"].pop("lost"))
     yield edit("a defeat changes nothing", lambda a, p: scene(a, "market")["fight"]["lost"].update(sets={"nose": "red"}))
+    stage = lambda a, name: a["_scenes"][name]
+    yield edit("nobody ever has 'market-shoes'", lambda a, p: stage(a, "market")["over"].append("market-shoes"))
+    yield edit("nobody reads 'colour'", lambda a, p: stage(a, "market")["props"][0].update(colour="red"))
+    yield edit("there is no thing 'gold'", lambda a, p: stage(a, "market")["missed"].update(gives={"gold": 1}))
+    yield edit("there is no object 'throne'", lambda a, p: stage(a, "market")["props"][0].update(object="throne"))
+    yield edit("nobody ever decides 'weather'", lambda a, p: stage(a, "market")["news"][0].update({"if": ["weather=wet"]}))
+    yield edit("nobody ever has market=sung", lambda a, p: stage(a, "market")["news"][0].update({"if": ["market=sung"]}))
+    yield edit("nobody ever asks for hat=lost", lambda a, p: stage(a, "threshing")["acts"][0].update(sets={"hat": "lost"}))
+    yield edit("stands in two places", lambda a, p: stage(a, "market")["stands"][0]["who"].update(stephen=[[0, 0], [1, 1]]) or stage(a, "market")["stands"][0].update(hours=[6, 12]))
+    yield edit("may have nothing to answer", lambda a, p: a["_talks"]["thresh"]["parts"]["start"][-1].update(ask=[{"say": "Pay.", "pence": -900, "then": "pay"}]))
+    yield edit("neither ends nor is missed", lambda a, p: stage(a, "threshing").pop("missed"))
+    yield edit("a line is longer", lambda a, p: stage(a, "work")["news"][0].update(say="x" * 151))
     yield edit("does not say who", lambda a, p: a["account"][-1].update(text="He still has it."))
     yield edit("in the wrong place", lambda a, p: a["account"][0].update(at="later"))
 
@@ -684,18 +714,22 @@ def register():
     data = json.loads(path.read_text(encoding="utf-8"))
     folk = {p["id"]: p for p in data["people"] + data.get("outsiders", [])}
     # People of York with whom the story deals. They live in no house of the village.
-    york = json.loads((DATA.parent / "life" / "york-people.json").read_text(encoding="utf-8"))
-    return folk | {p["id"]: p for p in york["outsiders"]}
+    for name in ("york-people.json", "outsiders.json"):
+        book = json.loads((DATA.parent / "life" / name).read_text(encoding="utf-8"))
+        folk = {p["id"]: p for p in book["outsiders"]} | folk
+    return folk
 
 
 def main():
     arc = json.loads((DATA / "arc.json").read_text(encoding="utf-8"))
-    arc["_talks"] = talks()
+    arc["_talks"], arc["_scenes"] = talks(), play.scenes()
     book = json.loads((DATA / "beginnings.json").read_text(encoding="utf-8"))
     arc["_own"] = [s for start in book["beginnings"] for s in start["scenes"]]
     people = register()
     if "--mutate" in sys.argv:
         missed = 0
+        # What these few players never come to is no fault.
+        arc["_quick"] = True
         for words, broken, folk in spoil(arc, people):
             hit = any(words in fault for fault in run(broken, folk, True, 600))
             missed += not hit
