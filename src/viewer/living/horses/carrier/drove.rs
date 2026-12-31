@@ -182,7 +182,12 @@ impl Drover {
         self.train.stands(&track, haul.gone, all, floor);
         all[self.train.first].stands = None;
         let out = parish.is_out(&haul);
-        if !parish.left.contains_key(&all[self.train.his].own.id) {
+        if parish.mounted.is_some() && self.is_with(parish) && self.has_paid(parish) {
+            // He sits on it and has come along, with his eyes shut.
+            let there = track.at(self.train.gone[1]);
+            let his = self.train.his;
+            sets_down(&mut all[his], his as u32, there, 0., floor);
+        } else if !parish.left.contains_key(&all[self.train.his].own.id) {
             // It stands there with its saddle on.
             let [at, faces] = track.at(self.train.gone[1]);
             let own = all[self.train.his].own;
@@ -373,6 +378,7 @@ impl Drover {
                 now.parish.errands.remove(who);
             }
             self.leads = false;
+            self.ends(now);
             return;
         }
         let (she, high) = {

@@ -638,6 +638,47 @@ fn simon_takes_him_from_york_to_the_yard_by_the_tay() {
 }
 
 #[test]
+fn whoever_loads_a_game_in_york_finds_simon_before_the_bar() {
+    let mut it = north("north", Place::York, 8.);
+    let at = axle(&it);
+    // A file does not say which places this start has.
+    let text = serde_json::to_string(&it.living.parish).unwrap();
+    it.living.parish = serde_json::from_str(&text).unwrap();
+    assert!(!it.living.parish.has_the_road_north());
+    it.run(60., 1.);
+    assert!(it.living.parish.has_the_road_north());
+    assert!(it.living.parish.haul("north").is_some() && axle(&it).distance(at) < 0.1);
+}
+
+#[test]
+fn simon_takes_him_home_to_york() {
+    let mut it = north("north", Place::Tay, 7.);
+    sets_out(&mut it, 60.);
+    goes_over(&mut it, 60.);
+    is_so_far(&mut it, route().leg(3).long() - 6.);
+    it.run(60., 12.);
+    assert_eq!(here(&it).leg, 4);
+    it.run(60., 30.);
+    assert!(it.living.parish.haul("north").unwrap().goes);
+    goes_over(&mut it, 60.);
+    is_so_far(&mut it, route().leg(4).long() - 6.);
+    it.run(60., 45.);
+    assert!(here(&it).leg == 5 && it.living.parish.haul("north").unwrap().goes);
+    goes_over(&mut it, 60.);
+    goes_over(&mut it, 60.);
+    assert_eq!(it.living.parish.place, Place::York);
+    is_so_far(&mut it, route().leg(5).long() - 6.);
+    it.run(60., 12.);
+    assert_eq!(it.living.hint(), "X   Get down");
+    assert!(it.press(K::KeyX));
+    it.run(60., 8.);
+    assert!(it.living.parish.paid.is_none() && !it.living.keeps_him());
+    assert_eq!(it.living.parish.haul("north").unwrap().leg, 0);
+    // Seven days to the Tweed, seven to the cross and five to York.
+    assert_eq!(it.living.parish.days_owed(), 19);
+}
+
+#[test]
 fn the_cart_comes_after_whoever_walks_ahead() {
     let mut it = north("north", Place::York, 8.);
     sets_out(&mut it, 60.);

@@ -15,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
@@ -149,6 +150,8 @@ class Piece(ride.Leg):
         jobs.append(('Mountains', (f'{self.name} mountains', ), lambda: self.moved(seen.mountains(1900., 11200. if self.name != 'ness' else 30000.))))
         with ThreadPoolExecutor(4) as pool:
             made = list(pool.map(lambda job: self.kept(job[1], LAND, job[2]), jobs))
+        if self.name == 'mounth':
+            made = [self.softer(mesh) if name.startswith('Ground') else mesh for (name, *_), mesh in zip(jobs, made)]
         for (name, *_), mesh in zip(jobs, made):
             (self.beside if name == 'Mountains' else self.part)(name, mesh)
         self.roles['Loch'] = 'water'
@@ -174,6 +177,25 @@ class Piece(ride.Leg):
         for river in self.land.burns:
             crossings.water(mesh, river, self.land.height)
         return mesh
+
+    def softer(self, mesh, cell=4., wide=3.5):
+        """The spots of heather and grass run into each other the farther away they are."""
+        v, f = mesh.arrays()
+        d, _ = self.land.road().at(v[:, 0], v[:, 1])
+        far = .72*smooth((d-170.)/330.)
+        if not far.any():
+            return mesh
+        lo = v[:, :2].min(0)
+        i, j = np.floor((v[:, :2]-lo)/cell).astype(int).T
+        shape = i.max()+1, j.max()+1
+        total = lambda w: ndimage.gaussian_filter(np.bincount(i*shape[1]+j, w, shape[0]*shape[1]).reshape(shape), wide)
+        many = np.maximum(total(np.ones(len(v))), 1e-6)
+        v = v.copy()
+        for k in (6, 7, 8):
+            v[:, k] += far*((total(v[:, k])/many)[i, j]-v[:, k])
+        out = kit.Mesh()
+        out.parts, out.faces, out.count = [v], [f], len(v)
+        return out
 
     # what grows
 
@@ -232,9 +254,9 @@ class Piece(ride.Leg):
         underwood.verges(self, far, box, self.land.turf)
         for name, rows in underwood.tufts(self.land, far, box).items():
             self.borrow(name).extend(rows.tolist())
-        # Leaves, twigs and ferns lie and stand as far as the thicket.
+        # Leaves and twigs lie as far as the thicket, ferns stand a little less far.
         underwood.lie(self, far, box, WIDE)
-        self.plants = self.plants+wood.sized(wildwood.rows(self.land, underwood.plants(self.land, far, box, WIDE)))
+        self.plants = self.plants+wood.sized(wildwood.rows(self.land, underwood.plants(self.land, far, box, 43.)))
         print('with the floor of the woods', len(self.plants), 'plants', flush=True)
 
     def grown(self):

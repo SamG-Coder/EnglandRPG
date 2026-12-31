@@ -621,10 +621,15 @@ impl Living {
 
     /// The places that this start can show besides this one.
     pub fn may_reach(&mut self, places: Vec<Place>) {
-        self.parish.open = places.iter().copied().collect();
-        self.parish.open.insert(self.systems.place);
-        self.systems.horses.may_reach(&self.parish);
         self.ways.open = places;
+        self.knows_the_places();
+        self.systems.horses.may_reach(&self.parish);
+    }
+
+    /// No file has them, for they belong to the start and not to the game.
+    fn knows_the_places(&mut self) {
+        self.parish.open = self.ways.open.iter().copied().collect();
+        self.parish.open.insert(self.systems.place);
     }
 
     /// These have the bodies of the cast too, in the same order.
@@ -799,6 +804,9 @@ impl Living {
         }
         if self.ways.goes_on(dt) {
             (self.passed, left) = (0., 0.);
+        }
+        if self.parish.open.is_empty() {
+            self.knows_the_places();
         }
         self.parish.pass(self.passed, asleep);
         self.dawned |= dawn.since(self.parish.now) <= 0.;
