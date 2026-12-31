@@ -31,6 +31,9 @@ struct Controls {
     muted: AtomicBool,
     /// The place where he is, for a device that comes later.
     place: Mutex<Option<Arc<Place>>>,
+    /// How many places he has come to. Only the last one is heard, however
+    /// long the others take to read.
+    turn: AtomicU32,
     rate: AtomicU32,
     /// The sounds of a place that he comes to, and those of one that he has
     /// left. The callback neither makes nor frees any.
@@ -64,6 +67,15 @@ impl Controls {
 
     /// Whatever he comes to begins, and what has faded is handed back.
     fn crosses(&self, mixer: &mut Mixer) {
+    /// The sounds of a place have been read, unless he has gone on since.
+    fn settles(&self, turn: u32, place: Option<Arc<Place>>, voice: Option<Voice>) {
+        let mut here = self.place.lock().unwrap();
+        if self.turn.load(Ordering::Acquire) == turn {
+            *here = place;
+            self.comes.force_push(voice);
+        }
+    }
+
         let old = self.comes.pop().and_then(|place| mixer.enters(place));
         for old in [old, mixer.faded()].into_iter().flatten() {
             self.gone.force_push(old);
@@ -202,6 +214,7 @@ impl Output {
                 comes: ArrayQueue::new(2),
                 gone: ArrayQueue::new(4),
                 orders: ArrayQueue::new(4),
+                turn: AtomicU32::new(0),
                 played: ArrayQueue::new(8),
                 #[cfg(test)]
                 callbacks: Default::default(),
@@ -232,9 +245,9 @@ impl Output {
                 None
             });
             let rate = controls.rate.load(Ordering::Acquire);
+        let turn = controls.turn.fetch_add(1, Ordering::AcqRel) + 1;
             let voice = place.clone().map(|place| Voice::new(rate, place));
-            *controls.place.lock().unwrap() = place;
-            controls.comes.force_push(voice);
+            controls.settles(turn, place, voice);
         };
         // Without it he goes on in silence.
         let _ = thread::Builder::new().name("place".into()).spawn(reads);
@@ -385,3 +398,15 @@ fn audio_device_stream_runs() {
     std::thread::sleep(std::time::Duration::from_millis(400));
     assert!(output.controls.callbacks.load(Ordering::Relaxed) >= 2);
 }
+#[test]
+fn only_the_place_that_he_came_to_last_is_heard() {
+    let output = Output::with(None);
+    let controls = &output.controls;
+    controls.turn.store(2, Ordering::Release);
+    // The second one is there first, and it is a silent one.
+    controls.settles(2, None, None);
+    assert!(controls.comes.pop().is_some());
+    controls.settles(1, None, None);
+    assert!(controls.comes.pop().is_none());
+}
+
