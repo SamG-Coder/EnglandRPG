@@ -97,25 +97,25 @@ fn read(paths: &[Option<PathBuf>], walks: &[Arc<Walk>], makes: &'static [Make]) 
     };
     let mut men: Vec<_> = paths.iter().map(|_| Ok(None)).collect();
     let mut crowd = vec![];
-    rayon_core::scope(|scope| -> Result<()> {
+    rayon_core::scope(|scope| {
         for ((slot, path), walk) in men.iter_mut().zip(paths).zip(walks) {
             let own = path
                 .as_ref()
                 .map(|path| Ok::<_, anyhow::Error>((path, light(path)?)));
             crowd.push(None);
-            match own.transpose()? {
-                Some((path, true)) => {
+            match own.transpose() {
+                Ok(Some((path, true))) => {
                     let (path, walk) = (path.clone(), walk.clone());
                     *crowd.last_mut().unwrap() = Some((path, walk));
                 }
-                Some((path, false)) => {
+                Ok(Some((path, false))) => {
                     scope.spawn(move |_| *slot = man((path, walk)).map(Some));
                 }
-                None => {}
+                Ok(None) => {}
+                Err(e) => *slot = Err(e),
             }
         }
-        Ok(())
-    })?;
+    });
     // One who cannot be read does not bleed. All the others do.
     let missing = |reason: &anyhow::Error| eprintln!("Nobody sees him bleed: {reason:#}");
     let men = (men.into_iter())
