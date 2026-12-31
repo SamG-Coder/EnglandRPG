@@ -328,65 +328,6 @@ fn head_start_gpu() -> Result<()> {
     Ok(())
 }
 
-impl super::Deformer {
-    /// Replay each mesh's slice of the production wind job on its own.
-    /// The normal single dispatch may be faster than their sum.
-    pub(in crate::accel) fn item_times(
-        &self,
-        r: &World,
-        s: &Scene,
-        q: &mut Queue,
-        g: &std::sync::Arc<Gpu>,
-    ) -> Result<Vec<serde_json::Value>> {
-        let data = drivers(s)?;
-        let mut results = vec![];
-        let shader = include_bytes!(concat!(env!("OUT_DIR"), "/deform.spv"));
-        for p in s.parts.iter().filter(|p| p.kind == Kind::Foliage) {
-            let mut indices = crate::accel::triangles(s, p).to_vec();
-            indices.sort_unstable();
-            indices.dedup();
-            let subset: Vec<_> = indices
-                .iter()
-                .map(|&v| data[data.binary_search_by_key(&v, |d| d.vertex).unwrap()])
-                .collect();
-            let cmd = q.begin()?;
-            let mut staging = crate::accel::Staging::new(g, cmd);
-            let (bound, hinges) = super::bind(&subset)?;
-            let rig = [
-                staging.upload(&bound, Usage::empty())?,
-                staging.upload(&hinges, Usage::empty())?,
-            ];
-            q.barrier(
-                Stage::TRANSFER,
-                COMPUTE,
-                Access::TRANSFER_WRITE,
-                Access::SHADER_READ,
-            );
-            q.finish(None)?;
-            let history = r.history.as_ref().unwrap();
-            let end = data.last().unwrap().vertex + 1;
-            let (places, _) = history.runs(history.base..end);
-            let [bound, hinges, live] = [&rig[0], &rig[1], &r.vertices].map(|b| b.desc()[0]);
-            let bound = places.map(|new| [bound, live, new, new, hinges]);
-            let single = Self {
-                kernel: super::Kernel::new(&super::Program::new(g, shader, 5)?, bound)?,
-                _rig: rig,
-                position_base: self.position_base,
-                stream_prefix: self.stream_prefix,
-                count: subset.len() as u32,
-                height: self.height,
-                trunk_share: self.trunk_share,
-                stand: Default::default(),
-            };
-            let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
-                single.dispatch(cmd, 0, [1.62, 1.59], false)
-            })?;
-            results.push(serde_json::json!({"vertices":single.count,"dispatch_ms":gpu}));
-        }
-        Ok(results)
-    }
-}
-
 const DIRECTION: DVec3 = DVec3::new(0.96, -0.28, 0.);
 
 fn gust(p: DVec3, height: f64, t: f64) -> f64 {

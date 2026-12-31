@@ -232,7 +232,6 @@ fn village_arm_and_surface_checks() {
     let resident = std::env::var_os("ENGLANDRPG_RESIDENT").map(std::path::PathBuf::from);
     let scene = Scene::load_for_view(
         path,
-        None,
         plants.exists().then_some(&plants),
         resident.as_deref().as_slice(),
         &[],

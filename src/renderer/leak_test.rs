@@ -70,6 +70,7 @@ fn chamber(center: Vec3) -> Result<Scene> {
         fires: Vec::new(),
         portal: None,
         site: Some(Site {
+            first: Default::default(),
             place: Default::default(),
             lower: [-1., -1.],
             pitch: 2.,

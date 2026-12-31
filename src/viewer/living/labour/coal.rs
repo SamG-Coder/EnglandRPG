@@ -367,7 +367,7 @@ impl Coal {
         self.stands = [frame.root.truncate(), front];
         self.minds(now);
         let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         if self.is_wanted() && (now.fights() || !bare || dark || now.parish.is_held()) {
             if self.is_carried() {
                 self.stands_down();

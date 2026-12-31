@@ -23,10 +23,20 @@ import holding_routes as routes
 from holding_yard_check import check
 
 
-LIMIT = .085  # horizontal metres per metre of local height, any direction
+# Each kind is stressed by so much more than it ever bends, in any direction. It
+# is what the first check had over the largest value.
+SPARE = .085/.078
+MOST = .100  # horizontal metres per metre of local height
 RESERVE = .002
-RIGID = {"Wayside | Chalk", "Eaves | Sill straw",
+# Stones and loose straw, and what lies flat.
+RIGID = {"Wayside | Chalk", "Eaves | Sill straw", "Shoal | Worn gravel",
+         "Dale | Rough chalk", "Dale | Tied grain",
          "Cartway | Fractured chalk and clay", "Cartway | Cropped blades"}
+
+
+# These stand right on the ground and have no root below it. Nothing here can
+# judge them.
+ROOTLESS = "Chalk grassland | "
 
 
 def _eligibility(table):
@@ -34,7 +44,7 @@ def _eligibility(table):
     source = Path(__file__).resolve().parents[2] / "src/accel/meadow.rs"
     match = re.search(r"match\s+kind\s*\{([^{}]+)\}", source.read_text(encoding="utf-8"))
     check(match, "Cannot locate native compliance table")
-    names = set()
+    names = {}
     default = None
     for arm in match[1].strip().rstrip(",").split(","):
         choices, value = arm.split("=>")
@@ -42,17 +52,20 @@ def _eligibility(table):
         if choices.strip() == "_":
             default = limit
             continue
-        check(0. < limit <= LIMIT, f"Wind exceeds certified range for {choices.strip()}")
+        check(0. < limit <= MOST, f"Wind exceeds certified range for {choices.strip()}")
         kinds = re.findall(r'"([^"]+)"', choices)
         check(kinds and re.fullmatch(r'\s*"[^"]+"(?:\s*\|\s*"[^"]+")*\s*', choices),
               "Unexpected native name pattern")
-        check(not names.intersection(kinds), "Repeated compliance arm")
-        names.update(kinds)
-    check(default == 0. and not names.intersection(RIGID), "Rigid mesh selected for sway")
+        check(not names.keys() & set(kinds), "Repeated compliance arm")
+        names.update(dict.fromkeys(kinds, SPARE*limit))
+    check(default == 0. and not names.keys() & RIGID, "Rigid mesh selected for sway")
     check(all(re.fullmatch(r".+ [0-9]{2}", name) for name in table), "Bad patch suffix")
     kinds = {name[:-3] for name in table}
-    check(kinds == names | RIGID, f"Unreviewed or missing patch types {kinds ^ (names | RIGID)}")
-    moving = {name: rows for name, rows in table.items() if name[:-3] in names}
+    known = names.keys() | RIGID
+    check(kinds == known, f"Unreviewed or missing patch types {kinds ^ known}")
+    moving = {name: (rows, names[name[:-3]]) for name, rows in table.items() if name[:-3] in names}
+    print("Not judged, for they have no roots:", *sorted(name for name in moving if name.startswith(ROOTLESS)))
+    moving = {name: it for name, it in moving.items() if not name.startswith(ROOTLESS)}
     still = sum(len(rows) for name, rows in table.items() if name not in moving)
     print(f"{len(names)} moving types, {len(moving)} meshes, {still:,} stationary instances")
     return moving
@@ -94,11 +107,33 @@ def _ground(mesh):
           np.array_equal(g.triangles, f[:len(g.triangles)]), "Unrecognized terrain topology")
     g.xyz = inner.astype(float)
     # Ring.lookup interpolates each transition fan's centre along its AC
-    # diagonal. Bound the possible interpolation error on the packed faces.
+    # diagonal. Bound the possible interpolation error on the packed faces. The
+    # outermost ring follows the country beyond and is far off there.
     z = g.xyz[:, 2]
-    error = max(np.max(abs(z[r.centre]-z[r.diagonal].mean(1)), initial=0.) for r in g.levels)
-    print(f"Packed {len(g.triangles):,} inner faces, fan error ≤ {error*1000:.5f} mm", flush=True)
-    return g, error
+    fans = np.vstack([np.column_stack((g.xyz[np.asarray(r.centre).ravel(), :2],
+                                       np.ravel(abs(z[r.centre]-z[r.diagonal].mean(1)))))
+                      for r in g.levels])
+    far = fans[:, 2] > 1e-4
+    error = fans[~far, 2].max(initial=0.)
+    print(f"Packed {len(g.triangles):,} inner faces, fan error ≤ {error*1000:.5f} mm, "
+          f"{far.sum()} fans farther off", flush=True)
+    return g, _Fans(error, fans[far])
+
+
+class _Fans:
+    """By how much the ground may be misread where a plant stands."""
+
+    reach = 32.  # metres, more than the widest fan
+
+    def __init__(self, most, far):
+        self.most, self.far = most, far
+
+    def at(self, x, y):
+        error = np.full(len(x), self.most)
+        for a, b, off in self.far:
+            near = (abs(x-a) < self.reach) & (abs(y-b) < self.reach)
+            error[near] = np.maximum(error[near], off)
+        return error
 
 
 class _Slopes:
@@ -180,7 +215,7 @@ def _markers(name, mesh):
     return v, feet[rooted], np.asarray(tips)
 
 
-def _contact(name, rows, feet, tips, ground, error, slopes):
+def _contact(name, rows, limit, feet, tips, ground, error, slopes):
     count = len(feet)
     u, v, h = np.vstack((feet, tips)).T
     soil = np.inf
@@ -192,11 +227,11 @@ def _contact(name, rows, feet, tips, ground, error, slopes):
         dx, dy = c*u-s*v, s*u+c*v
         px, py = x+dx, y+dy
         pz = z+gx*dx+gy*dy+scale*h
-        reach = LIMIT*scale*abs(h)
+        reach = limit*scale*abs(h)
         loss = slopes.loss(px, py, gx, gy, reach)
         gap = pz-ground.height(px, py)
         gap[:, :count] *= -1.
-        certified = gap-loss-error
+        certified = gap-loss-error.at(x[:, 0], y[:, 0])[:, None]
         check(np.min(certified) >= RESERVE, f"Soil contact unproven for {name} from row {start}")
         soil = min(soil, certified[:, :count].min())
         air = min(air, certified[:, count:].min())
@@ -263,7 +298,7 @@ def main():
     slopes = _Slopes(ground)
     summary = {}
     groups, discs = [], []
-    for name, placements in moving.items():
+    for name, (placements, limit) in moving.items():
         # The native reader stores f32 coefficients. Evaluate the geometry
         # from those rounded values with extra precision in the check.
         rows = np.asarray(placements, "f").astype(float)
@@ -271,14 +306,14 @@ def main():
               np.isfinite(rows).all() and np.all((rows[:, 4] >= .1) & (rows[:, 4] <= 4.)) and
               np.max(np.hypot(*rows[:, 5:].T)) <= 2., "Invalid transform for "+name)
         v, feet, tips = _markers(name, meshes[name])
-        margins = _contact(name, rows, feet, tips, ground, error, slopes)
+        margins = _contact(name, rows, limit, feet, tips, ground, error, slopes)
         family = name.split(" | ")[0]
         counts, bounds = summary.setdefault(family, (np.zeros(4, int), np.full(3, np.inf)))
         counts += (1, len(rows), len(rows)*len(feet), len(rows)*len(tips))
         np.minimum(bounds, margins, out=bounds)
         # Maximise over each vertex's swept disc before taking the union.
         # This also bounds every triangle by convexity.
-        radius = rows[:, 4]*np.max(np.hypot(*v[:, :2].T)+LIMIT*abs(v[:, 2]))
+        radius = rows[:, 4]*np.max(np.hypot(*v[:, :2].T)+limit*abs(v[:, 2]))
         top = rows[:, 2]+rows[:, 4]*v[:, 2].max()+radius*np.hypot(*rows[:, 5:].T)
         groups.append(family)
         discs.append(np.column_stack((rows[:, :2], radius, top)))

@@ -413,34 +413,57 @@ impl Parish {
         ensure!(self.version == VERSION, "saved by another version");
         ensure!(self.things().all(|t| kinds.of(t).is_some()), keep::NEWER);
         let man = &self.man;
-        ensure!(
-            self.now.is_sound()
-                && (self.things()).all(|t| t.count > 0 && (0.0..=1.).contains(&t.worn))
-                && (self.lying.iter()).all(|it| it
-                    .at
-                    .iter()
-                    .chain([&it.turn])
-                    .all(|x| x.is_finite()))
-                && (man.worn.iter())
-                    .all(|(slot, t)| kinds.of(t).is_some_and(|k| k.slot == Some(*slot)))
-                && !(self.taken_off.values()).any(|off| off.contains(&Slot::Braies))
-                && [man.body.hunger, man.body.tired]
-                    .iter()
-                    .all(|x| (0.0..=1.).contains(x))
-                && self.debts.iter().all(|it| it.sum > 0 && it.due.is_sound())
-                && (self.stood.iter().flatten().flatten()).all(|x| x.is_finite())
-                && (self.folk.values())
-                    .flat_map(|p| p.at.into_iter().chain(p.faces))
-                    .all(f32::is_finite)
-                && man.skills.is_sound()
-                && self.herbs.is_sound()
-                && self.horses_are_sound(kinds)
-                && self.hauls_are_sound()
-                && self.wood_is_sound()
-                && self.wounds_are_sound()
-                && self.law_is_sound(kinds),
-            "the saved village does not add up"
-        );
+        let within = |x: &f32| (0.0..=1.).contains(x);
+        let lies = |it: &Lying| it.at.iter().chain([&it.turn]).all(|x| x.is_finite());
+        let fits =
+            |(slot, it): (&Slot, &Thing)| kinds.of(it).is_some_and(|kind| kind.slot == Some(*slot));
+        let folk = self
+            .folk
+            .values()
+            .flat_map(|p| p.at.into_iter().chain(p.faces));
+        let bare = |off: &BTreeSet<Slot>| off.contains(&Slot::Braies);
+        let parts = [
+            ("the time", self.now.is_sound()),
+            (
+                "a thing",
+                self.things().all(|it| it.count > 0 && within(&it.worn)),
+            ),
+            ("what lies about", self.lying.iter().all(lies)),
+            (
+                "what lies elsewhere",
+                self.elsewhere.values().flatten().all(lies),
+            ),
+            ("his clothes", man.worn.iter().all(fits)),
+            (
+                "the clothes of the others",
+                !self.taken_off.values().any(bare),
+            ),
+            (
+                "his body",
+                [man.body.hunger, man.body.tired].iter().all(within),
+            ),
+            (
+                "a debt",
+                self.debts.iter().all(|it| it.sum > 0 && it.due.is_sound()),
+            ),
+            (
+                "where he stood",
+                self.stood.iter().flatten().flatten().all(|x| x.is_finite()),
+            ),
+            ("where the others are", folk.into_iter().all(f32::is_finite)),
+            ("what he has learnt", man.skills.is_sound()),
+            ("the herbs", self.herbs.is_sound()),
+            ("the horses", self.horses_are_sound(kinds)),
+            ("the carts", self.hauls_are_sound()),
+            ("what he has promised", self.favours.is_sound()),
+            ("the journey", self.travels.is_none_or(Travels::is_sound)),
+            ("the wood", self.wood_is_sound()),
+            ("the wounds", self.wounds_are_sound()),
+            ("the law", self.law_is_sound(kinds)),
+        ];
+        for (what, sound) in parts {
+            ensure!(sound, "the saved village does not add up: {what}");
+        }
         Ok(())
     }
 
@@ -522,5 +545,22 @@ mod tests {
         assert_eq!(newer.man.sword, it.man.sword);
         assert_eq!(newer.man.worn, it.man.worn);
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_leg_that_this_build_does_not_have_is_no_sound_village() {
+        let kinds = Kinds::read().unwrap();
+        let mut it = Parish::begin(&kinds, &[]);
+        for (leg, sound) in [
+            (0, true),
+            (JOURNEY.legs.len() - 1, true),
+            (JOURNEY.legs.len(), false),
+        ] {
+            it.travels = Some(Travels {
+                leg,
+                ..Default::default()
+            });
+            assert_eq!(it.check(&kinds).is_ok(), sound, "leg {leg}");
+        }
     }
 }

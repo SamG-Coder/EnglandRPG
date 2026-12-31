@@ -80,15 +80,6 @@ impl Garment {
         }
     }
 
-    /// Nodes that can move against the body.
-    #[cfg(test)]
-    fn free(&self) -> usize {
-        match self {
-            Self::Close(g) => g.nodes.iter().filter(|n| n.travel > 0.).count(),
-            Self::Hung(g) => g.free(),
-        }
-    }
-
     /// One step at 120 Hz to the given pose.
     fn tick(&mut self, frame: &Frame, reset: bool, air: Air, out: &mut [Correction]) {
         match self {

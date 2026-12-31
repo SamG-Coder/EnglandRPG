@@ -3,7 +3,7 @@
 From the checkout run forest_views.py to prepare proof.json and matching
 stock. Replay proof.json twice with all listed keyframes, first with
 --plantings out/forest/forest15000.json and then --plantings out/forest/omitted.json.
-Use the same optional --mesh-stream folder for both. Existing manifests
+Existing manifests
 with the same draws embedded after the village trees also work. Keep all
 data files under the recorded paths. Run from the renderer's working directory.
 

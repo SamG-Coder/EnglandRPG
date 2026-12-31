@@ -277,9 +277,7 @@ impl Watching {
 
     pub fn heard(&mut self, ears: scene::Camera) -> Option<Strike> {
         let (blow, at) = self.struck.take()?;
-        let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
-        let side = way.normalize_or_zero().dot(right.normalize_or_zero());
-        let near = way.length().max(1.).powf(-FADES);
+        let (near, side) = near_and_side(at, ears, FADES);
         Some(Strike { blow, near, side })
     }
 

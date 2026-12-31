@@ -61,6 +61,10 @@ impl Village {
             let (at, ..) = self.stand(i, now)?;
             let way = at - eye;
             let far = way.length();
+            // What he could say is worked out only for those who are near.
+            if far >= NEAR || way.dot(ahead) <= BEFORE * far {
+                return None;
+            }
             let sells =
                 traders().any(|house| house.seller() == man.who && now.parish.trades(house));
             let sent = man.errand.is_some_and(|it| it.post.is_none());
@@ -71,7 +75,7 @@ impl Village {
             let busy = sells || sent || waits || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
             let hears = it.awake() && it.called.is_none() && !now.parish.hidden.contains(&man.who);
-            (far < NEAR && way.dot(ahead) > BEFORE * far && hears && !busy).then(|| Offer {
+            (hears && !busy).then(|| Offer {
                 at: at.extend(now.floor.ground_height(at) + FACE),
                 reach: NEAR,
                 line: legend::kept(format!("Talk to {}", known(&man.who))),

@@ -26,20 +26,25 @@ fn compliance(name: &str) -> f32 {
         "Chalk grassland | Quaking grass" => 0.094,
         "Chalk grassland | Harebell" => 0.061,
         "Chalk grassland | Sheep fescue" => 0.038,
-        "Banks | Spent grass" => 0.073,
+        "Banks | Spent grass" | "Dale | Spent grass" => 0.073,
         "Fields | Dale slope"
         | "Fields | Fallow"
         | "Banks | Sedge"
+        | "Dale | Sedge"
         | "Wayside | Wet sedge"
         | "Grazing | Sheltered" => 0.055,
         "Pasture | Rising" | "Wayside | Scattered blades" => 0.050,
-        "Banks | Rush sprays" | "Pasture | Low sprays" | "Wayside | Ribwort" => 0.043,
+        "Banks | Rush sprays"
+        | "Dale | Rush sprays"
+        | "Pasture | Low sprays"
+        | "Wayside | Ribwort" => 0.043,
         "Pasture | Combed"
         | "Grazing | New growth"
         | "Grazing | Grazed fans"
         | "Wayside | Burnet"
         | "Wayside | Daisy"
-        | "Banks | Short bank" => 0.038,
+        | "Banks | Short bank"
+        | "Bank turf | Fresh crowns" => 0.038,
         "Eaves | Worn shoots"
         | "Eaves | Torn grass"
         | "Eaves | Wall foot"
@@ -50,6 +55,8 @@ fn compliance(name: &str) -> f32 {
         | "Wayside | Cropped tufts"
         | "Wayside | Wall"
         | "Wayside | Short runners"
+        | "Bank turf | Broken runs"
+        | "Bank turf | Tread fringe"
         | "Grazing | Torn ends" => 0.028,
         "Banks | Curled dock" | "Grazing | Flattened" => 0.018,
         "Fields | Cut grain" | "Pasture | Stubble" => 0.012,
@@ -165,4 +172,13 @@ mod tests {
         gust.z_axis = Vec4::new(0.12, 0., 2.06, 0.);
         assert!(!stem.accepts(base, gust, 2.));
     }
+}
+
+#[test]
+fn the_same_plant_bends_alike_wherever_it_grows() {
+    for kind in ["Spent grass 01", "Sedge 02", "Rush sprays 01"] {
+        let [bank, dale] = ["Banks", "Dale"].map(|place| compliance(&format!("{place} | {kind}")));
+        assert!(bank > 0. && bank == dale, "{kind}");
+    }
+    assert_eq!(compliance("Dale | Rough chalk 01"), 0.);
 }

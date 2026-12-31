@@ -263,7 +263,13 @@ impl Annex {
                 let mut rows = rows.iter();
                 looks.retain(|_| rows.next().is_some_and(|row| !bare(row[0], row[1])));
             }
+            let before = rows.len();
             rows.retain(|row| !bare(row[0], row[1]));
+            // A door knows its leaf by the number of the copy.
+            ensure!(
+                rows.len() == before || site.doors.iter().all(|door| door.leaf != *name),
+                "{name} would lose the leaf of a door"
+            );
         }
         let mut stems = vec![];
         site.plants.retain(|plant| {
@@ -341,6 +347,9 @@ impl Annex {
             let prototype = (parts.position(|p| p.name == name))
                 .filter(|&at| at >= own || site.patches.contains_key(&name))
                 .with_context(|| format!("no mesh for {name}"))?;
+            // Copies of one mesh that two places bring lie apart. No door asks
+            // for those of the second one.
+            (site.first.entry(name.clone())).or_insert(site.instances.len());
             for &row in &rows {
                 let matrix = drape(row)?;
                 site.instances.push(Placement {
@@ -668,6 +677,13 @@ mod tests {
             yard["patches"] = json!({});
         });
         assert!(annex.unwrap().clear(&mut site).is_err());
+        // Nor may the leaf of a door go with the ground.
+        let (mut site, annex) = files(&folder, |_| {});
+        let door = json!({"leaf": "Herb", "copy": 1, "at": [0, 0, 0], "yaw": 0,
+            "size": 1, "wide": 1, "high": 2, "house": 1, "barred": false, "tended": false});
+        site.doors = vec![serde_json::from_value(door).unwrap()];
+        let told = annex.unwrap().clear(&mut site).unwrap_err().to_string();
+        assert!(told.contains("leaf of a door"), "{told}");
         fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -693,6 +709,7 @@ mod tests {
         assert_eq!(site.patches["Hurdle"].len(), 2);
         assert!(site.instances.iter().all(|it| it.prototype == hurdle));
         assert_eq!(site.instances.len(), 2);
+        assert_eq!(site.first.get("Hurdle"), Some(&0));
         fs::remove_dir_all(&folder).unwrap();
     }
 

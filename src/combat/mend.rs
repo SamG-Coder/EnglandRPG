@@ -112,6 +112,7 @@ impl Duel {
             it.touch.iter_mut().for_each(cut::Contact::reset);
         }
         self.flesh.heal(man);
-        self.effects.wash(man);
+        let room = self.rooms.iter().position(|it| *it == Some(man));
+        self.effects.wash(room, man);
     }
 }

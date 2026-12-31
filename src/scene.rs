@@ -20,7 +20,6 @@ pub(crate) mod ground_mips;
 pub(crate) mod hair;
 mod landscape;
 pub(crate) mod layer_index;
-pub(crate) mod mesh_merge;
 pub(crate) mod objects;
 pub(crate) mod resident;
 mod section;
@@ -44,8 +43,7 @@ pub(crate) const AT_FIRST: Rooms = {
 };
 /// A picture remembers what a surface mirrored by the number of that part.
 /// mirrorKey() in shaders/frame.glsl can tell so many of them apart and no more.
-/// York with its crowd, whoever comes along the road and all small things has
-/// about 7010.
+/// York with its crowd and all small things has 7012.
 const PARTS: usize = 7167;
 /// Words of all the maps that belong to a place.
 pub(crate) const MAP_WORDS: usize = 128 * 1024 * 1024;
@@ -348,8 +346,6 @@ fn read_geometry(
 /// What comes into a scene besides that which its own files have.
 #[derive(Clone, Copy, Default)]
 pub struct Wanted<'a> {
-    /// Its corners as they are, or in pages of a folder.
-    pub pages: mesh_merge::Input<'a>,
     /// More plants of the kinds that it has.
     pub plants: Option<&'a Path>,
     /// Up to two who can carry swords, and those who only live there.
@@ -597,21 +593,14 @@ impl Scene {
     }
 
     #[cfg(test)]
-    pub fn load_streamed(path: &Path, dir: &Path) -> Result<Self> {
-        Self::load_for_view(path, Some(dir), None, &[], &[], &[])
-    }
-
-    #[cfg(test)]
     pub fn load_for_view(
         path: &Path,
-        pages: Option<&Path>,
         plants: Option<&Path>,
         residents: &[&Path],
         neighbours: &[&Path],
         objects: &[objects::Model],
     ) -> Result<Self> {
         let wanted = Wanted {
-            pages: pages.map_or_else(Default::default, mesh_merge::Input::Stream),
             plants,
             residents,
             neighbours,
@@ -654,16 +643,8 @@ impl Scene {
             .collect()
     }
 
-    pub fn pack_mesh(path: &Path, dir: &Path) -> Result<()> {
-        let wanted = Wanted {
-            pages: mesh_merge::Input::Pack(dir),
-            ..Wanted::default()
-        };
-        Self::load_with(path, wanted).map(drop)
-    }
-
     fn assemble(path: &Path, wanted: Wanted<'_>) -> Result<Self> {
-        let (input, plants) = (wanted.pages, wanted.plants);
+        let plants = wanted.plants;
         ensure!(
             cfg!(target_endian = "little"),
             "little endian data required"
@@ -671,15 +652,10 @@ impl Scene {
         if path.extension().is_some_and(|e| e == "treegen") {
             ensure!(wanted.residents.is_empty(), "resident requires a site");
             ensure!(plants.is_none(), "additional plantings require a site");
-            ensure!(
-                matches!(input, mesh_merge::Input::Original),
-                "MeshMerge requires a scene header"
-            );
             return crate::tree::studio(crate::tree::load(path)?);
         }
         let header = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
         let mut desc: Header = serde_json::from_slice(&header)?;
-        let header_id = input.header_id(&header);
         drop(header);
         if let Some(source) = plants {
             let site = desc
@@ -715,11 +691,7 @@ impl Scene {
             mib(capacity.indices, 4),
             mib(capacity.map_words, 4),
         ));
-        let (vertices, indices) = if matches!(input, mesh_merge::Input::Stream(_)) {
-            (Vec::new(), Vec::new())
-        } else {
-            read_geometry(&path, desc.vertices, desc.triangles, capacity)?
-        };
+        let (vertices, indices) = read_geometry(&path, desc.vertices, desc.triangles, capacity)?;
         let mut wind = Vec::new();
         if desc.site.is_some() && capacity.vertices > desc.vertices {
             wind.try_reserve_exact(capacity.vertices)?;
@@ -778,24 +750,6 @@ impl Scene {
             hair: None,
             crowd: guests.book.take().map(crowd::Crowd::new),
         };
-        // Pack the original Blender slabs. Interactive bindings, TreeGen
-        // wind recipes and repeated placements stay on the shared path.
-        match input {
-            mesh_merge::Input::Original => {}
-            mesh_merge::Input::Pack(dir) => {
-                scene.validate()?;
-                mesh_merge::pack_source(&scene, dir, &path, header_id)?;
-                return Ok(scene);
-            }
-            mesh_merge::Input::Stream(dir) => mesh_merge::load_source(
-                &mut scene,
-                dir,
-                &path,
-                header_id,
-                [desc.vertices, 3 * desc.triangles],
-                capacity,
-            )?,
-        }
         // Whatever changes the ground of a site goes from face to corner.
         scene.check_faces()?;
         guests.settle(&mut scene, &path)?;

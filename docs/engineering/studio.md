@@ -73,12 +73,3 @@ python -B tools/studio/forest_views.py out/holding/village.json
 Render `out/forest/proof.json` twice with the same base scene. Use `--plantings out/forest/forest15000.json` for the first sequence and `--plantings out/forest/omitted.json` for the second. Select `--record movie --keyframes 63,127,191,255,319,383,447,511,575,639`. Run `python -B tools/studio/check_forest_shadow.py FIRST_SEQUENCE SECOND_SEQUENCE`. The control removes a single oak without changing the geometry buffers. The comparison verifies camera and light equality, geometry identity and shadow contrast at the same point with the oak inside and outside the camera frustum.
 
 The 1,500-tree draw is a prefix of the 15,000-tree draw. The layouts are visual reconstruction trials. No historical source establishes their exact locations or size. A placement uses the same bark and leaf acceleration structures for primary rays, shadow rays and indirect paths, including offscreen trees. The 15,000 extra trees reuse eight existing TreeGen recipes. The placement count and the number of unique meshes answer different questions.
-
-## MeshMerge
-
-~~~powershell
-./out/EnglandRPG.exe out/studio/room.json --mesh-merge out/pages-room
-./out/EnglandRPG.exe out/studio/room.json --mesh-stream out/pages-room --view --experiment --animate --dlss quality
-~~~
-
-Build a fresh pack after editing its source scene. The version 2 directory and payload preserve the source vertex and index addresses, draw identities, material charts, seams and animated remainder. Merging shares I/O pages across compatible spatial ranges. No surface is welded, simplified or replaced by a billboard. The reader verifies the source binding, page layout and integrity before use. The original scene and material maps are still required. The current loader restores the source slabs on the CPU at startup. Measure cold load time and GPU residency separately from traversal performance.

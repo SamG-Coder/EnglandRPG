@@ -1,4 +1,4 @@
-"""Check a resident replay against the same scene with MeshMerge or a device cache.
+"""Check a resident replay against the same scene with a device cache.
 
 Compare every retained pixel exactly. Optionally pair two separate Timing
 replays of the same route. All inputs are replay directories containing
@@ -31,7 +31,7 @@ def report(root):
     if data["samples"] == 1:
         # Earlier one-sample replay reports omit the batch setting.
         data.setdefault("batch", 1)
-    for key in ("scene", "elder", "plantings", "mesh_stream"):
+    for key in ("scene", "elder", "plantings"):
         if data[key] is not None:
             data[key] = str(Path(data[key]).resolve())
     # Fixed meshes that follow each other can share one structure.
@@ -68,7 +68,7 @@ def matched(a, b, *, across_modes=False):
     if across_modes:
         skip |= {"mode", "keyframes", "validation", "vertex_cache", "filter_order"}
     else:
-        skip |= {"mesh_stream", "mesh_cache_mib", "vertex_cache"}
+        skip |= {"mesh_cache_mib", "vertex_cache"}
     same(a, b, skip, "replay")
     same(a["as"], b["as"], {"upload_ms", "blas_ms", "tlas_ms", "stream_prefix",
                            "live_vertex_bytes", "wind_index_bytes"}, "geometry")
@@ -133,14 +133,13 @@ def validate_storage(r, expect_fit=False):
 def pair(a, b, args):
     matched(a, b)
     if args.repeat:
-        require(a["mesh_stream"] == b["mesh_stream"] and a["mesh_cache_mib"] == b["mesh_cache_mib"],
+        require(a["mesh_cache_mib"] == b["mesh_cache_mib"],
                 "repeat runs require identical storage settings")
         for r in (a, b):
             validate_storage(r, r["mesh_cache_mib"] > 0 and r["vertex_cache"] is None)
         return
     require(a["vertex_cache"] is None, "first replay must use resident vertices")
-    require(b["mesh_cache_mib"] > 0 or a["mesh_stream"] != b["mesh_stream"],
-            "no change in cache or mesh stream")
+    require(b["mesh_cache_mib"] > 0, "no change in cache")
     validate_storage(a, args.baseline_fit)
     validate_storage(b, args.expect_fit)
 
@@ -161,7 +160,7 @@ def memory(r):
     g, cache = r["as"], r["vertex_cache"]
     payload = g["live_vertex_bytes"] + g["position_bytes"] + g["wind_index_bytes"]
     return {
-        "mesh_stream": r["mesh_stream"], "mesh_cache_mib": r["mesh_cache_mib"],
+        "mesh_cache_mib": r["mesh_cache_mib"],
         "vertex_cache": cache,
         "live_vertex_bytes": g["live_vertex_bytes"],
         "position_bytes": g["position_bytes"],

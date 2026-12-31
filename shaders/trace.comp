@@ -24,7 +24,7 @@ uvec4 rays;
 // Only here does the material know of what a surface is made, see layers.glsl.
 #define KNOWS_SURFACES
 const uint WOOD_KIND=5u, STONE_KIND=8u, CERAMIC_KIND=11u;
-uint surfaceLayer(uint base);
+uint surfaceKind(uint base);
 #include "material.glsl"
 #include "skin_guide.glsl"
 #include "skin_light.glsl"

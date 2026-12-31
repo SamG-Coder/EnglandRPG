@@ -7,7 +7,9 @@ layout(std430,set=0,binding=29) buffer LayerHits { uint layerHits[]; };
 
 const uint SKY_LAYER=1u, EARTH_LAYER=2u, GRASS_LAYER=3u, LEAVES_LAYER=4u;
 const uint GLASS_LAYER=12u, LIGHT_LAYER=13u;
-const uint BARK_LAYER=14u;
+const uint BARK_LAYER=14u, STONE_LAYER=8u;
+// Stone that the picture shows as it does any surface without a name.
+const uint PLAIN_STONE=31u;
 
 bool layered() { return (frame.reconstruction.w&1u)!=0u; }
 uint layerView() { return (frame.reconstruction.w>>1u)&0xffu; }
@@ -25,7 +27,7 @@ float bedFraction(uint record) { return float((record>>21u)&255u)/255.; }
 #ifdef TRACE_LAYERS
 // Matches scene/layer_index.rs. Missing catalogues leave unclassified
 // materials on Other. Attributes of actual hits still work in every scene.
-uint surfaceLayer(uint base) {
+uint surfaceWord(uint base) {
     uint first=((base>>4u)*0x9e3779b9u)>>25u;
     for(uint n=0u;n<8u;n++) {
         uint i=(first+n)&127u;
@@ -34,6 +36,15 @@ uint surfaceLayer(uint base) {
         if((word>>5u)==base+1u)return (word&31u)|((i+1u)<<13u);
     }
     return 0u;
+}
+// What it is for rain and feet, and what it is for the picture.
+uint surfaceKind(uint base) {
+    uint kind=surfaceWord(base)&31u;
+    return kind==PLAIN_STONE?STONE_LAYER:kind;
+}
+uint surfaceLayer(uint base) {
+    uint word=surfaceWord(base);
+    return (word&31u)==PLAIN_STONE?word&~31u:word;
 }
 
 uint layerRecord(Hit h,Vertex a,bool glass,float grass,float spec) {

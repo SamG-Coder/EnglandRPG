@@ -941,10 +941,12 @@ impl Wood {
     /// Its top as rows of round timber, and one more row for its side.
     fn bars(&self) -> Vec<loose::Bar> {
         const THICK: f32 = 0.045;
+        // A row on the very edge would have no length.
+        const ROWS: [f32; 4] = [0., 0.33, 0.67, 0.93];
         let across = self.ahead.perp();
         let reach = self.half - THICK;
         let row = |k: i32, down: f32| {
-            let y = reach * k as f32 / 3.;
+            let y = reach * ROWS[k.unsigned_abs() as usize] * k.signum() as f32;
             let x = (reach * reach - y * y).max(0.).sqrt();
             let middle = self.at + (self.ahead * y).extend(self.high - THICK - down);
             let side = (across * x).extend(0.);
@@ -1080,5 +1082,73 @@ mod tests {
             kept,
             [(CHEST, 1.), (arm, 1.), (forearm + 1, 1.), (CHEST, 2.)]
         );
+    }
+
+    /// A weight like a head goes over the edge of the block in several ways. It
+    /// slides along the wood and never through it.
+    #[test]
+    fn what_rolls_over_the_edge_of_the_block_does_not_sink_into_it() {
+        let wood = Wood {
+            at: Vec3::ZERO,
+            ahead: glam::Vec2::Y,
+            half: 0.23,
+            high: 0.5,
+            hollow: [0.; 3],
+        };
+        let ground = |_: Vec3| (0., Vec3::Z);
+        let mut worst = 0f32;
+        for turn in 0..12 {
+            let way = glam::Vec2::from_angle(turn as f32 * 0.52);
+            let lift = (0.08 * way).extend(0.62);
+            // Points all over a ball of eleven centimetres.
+            let points: Vec<Vec3> = (0..240)
+                .map(|k| {
+                    let z = 1. - 2. * (k as f32 + 0.5) / 240.;
+                    let round = glam::Vec2::from_angle(2.4 * k as f32) * (1. - z * z).sqrt();
+                    lift + 0.11 * round.extend(z)
+                })
+                .collect();
+            let weight = Weight {
+                mass: 4.6,
+                centre: lift,
+                moment: glam::Mat3::IDENTITY * 0.4 * 4.6 * 0.11 * 0.11,
+            };
+            let motion = [(0.55 * way).extend(0.15), Vec3::ZERO];
+            let mut body = Loose::new(weight, &points, None, motion);
+            for _ in 0..180 {
+                body.advance(1. / 60., &ground, &wood.bars());
+                let at = body.motion(0.);
+                for p in &points {
+                    let p = at.transform_point3(*p);
+                    let deep = (wood.half - p.truncate().length()).min(wood.high - p.z);
+                    worst = worst.max(deep);
+                }
+            }
+        }
+        assert!(worst < 0.03, "{worst} m inside the wood");
+    }
+
+    #[test]
+    fn the_block_is_solid_up_to_its_rim() {
+        let wood = Wood {
+            at: Vec3::new(3., 1., 0.2),
+            ahead: glam::Vec2::Y,
+            half: 0.23,
+            high: 0.5,
+            hollow: [0.; 3],
+        };
+        let bars = wood.bars();
+        assert_eq!(bars.len(), 9);
+        let mut far = 0f32;
+        for bar in &bars {
+            let [a, b] = bar.ends;
+            assert!(a.distance(b) > 0.1, "a row without a length");
+            for end in bar.ends {
+                let out = (end - wood.at).truncate().length() + bar.thick;
+                far = far.max(out);
+                assert!(out <= wood.half + 1e-4, "{out} m from the middle");
+            }
+        }
+        assert!(far > wood.half - 1e-3);
     }
 }

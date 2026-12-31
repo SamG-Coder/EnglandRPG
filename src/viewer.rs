@@ -562,7 +562,7 @@ impl Live {
         let card = given.card.take().context("a card")?;
         let visits = visits.unwrap_or_else(|| visits::Visits::new(scene, footing.as_ref()));
         let rig = source.slims();
-        Ok(Self {
+        let mut live = Self {
             audio,
             locks: Default::default(),
             renderer,
@@ -614,7 +614,9 @@ impl Live {
                 scene: source,
                 floor,
             }),
-        })
+        };
+        live.finds_the_weather();
+        Ok(live)
     }
     fn pointer_look(&mut self, dx: f32, dy: f32) {
         self.playback.follow = false;

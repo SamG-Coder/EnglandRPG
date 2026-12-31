@@ -248,7 +248,6 @@ fn before_nicholas(hz: f32) -> Stage {
 /// is not on guard any more. Then he takes it up again.
 #[test]
 fn he_gives_up_at_any_rate() {
-    let mut ends = vec![];
     let hz = 30.;
     let mut stage = before_nicholas(hz);
     key(&mut stage, true);
@@ -270,7 +269,6 @@ fn he_gives_up_at_any_rate() {
     assert!(!stage.bout.duel.on_guard() && stage.bout.duel.at_peace());
     assert_eq!(stage.bout.duel.tally().map(|it| it.1), [0, 0]);
     let lies = stage.bout.duel.lost().expect("he still has it");
-    ends.push(lies);
     // Another tap does not bring it back, but bending down for it does.
     key(&mut stage, true);
     stage.draw(1. / hz);
@@ -281,10 +279,6 @@ fn he_gives_up_at_any_rate() {
     stage.press(K::KeyX);
     stage.draw(1. / hz);
     assert!(!gave_up(&stage) && stage.bout.duel.lost().is_none());
-    println!("it lies at {ends:.3?}");
-    for end in &ends[1..] {
-        assert!(end.distance(ends[0]) < 0.25);
-    }
 }
 
 /// As long as it has not fallen a tap of the key takes it all back. With

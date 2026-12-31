@@ -330,7 +330,7 @@ impl Drover {
 
     /// She goes ahead of him now.
     pub fn is_away_with_him(&self) -> bool {
-        self.here.is_some() && self.leads && self.shut <= 1.
+        self.here.is_some() && self.leads
     }
 
     /// The number of the pony that he rides.

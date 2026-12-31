@@ -221,7 +221,7 @@ mod tests {
         let models = list().unwrap();
         let room = std::path::Path::new("fixtures/room/room.json");
         let bare = Scene::load(room).unwrap();
-        let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let scene = Scene::load_for_view(room, None, &[], &[], &models).unwrap();
         let copies: usize = models.iter().map(|m| m.copies).sum();
         assert_eq!((bare.objects.len(), scene.objects.len()), (0, copies));
         let pose = scene.pose(Time::default()).unwrap();

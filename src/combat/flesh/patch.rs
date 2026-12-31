@@ -62,7 +62,9 @@ fn unpacked(uv: Vec4) -> Option<(Vec3, u32)> {
     let [a, b] = [uv.x as u32, uv.y as u32];
     let place = [a & 0xffff, (a >> 16) | (b >> 16) << 8, b & 0x3fff];
     let place = Vec3::from_array(place.map(|v| v as f32));
-    (uv.z == -1. && uv.x > 0.).then_some((place, b >> 14 & 3))
+    // Opened tissue can have the same two there, but counts down from -400 in
+    // the last one.
+    (uv.z == -1. && uv.x > 0. && uv.w > -100.).then_some((place, b >> 14 & 3))
 }
 
 fn packed(place: Vec3, part: u32) -> [f32; 2] {
@@ -623,6 +625,11 @@ mod tests {
         b.uv = Vec4::new(0., 0., -1.5, -402.);
         let uv = Node::between(&a, &b, 0.5).uv;
         assert!((uv.z + 1.25).abs() < 1e-6 && (uv.w + 401.).abs() < 1e-3);
+        // Fat and the hard part of a bone have the mark of plain skin.
+        a.uv = Vec4::new(12.3, -7.9, -1., -401.);
+        b.uv = Vec4::new(12.8, -8.2, -1., -403.);
+        let uv = Node::between(&a, &b, 0.5).uv;
+        assert!(uv.abs_diff_eq(Vec4::new(12.55, -8.05, -1., -402.), 1e-3));
     }
 
     #[test]

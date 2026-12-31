@@ -124,6 +124,12 @@ impl Escort {
         };
     }
 
+    /// Nobody leads him any more, whatever has come of it.
+    pub fn anew(&mut self) {
+        let walks = std::mem::take(&mut self.walks);
+        self.settle(walks);
+    }
+
     /// This man has taken him and leads him there. Returns the seconds until it
     /// gets dark. Whoever cannot walk is only taken away.
     pub fn begins(&mut self, by: &str, goal: Vec2, bound: bool, said: f32, now: &Now) -> f32 {

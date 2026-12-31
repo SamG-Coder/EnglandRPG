@@ -77,8 +77,6 @@ def prepare(args):
         write(movie, [case.step(i) for i in range(2*HALF)])
         write(control, [case.step(i, True) for i in case.picks()])
         command = f"& {quote(args.exe)} {quote(args.scene)}"
-        if args.mesh_stream:
-            command += " --mesh-stream "+quote(args.mesh_stream)
         if name == "oak":
             command += " --plantings "+quote(args.plantings)
         command += (f" --width {WIDTH} --height {HEIGHT} --depth 8 --nee 2 --bounce-nee 1"
@@ -236,7 +234,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("out/forest/motion"))
     parser.add_argument("--scene", type=Path, default=Path("out/holding_world/village30.json"))
-    parser.add_argument("--mesh-stream", type=Path)
     parser.add_argument("--plantings", type=Path, default=Path("out/forest/forest15000.json"))
     parser.add_argument("--exe", type=Path, default=Path("target/release/englandrpg.exe"))
     prepare(parser.parse_args())

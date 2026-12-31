@@ -11,13 +11,13 @@ use super::{
     armour,
     gird::Gird,
     opponent::Opponent,
-    response::{HEAD, region},
+    response::{HEAD, Site, region},
     ring::Beside,
     target::Zone,
 };
 use crate::people::{
     Boxing, Swing,
-    joint::{NECK, PELVIS, THIGH, WAIST, limb},
+    joint::{NECK, PELVIS, WAIST},
 };
 use glam::{Quat, Vec2, Vec3};
 use serde_json::json;
@@ -411,9 +411,10 @@ impl Fists {
     }
 }
 
-/// Whether a joint belongs to one of his arms.
+/// Whether a joint belongs to one of his arms, the fingers too.
 fn is_arm(joint: usize) -> bool {
-    joint >= limb(0) && (joint - limb(0)) % (limb(1) - limb(0)) < THIGH
+    let site = Site::at(joint);
+    matches!(site, Some(Site::Arm(_) | Site::Forearm(_) | Site::Hand(_)))
 }
 
 /// Where a fist met somebody.
@@ -770,4 +771,14 @@ impl Duel {
             self.cue = ("Struck", 0.7);
         }
     }
+}
+
+#[test]
+fn hands_and_fingers_belong_to_an_arm_and_legs_do_not() {
+    use crate::people::joint::{FOOT, HAND, THIGH, limb};
+    for side in [0, 1] {
+        assert!(is_arm(limb(side) + HAND) && !is_arm(limb(side) + THIGH));
+        assert!(!is_arm(limb(side) + FOOT) && !is_arm(limb(side)));
+    }
+    assert!((21..51).all(is_arm) && ![0, NECK, 51, 53].map(is_arm).contains(&true));
 }

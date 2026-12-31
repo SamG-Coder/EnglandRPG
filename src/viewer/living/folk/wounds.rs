@@ -93,9 +93,7 @@ impl Village {
         (man.way, man.asked) = (None, None);
         // After a leap everybody is put where he belongs.
         if let (Some(bed), false) = (self.bed(round, now.parish.now), leap) {
-            let others = self.people(now).into_iter();
-            let others = others.filter(|(who, _)| *who != Some(i));
-            let others: Vec<Vec2> = others.map(|(_, at)| at).collect();
+            let others = self.others(i, now);
             self.all[i].place = bed;
             let spot = self.rounds.spot(round, bed);
             self.set_down(i, spot, &others, now, frames)?;

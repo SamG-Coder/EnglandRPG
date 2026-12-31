@@ -28,7 +28,16 @@ const JETS: usize = 6;
 const WOUNDS: usize = CUTS;
 /// First blade in the list of surfaces, after four for the body in each room.
 pub(super) const BLADES: usize = 4 * ROOMS;
-const HEMS: usize = 96;
+
+/// Who has this surface on him or in his hand.
+pub(super) fn room_of(coat: usize) -> usize {
+    coat.checked_sub(BLADES).unwrap_or(coat / 4)
+}
+
+/// Wet hems on one man, and on all together. Whoever has none yet gets one all
+/// the same.
+const HEMS_OF_ONE: usize = 48;
+const HEMS: usize = 192;
 /// Microlitres that hang from a wet hem before a drop falls.
 const DRIP: f32 = 38.;
 /// Ticks after which a sore place gives a little more, and what share of all
@@ -217,7 +226,7 @@ impl Stage {
             wounds: vec![],
             drops: [None; DROPS],
             swings: Default::default(),
-            hems: Vec::with_capacity(HEMS),
+            hems: Vec::with_capacity(HEMS + ROOMS),
             left: Vec::new(),
             drains: Vec::new(),
             presses: Vec::new(),
@@ -1176,12 +1185,14 @@ impl Stage {
 
     /// Collect what has reached the edge of a garment.
     fn gather(&mut self, d: Drain) {
-        let full = self.hems.len() == HEMS;
+        let own = |h: &Hem| room_of(h.coat) == room_of(d.coat);
+        let his = self.hems.iter().filter(|h| own(h)).count();
+        let full = his >= HEMS_OF_ONE || self.hems.len() >= HEMS;
         // It creeps along the edge to the lowest point nearby.
         let near = self
             .hems
             .iter_mut()
-            .filter(|h| h.coat == d.coat || full)
+            .filter(|h| h.coat == d.coat || full && own(h))
             .min_by(|a, b| {
                 let far = |h: &Hem| h.point.distance_squared(d.point);
                 far(a).total_cmp(&far(b))

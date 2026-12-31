@@ -2,13 +2,11 @@
 //! so by a day that both know, the next of the feasts on which people settle
 //! (`terms` in `assets/life/stock.json`). Nothing is added to a debt when the
 //! day has passed. What follows then is a matter for the law.
-use super::{Basis, DAY, Date, Moment, Parish, money::Purse, trade::MARKET};
+use super::{Basis, DAY, Date, HIM, Moment, Parish, money::Purse, trade::MARKET};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// The player, as the files call him, and the head of his house. What she
-/// owes is a debt of his too.
-pub(super) const HE: &str = "william";
+/// The head of his house. What she owes is a debt of his too.
 const MOTHER: &str = "margaret";
 
 /// The feasts on which people settle.
@@ -59,7 +57,7 @@ pub struct Debt {
 impl Debt {
     /// Whether he has made it himself.
     pub fn own(&self) -> bool {
-        self.who == HE
+        self.who == HIM
     }
 }
 
@@ -115,7 +113,7 @@ impl Parish {
     /// until the same day is one debt.
     pub(super) fn owe(&mut self, to: &str, sum: u32, of: &str, due: Moment) {
         let debt = Debt {
-            who: HE.into(),
+            who: HIM.into(),
             to: to.into(),
             sum,
             due,

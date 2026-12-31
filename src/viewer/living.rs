@@ -171,7 +171,7 @@ impl Now<'_> {
     pub fn tell(&mut self, who: &str, line: &str) -> f32 {
         let name = parish::PEOPLE.get(who).map_or("Somebody", |it| it.known());
         let line = format!("{}: {line}", law::words::begins(name));
-        let lasts = LINE + LETTER * line.chars().count() as f32;
+        let lasts = lasts(&line);
         let (him, seconds) = (self.view.eye.truncate(), f64::from(lasts) * hours::PACE);
         self.parish.call(who, him, seconds);
         *self.cue = Some((legend::kept(line), lasts));
@@ -203,8 +203,20 @@ impl Now<'_> {
     /// Things can change there without anybody who does it, because he is far
     /// away or everything is dark before his eyes.
     fn unseen(&self, at: Vec3) -> bool {
-        let dark = self.passage.is_some_and(|it| it.dark() >= 1.);
-        dark || at.distance(self.view.eye) > AWAY
+        self.is_dark() || at.distance(self.view.eye) > AWAY
+    }
+
+    /// Time goes by at once, and he sees nothing of it.
+    fn is_dark(&self) -> bool {
+        self.passage.is_some_and(|it| it.dark() >= 1.)
+    }
+
+    /// He cannot go on with his work: he fights, has a sword in his hand, or is
+    /// led away or held.
+    fn is_called_off(&self) -> bool {
+        let bare = (self.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
+        let taken = self.parish.led.is_some() || self.parish.is_held();
+        self.fights() || !bare || taken
     }
 
     /// He has no sword in his hand, no load and nobody against him.
@@ -218,6 +230,19 @@ impl Now<'_> {
         let trough = self.errand.as_ref().is_some_and(|job| job.busy());
         trough || self.parish.laden.is_some()
     }
+}
+
+/// Seconds for which a line of this length stays.
+fn lasts(line: &str) -> f32 {
+    LINE + LETTER * line.chars().count() as f32
+}
+
+/// How near a sound is to his ears that comes from there, and on which side. It
+/// fades with this power of the metres.
+fn near_and_side(at: Vec3, ears: scene::Camera, fades: f32) -> (f32, f32) {
+    let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
+    let side = way.normalize_or_zero().dot(right.normalize_or_zero());
+    (way.length().max(1.).powf(-fades), side)
 }
 
 /// Why no hours can go by now, if somebody is after him.
@@ -322,132 +347,89 @@ impl Around<'_> {
     }
 }
 
-/// In the order in which they go on. The people come first, so that all the
-/// others find a pose for everybody.
-#[derive(Default)]
-struct Systems {
-    /// Not all of them work everywhere.
-    place: Place,
-    folk: folk::Folk,
-    fight: fight::Fight,
-    hours: hours::Hours,
-    rest: rest::Rest,
-    dress: dress::Dress,
-    hands: hands::Hands,
-    torch: torch::Torch,
-    eat: eat::Eat,
-    pack: pack::Pack,
-    home: home::Home,
-    lying: lying::Things,
-    trade: trade::Trade,
-    service: service::Service,
-    law: law::Law,
-    horses: horses::Horses,
-    herbs: herbs::Herbs,
-    labour: labour::Labour,
-    wood: wood::Wood,
-    watching: watching::Watching,
-    doom: doom::Doom,
-    swim: swim::Swim,
-    doors: doors::Doors,
-    speech: speech::Speech,
-    crafts: crafts::Crafts,
-    toil: toil::Toil,
-    gossip: gossip::Gossip,
-    favours: favours::Favours,
+/// Where a system works. All of them do in the village.
+enum Works {
+    /// It needs nothing but people, horses and the ground.
+    Anywhere,
+    /// It knows its places in the village, and in these ones.
+    AlsoIn(&'static [Place]),
 }
 
-/// The systems that need nothing but people, horses and the ground, by their
-/// numbers in `Systems::all`. The others know their places in the village.
-const ANYWHERE: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20, 22, 25];
-/// Those that work in York as well: its sellers, its law, and what that does to
-/// him.
-const CITY: [usize; 4] = [11, 13, 19, 21];
-/// And those at Loch Ness: who sells something, the garrison, and the hazel on
-/// the slope.
-const GLEN: [usize; 3] = [11, 13, 17];
+impl Works {
+    fn at(&self, place: Place) -> bool {
+        match self {
+            Self::Anywhere => true,
+            Self::AlsoIn(places) => place == Place::Wharram || places.contains(&place),
+        }
+    }
+}
 
-fn works_at<S>(place: Place, all: [S; 27]) -> impl Iterator<Item = (usize, S)> {
-    let here = move |who| {
-        let own = match place {
-            Place::Wharram => true,
-            Place::York => CITY.contains(&who),
-            Place::Urquhart => GLEN.contains(&who),
-            _ => false,
-        };
-        own || ANYWHERE.contains(&who)
+const VILLAGE: Works = Works::AlsoIn(&[]);
+const YORK: Works = Works::AlsoIn(&[Place::York]);
+const URQUHART: Works = Works::AlsoIn(&[Place::Urquhart]);
+/// Where somebody sells something, and where there is a law.
+const BOTH: Works = Works::AlsoIn(&[Place::York, Place::Urquhart]);
+
+/// The systems, each with its kind and where it works.
+macro_rules! systems {
+    ($($name:ident: $kind:ty, $works:expr;)*) => {
+        #[derive(Default)]
+        struct Systems {
+            /// Not all of them work everywhere.
+            place: Place,
+            $($name: $kind,)*
+        }
+
+        impl Systems {
+            /// Those that work here, each with its number.
+            fn all(&self) -> impl Iterator<Item = (usize, &dyn System)> {
+                let all = [$(($works, &self.$name as &dyn System)),*];
+                here(self.place, all)
+            }
+
+            fn all_mut(&mut self) -> impl Iterator<Item = (usize, &mut dyn System)> {
+                let all = [$(($works, &mut self.$name as &mut dyn System)),*];
+                here(self.place, all)
+            }
+        }
     };
-    (all.into_iter().enumerate()).filter(move |(who, _)| here(*who))
 }
 
-impl Systems {
-    /// Those that work here, each with its number.
-    fn all(&self) -> impl Iterator<Item = (usize, &dyn System)> {
-        let all: [&dyn System; 27] = [
-            &self.folk,
-            &self.fight,
-            &self.hours,
-            &self.rest,
-            &self.dress,
-            &self.hands,
-            &self.torch,
-            &self.eat,
-            &self.pack,
-            &self.home,
-            &self.lying,
-            &self.trade,
-            &self.service,
-            &self.law,
-            &self.horses,
-            &self.herbs,
-            &self.labour,
-            &self.wood,
-            &self.watching,
-            &self.doom,
-            &self.swim,
-            &self.doors,
-            &self.speech,
-            &self.crafts,
-            &self.toil,
-            &self.gossip,
-            &self.favours,
-        ];
-        works_at(self.place, all)
-    }
+fn here<S, const N: usize>(place: Place, all: [(Works, S); N]) -> impl Iterator<Item = (usize, S)> {
+    let all = all.into_iter().enumerate();
+    all.filter_map(move |(i, (works, it))| works.at(place).then_some((i, it)))
+}
 
-    fn all_mut(&mut self) -> impl Iterator<Item = (usize, &mut dyn System)> {
-        let place = self.place;
-        let all: [&mut dyn System; 27] = [
-            &mut self.folk,
-            &mut self.fight,
-            &mut self.hours,
-            &mut self.rest,
-            &mut self.dress,
-            &mut self.hands,
-            &mut self.torch,
-            &mut self.eat,
-            &mut self.pack,
-            &mut self.home,
-            &mut self.lying,
-            &mut self.trade,
-            &mut self.service,
-            &mut self.law,
-            &mut self.horses,
-            &mut self.herbs,
-            &mut self.labour,
-            &mut self.wood,
-            &mut self.watching,
-            &mut self.doom,
-            &mut self.swim,
-            &mut self.doors,
-            &mut self.speech,
-            &mut self.crafts,
-            &mut self.toil,
-            &mut self.gossip,
-            &mut self.favours,
-        ];
-        works_at(place, all)
-    }
+// In the order in which they go on. The people come first, so that all the
+// others find a pose for everybody.
+systems! {
+    folk: folk::Folk, Works::Anywhere;
+    fight: fight::Fight, Works::Anywhere;
+    hours: hours::Hours, Works::Anywhere;
+    rest: rest::Rest, Works::Anywhere;
+    dress: dress::Dress, Works::Anywhere;
+    hands: hands::Hands, Works::Anywhere;
+    torch: torch::Torch, Works::Anywhere;
+    eat: eat::Eat, Works::Anywhere;
+    pack: pack::Pack, Works::Anywhere;
+    home: home::Home, VILLAGE;
+    lying: lying::Things, Works::Anywhere;
+    trade: trade::Trade, BOTH;
+    service: service::Service, VILLAGE;
+    law: law::Law, BOTH;
+    horses: horses::Horses, Works::Anywhere;
+    herbs: herbs::Herbs, VILLAGE;
+    labour: labour::Labour, VILLAGE;
+    wood: wood::Wood, URQUHART;
+    watching: watching::Watching, VILLAGE;
+    doom: doom::Doom, YORK;
+    swim: swim::Swim, Works::Anywhere;
+    doors: doors::Doors, YORK;
+    speech: speech::Speech, Works::Anywhere;
+    crafts: crafts::Crafts, VILLAGE;
+    toil: toil::Toil, VILLAGE;
+    gossip: gossip::Gossip, Works::Anywhere;
+    favours: favours::Favours, VILLAGE;
 }
 
 pub(super) struct Living {
@@ -795,7 +777,7 @@ impl Living {
         let works = self.systems.labour.haste() * self.systems.wood.haste();
         let works = works * self.systems.toil.haste();
         let haste = works * self.systems.watching.haste(&self.parish);
-        let pace = self.systems.hours.pace(&self.parish) * haste;
+        let pace = PACE * haste;
         let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
         self.passed = pace * f64::from(dt);
@@ -1410,7 +1392,8 @@ impl Living {
         (self.before, self.cue, self.passage, self.moved) = Default::default();
         (self.passed, self.dawned, self.wakes) = (0., false, FIRST);
         // Nobody has cried out about any of it.
-        self.systems.law = Default::default();
+        self.systems.law.anew();
+        self.systems.herbs.forget();
         self.systems.horses.forget();
         self.systems.watching.anew();
         self.systems.swim.forget();
@@ -1669,7 +1652,12 @@ mod tests {
     fn in_york_he_begins_at_the_gate_and_the_village_rests() {
         let floor = Footing::level([Vec2::splat(-9.), Vec2::splat(9.)], Vec2::ZERO).unwrap();
         let mut it = Living::new(vec!["william".into()], &shirt(), None).unwrap();
-        assert_eq!(it.systems.all().count(), 23);
+        let numbers =
+            |it: &mut Living| -> Vec<usize> { it.systems.all_mut().map(|(who, _)| who).collect() };
+        // Everything works in the village.
+        let all = numbers(&mut it);
+        assert!(all.iter().copied().eq(0..all.len()));
+        assert_eq!(it.systems.all().count(), all.len());
         let gate = chase::control(floor.step(Vec3::new(3., -2., 0.), Vec3::ZERO), Vec3::Y);
         it.start = Some(gate);
         assert_eq!(it.stands(&floor), work::Work::home(&floor));
@@ -1677,12 +1665,11 @@ mod tests {
         it.parish.arrives(Place::York);
         assert_eq!(it.stands(&floor), gate);
         // Each keeps its number, by which an offer finds it again.
-        let numbers: Vec<_> = it.systems.all_mut().map(|(who, _)| who).collect();
-        assert_eq!(numbers.len(), ANYWHERE.len() + CITY.len());
-        assert!(CITY.iter().all(|it| numbers.contains(it)));
+        let york = numbers(&mut it);
         it.systems.place = Place::Way;
-        let numbers: Vec<_> = it.systems.all_mut().map(|(who, _)| who).collect();
-        assert_eq!(numbers, ANYWHERE);
+        let way = numbers(&mut it);
+        assert!(way.len() < york.len() && york.len() < all.len());
+        assert!(way.iter().all(|it| york.contains(it)));
         let [porter, smith] = [Place::York, Place::Wharram].map(|place| {
             it.systems.place = place;
             it.truce(&floor).eye.truncate()

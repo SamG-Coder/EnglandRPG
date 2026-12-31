@@ -349,7 +349,10 @@ impl Horses {
         (self.lead, self.ride) = (None, None);
         self.hauls.iter_mut().for_each(Hauler::forget);
         self.droves.iter_mut().for_each(Drover::forget);
-        self.all.iter_mut().for_each(|horse| horse.stands = None);
+        for horse in &mut self.all {
+            (horse.stands, horse.last) = (None, None);
+        }
+        self.wayside = Wayside::default();
     }
 
     /// Those that go with whoever takes him along: before a cart, or on the
@@ -501,8 +504,11 @@ impl Horses {
                 now.parish.left.remove(&own.id);
             }
             let Some(stands) = now.parish.stands(own) else {
-                if (first || self.all[i].stands.is_some()) && unseen(now, here) {
-                    self.all[i].goes_away(now.floor);
+                // One that he has let go stays until nobody sees her.
+                let horse = &mut self.all[i];
+                let away = horse.last.is_none() || now.unseen(here.extend(now.view.eye.z - EYE));
+                if horse.dress != GONE && away {
+                    horse.goes_away(now.floor);
                 }
                 continue;
             };
@@ -517,7 +523,7 @@ impl Horses {
     }
 
     /// The one who is led goes on, and what follows from it.
-    fn goes(&mut self, now: &mut Now, frames: &[Frame], men: &[Vec2]) -> Result<()> {
+    fn goes(&mut self, now: &mut Now, men: &[Vec2]) -> Result<()> {
         let up = self.ride.as_ref().is_some_and(Ride::is_on);
         if up {
             self.lead.take_if(|lead| !lead.slips(now.dt));
@@ -560,7 +566,6 @@ impl Horses {
             lead.told = true;
             now.parish.leads_off(horse.own, lead.from);
         }
-        debug_assert!(!frames.is_empty());
         Ok(())
     }
 
@@ -740,7 +745,7 @@ impl System for Horses {
                 now.floor.moving[horse.solid] = body(horse.at(), horse.strider.bearing());
             }
         }
-        self.goes(now, frames, &men)?;
+        self.goes(now, &men)?;
         self.ride_on(now, frames)?;
         if let Some(carrier) = &mut self.carrier {
             carrier.advance(now, frames, &self.all, &men);

@@ -228,7 +228,7 @@ impl Parish {
     fn has_before_him(&self, who: &str, eye: Vec2) -> bool {
         self.folk.get(who).is_some_and(|it| {
             let rounds = Rounds::at(self.place);
-            let place = rounds.places.iter().find(|own| own.id == it.place);
+            let place = rounds.place(&it.place).map(|n| &rounds.places[n]);
             let inside = place.is_some_and(|own| own.house.is_some());
             let sight = match () {
                 () if inside => SIGHT[2],

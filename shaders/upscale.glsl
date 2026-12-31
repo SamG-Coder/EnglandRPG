@@ -115,6 +115,8 @@ void main(){
 #ifdef NEURAL_INPUT
     // The guides and neural controls refer to the same jittered sample.
     // Write them together to avoid a second dispatch and HDR readback.
-    writeNeural(p,toDisplay(hdr),controlsAt(p));
+    // It is shown before the eyes get used to the light, for nr_merge.comp turns
+    // its picture back into light, and the eyes come behind that.
+    writeNeural(p,onScreen(max(vec3(0.),hdr*frame.view.x)),controlsAt(p));
 #endif
 }

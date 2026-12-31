@@ -8,7 +8,7 @@ use crate::{
     combat::{Trunk, Wood},
     footing::Obstacle,
     parish::{Errand, Lying, Place, Sentence, What, local},
-    people::{BEFORE, BEHIND, Block, Board, Held, Locomotion, Walk, joint, work::part},
+    people::{BEFORE, BEHIND, Block, Board, Held, Locomotion, Walk, work::part},
     sound::{Blow, Strike, Swish},
 };
 use glam::{Mat4, Quat};
@@ -96,9 +96,6 @@ const UNTIL: f64 = 12.;
 /// Seconds until somebody speaks, and between his words and what he does.
 const QUIET: f32 = 1.2;
 const BREATH: f32 = 0.7;
-/// Seconds for a line, and for each letter of it.
-const LINE: f32 = 1.4;
-const LETTER: f32 = 0.05;
 /// Seconds in which they open the boards, until he moves, and until he stands.
 const UNLOCKS: [f32; 2] = [0.4, 1.5];
 const RISES: [f32; 2] = [1.7, 4.3];
@@ -358,7 +355,7 @@ impl Scene {
         let line = law::words::by_place(line, self.place);
         let who = self.hand.as_deref().unwrap_or_default();
         let line = format!("{}: {line}", law::words::speaker(who, true));
-        self.speaks = LINE + LETTER * line.chars().count() as f32;
+        self.speaks = lasts(&line);
         Turn::Says(line)
     }
 
@@ -598,7 +595,7 @@ impl Doom {
     fn happens(&mut self, turn: Turn, now: &mut Now) {
         match turn {
             Turn::Says(line) => {
-                let lasts = LINE + LETTER * line.chars().count() as f32;
+                let lasts = lasts(&line);
                 *now.cue = Some((legend::kept(line), lasts));
             }
             Turn::Strikes => self.cords.clear(),
@@ -669,11 +666,7 @@ impl Doom {
         let ground = |p: Vec2| floor.ground_height(p);
         let feet = at.extend(ground(at));
         let mut frame = scene.gait.step(walk, feet, now.dt, ground).frame;
-        let middle = |frame: &Frame| {
-            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-            frame.joint(joint::WAIST).point(waist)
-        };
-        let stood = middle(&frame);
+        let stood = walk.waist(&frame);
         if scene.sentence == Sentence::Beheaded {
             let block = Block {
                 at: self.places[1].w_axis.truncate(),
@@ -690,7 +683,7 @@ impl Doom {
             };
             walk.pilloried(&mut frame, board, scene.held());
         }
-        self.aside = middle(&frame) - stood;
+        self.aside = walk.waist(&frame) - stood;
         frame.time = frames[0].time;
         if let Some(bout) = &mut now.bout {
             bout.duel.hold_him(Some(&frame), wood);
@@ -871,7 +864,8 @@ impl System for Doom {
         }
         self.thing = None;
         let Some(doom) = now.parish.doom.as_ref().filter(|it| !it.over) else {
-            self.scene = None;
+            // Nothing is left of the cord round his hands either.
+            (self.scene, self.pieces) = (None, Default::default());
             let away = now
                 .view
                 .eye

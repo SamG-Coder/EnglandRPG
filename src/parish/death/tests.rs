@@ -1,5 +1,7 @@
 use super::*;
-use crate::parish::{Calling, Date, Job, REAPERS, Shut, folk::tests::parish};
+use crate::parish::{
+    Calling, Court, Date, Job, Place, REAPERS, Shut, constable, folk::tests::parish,
+};
 
 /// A place where nobody has anything to do, and one in the middle of the lane
 /// by the smithy.
@@ -78,6 +80,26 @@ fn whoever_is_not_seen_any_more_has_been_found() {
     assert!(!it.is_carried("richard"));
     it.now = it.now.after(CARRIED + 1.);
     assert!(it.is_carried("richard") && !it.is_carried("alan"));
+}
+
+/// Everywhere those who keep the peace there are told, and none of them who is
+/// dead himself.
+#[test]
+fn in_york_somebody_of_york_hears_of_it() {
+    let mut it = Parish::begin(&crate::parish::Kinds::read().unwrap(), &[]);
+    it.arrives(Place::York);
+    let officers = || Court::of(Place::York).unwrap().officers();
+    let first = officers().next().unwrap().id.clone();
+    for who in [None, Some(first.clone())] {
+        it.buried.extend(who);
+        let deed = killed(&mut it, NOWHERE);
+        it.comes_out("richard");
+        let known = &it.deeds[deed].known;
+        assert!(!known.contains_key(constable()) && it.deeds[deed].found.is_some());
+        let knows = known.keys().next().unwrap();
+        assert!(officers().any(|it| it.id == *knows) && !it.is_dead(knows));
+        it.deeds[deed].over = Some(it.now);
+    }
 }
 
 #[test]

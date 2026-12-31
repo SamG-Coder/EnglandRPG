@@ -239,9 +239,7 @@ fn retain_best<T: Ord>(items: &mut Vec<T>, count: usize) {
     items.sort_unstable();
 }
 
-/// Rank blocks directly from the restored slab. A MeshMerge page can scatter
-/// into many blocks and boundary vertices may recur across pages. Computing
-/// per-block bounds here avoids a second pass over the packed file.
+/// Rank blocks by the bounds of what lies in them.
 pub(super) fn prefetch(scene: &Scene, eye: Vec3, prefix_vertices: u32) -> Result<Vec<u32>> {
     ensure!(
         eye.is_finite()

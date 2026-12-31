@@ -131,7 +131,8 @@ float soilFilm(vec3 pos,float pores,float amount,float normalZ,float turf) {
 // Composite the finite shutter exposure in linear light once, outside
 // temporal history. The HUD and material diagnostics stay unaffected.
 vec3 rainFilm(vec3 surface,uint i) {
-    if(frame.storm.y==0. || frame.mode.w!=0u)return surface;
+    // The eaves go on dripping after the rain, as long as rain.rs lets them.
+    if((frame.storm.y==0. && frame.storm.z==0.) || frame.mode.w!=0u)return surface;
     uint word=encoded[i];
     if(word==0u)return surface;
     float depth=float(word&65535u)/4096.;

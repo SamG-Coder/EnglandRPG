@@ -3,8 +3,8 @@
 //! thinks of all that he knows of the player, and believes that it was he, or
 //! he does not.
 use super::{
-    Act, DAY, Deed, HIM, How, Known, Moment, PEOPLE, Parish, Rounds, What, close, constable,
-    deeds::Hints, words::Words,
+    Act, DAY, Deed, HIM, How, Known, Moment, PEOPLE, Parish, Rounds, What, close, deeds::Hints,
+    words::Words,
 };
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -98,6 +98,15 @@ impl Deed {
     /// Where he lies whom he has killed.
     pub fn place(&self) -> Vec2 {
         Vec3::from(self.at).truncate()
+    }
+
+    /// He is found, by nobody in particular if nobody is left who would tell
+    /// of it.
+    fn is_found(&mut self, by: Option<&str>, now: Moment) {
+        match by {
+            Some(who) => self.turns_up(who, now),
+            None => self.found = Some(now),
+        }
     }
 
     /// Somebody finds him.
@@ -267,10 +276,10 @@ impl Parish {
     /// He has been dead for days, and nobody has asked for him. In the morning
     /// they do.
     pub fn asks_after(&mut self, deed: usize) {
-        let now = self.now;
+        let (now, who) = (self.now, self.peace());
         let deed = &mut self.deeds[deed];
         if deed.is_looked_for(now) {
-            deed.turns_up(constable(), now);
+            deed.is_found(who, now);
         }
     }
 
@@ -297,8 +306,8 @@ impl Parish {
         let up = |by: &&String| self.awake(by) && !self.is_dead(by) && !close(by, HIM);
         let far = |by: &String| Vec2::from(self.folk[by].at).distance(place);
         let by = (self.folk.keys().filter(up)).min_by(|a, b| far(a).total_cmp(&far(b)));
-        let by = by.cloned().unwrap_or(constable().into());
-        self.deeds[d].turns_up(&by, now);
+        let by = by.map(String::as_str).or(self.peace()).map(str::to_owned);
+        self.deeds[d].is_found(by.as_deref(), now);
     }
 }
 

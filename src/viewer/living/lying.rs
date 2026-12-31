@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     footing::EYE,
     parish::{Kind, Lying, Moment, Slot, Sort, Thing},
-    people::{Rigid, Walk, joint},
+    people::{Rigid, Walk},
 };
 use glam::Vec2;
 use legend::kept;
@@ -119,7 +119,7 @@ impl Things {
         }
         self.set_out = Some(now.parish.now);
         let begins = last.is_none() && !now.parish.has_set_out();
-        let dark = begins || now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = begins || now.is_dark();
         let eye = now.view.eye;
         now.parish
             .sets_out(|at| dark || at.distance(eye) > SIGHT + REACH);
@@ -131,7 +131,7 @@ impl Things {
             return;
         };
         let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         let which = job.which(&now.parish.lying);
         let lost = !job.has_it() && which.is_none();
         let ends = now.fights() || !bare || dark || now.parish.is_held() || lost;
@@ -329,10 +329,9 @@ impl System for Things {
         if let (Some(walk), Some(frame)) = (self.walk.clone(), frames.first_mut()) {
             self.goes(now, frame);
             if let Some(job) = &self.job {
-                let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-                let stood = frame.joint(joint::WAIST).point(waist);
+                let stood = walk.waist(frame);
                 (self.held, self.missed) = job.shows(&walk, frame);
-                self.aside = frame.joint(joint::WAIST).point(waist) - stood;
+                self.aside = walk.waist(frame) - stood;
             }
         }
         let far = |it: &Lying| now.lens.eye.distance(it.at.into());
@@ -472,7 +471,7 @@ mod tests {
         let mut models = scene::objects::list().unwrap();
         models.retain(|m| keep(&m.name));
         let room = "fixtures/room/room.json".as_ref();
-        let scene = scene::Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let scene = scene::Scene::load_for_view(room, None, &[], &[], &models).unwrap();
         assert!(!scene.objects.is_empty());
         scene
     }

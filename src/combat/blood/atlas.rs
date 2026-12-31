@@ -426,6 +426,13 @@ impl Atlas {
         self.ranges[0][0] = self.ranges[0][1];
     }
 
+    /// How many more bricks find room on the bodies.
+    #[cfg(test)]
+    pub fn left(&self) -> usize {
+        let [next, end] = self.ranges[0];
+        self.free[0].len() + end - next
+    }
+
     pub fn used(&self) -> usize {
         self.owners.iter().flatten().count()
     }

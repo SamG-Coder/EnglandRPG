@@ -95,8 +95,7 @@ impl Voice {
         let fast = fast * fast * (3. - 2. * fast);
         let fire = self.still.sample() * (1. - fast).sqrt() + self.roar.sample() * fast.sqrt();
         let all = burns * (STILL + FASTER * air) * fire + HISS * hiss * self.drops.sample();
-        let side = side.clamp(-1., 1.);
-        all * Vec2::new((1. - 0.6 * side).sqrt(), (1. + 0.6 * side).sqrt())
+        all * super::blow::sides(side)
     }
 }
 

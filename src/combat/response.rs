@@ -120,20 +120,25 @@ impl Response {
                 if site == Site::Neck {
                     self.daze = self.daze.max(1.6 * limb.bone).min(1.);
                 }
-                if site == Site::Neck && limb.broken && !self.down() {
+                if site == Site::Neck && limb.broken && self.lives() {
                     self.state = State::Catastrophic;
                 }
             }
             None if limb::HEAD.contains(&hit.joint) => {
                 self.daze = (self.daze + hit.joules / 30.).min(1.);
                 // The field keeps no other organ in the head.
-                if hit.area.organs > 1.5e-4 && !self.down() {
+                if hit.area.organs > 1.5e-4 && self.lives() {
                     self.state = State::Catastrophic;
                 }
             }
             None => {}
         }
         change
+    }
+
+    /// He is alive, on his feet or on the ground.
+    fn lives(&self) -> bool {
+        matches!(self.state, State::Standing | State::Fallen)
     }
 
     pub fn down(&self) -> bool {
@@ -163,7 +168,7 @@ impl Response {
         // Vessels tighten and small cuts close over a minute or two.
         self.flow *= (-dt / 85.).exp();
         self.shock *= (-dt / 24.).exp();
-        if self.lost >= 1. && matches!(self.state, State::Standing | State::Fallen) {
+        if self.lost >= 1. && self.lives() {
             self.state = State::BledOut;
         }
     }
@@ -344,5 +349,26 @@ pub(super) mod tests {
         };
         assert!(!head(0.).down() && head(0.).capacity() < 0.6);
         assert_eq!(head(4e-4).state, State::Catastrophic);
+    }
+
+    #[test]
+    fn whoever_lies_there_dies_of_a_cut_through_his_neck_too() {
+        let walk = crate::people::tests::level(0.);
+        let anatomy = super::super::anatomy::tests::mannequin(&walk);
+        let whole = Depths {
+            organs: 2e-4,
+            bone: 9e-4,
+            ..Default::default()
+        };
+        let mut man = Response {
+            state: State::Fallen,
+            ..Default::default()
+        };
+        man.hit(blow(limb::HEAD[0], 90., whole), &anatomy);
+        assert!(man.state == State::Catastrophic);
+        // Once he is dead nothing changes that.
+        man.state = State::BledOut;
+        man.hit(blow(limb::HEAD[0], 90., whole), &anatomy);
+        assert!(man.state == State::BledOut);
     }
 }

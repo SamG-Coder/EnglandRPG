@@ -172,7 +172,7 @@ impl Law {
             let goes = |who: &&String| {
                 let free = !sights.contains_key(*who) && !close(who, HIM) && !is_guard(who);
                 let tells = deed.known.get(*who).is_some_and(|it| !it.is_vague());
-                free && tells && now.parish.awake(who)
+                free && tells && minds::up(now, who)
             };
             let who = (deed.known.keys().filter(goes)).min_by(|a, b| far(a).total_cmp(&far(b)));
             all.extend(who.map(|who| (who.clone(), go(there, TALKS, HURRY))));
@@ -314,7 +314,8 @@ impl Law {
             let far = |known: &Known| him.distance(known.there.into()) > LOSES;
             let gone = |known: &Known| known.lost.is_some() || far(known);
             let known = now.parish.deeds[d].knows(&it.who).filter(|it| gone(it));
-            known.is_some() && !sights.contains_key(&it.who) && !close(&it.who, HIM)
+            let lives = !now.parish.is_dead(&it.who);
+            known.is_some() && lives && !sights.contains_key(&it.who) && !close(&it.who, HIM)
         });
         if hear.is_empty() {
             return;
@@ -429,9 +430,6 @@ impl Law {
             wants: Wants::Come,
         };
         self.arrest(&asked, false, now);
-        now.parish.asked = None;
-        now.parish.fight.foes.clear();
-        now.parish.fight.wants = None;
     }
 
     /// Nobody carries him home any more. They find him where he lies.

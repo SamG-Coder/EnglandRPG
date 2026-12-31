@@ -9,8 +9,8 @@ use super::{
     *,
 };
 use crate::{
-    parish::{Skill, Step, Task},
-    people::{Walk, joint},
+    parish::{Place, Skill, Step, Task},
+    people::Walk,
 };
 use glam::Mat4;
 use std::sync::Arc;
@@ -115,26 +115,33 @@ impl Toil {
                 spots: work.spots.iter().map(|it| it.map(Vec2::from)).collect(),
             })
         });
-        let asked = parish.promises().filter_map(|(favour, it)| {
-            let Step::Work(work) = favour.steps.get(it.step)? else {
-                return None;
-            };
-            Some(Want {
-                whose: Whose::Favour(favour.id.clone()),
-                line: &work.line,
-                craft: &work.work,
-                rounds: work.rounds,
-                spots: parish.yards_of(&it.who),
-            })
-        });
+        // Whoever asks for work has his yard in the parish, and in no other place
+        // do its spots mean anything.
+        let home = parish.place == Place::Wharram;
+        let asked = parish
+            .promises()
+            .filter(|_| home)
+            .filter_map(|(favour, it)| {
+                let Step::Work(work) = favour.steps.get(it.step)? else {
+                    return None;
+                };
+                Some(Want {
+                    whose: Whose::Favour(favour.id.clone()),
+                    line: &work.line,
+                    craft: &work.work,
+                    rounds: work.rounds,
+                    spots: parish.yards_of(&it.who),
+                })
+            });
         own.into_iter().chain(asked).collect()
     }
 
     /// He has done one whole piece of it.
     fn counts(whose: &Whose, now: &mut Now) {
         match whose {
-            Whose::Master(_) => {
-                if let Some(task) = now.parish.next_task() {
+            Whose::Master(id) => {
+                // Midnight can have come over it.
+                if let Some(task) = now.parish.next_task().filter(|it| it.id == *id) {
                     Self::is_paid(task, now);
                 }
             }
@@ -267,8 +274,7 @@ impl System for Toil {
         let (Some(walk), Some(at)) = (self.walk.clone(), &mut self.at) else {
             return Ok(());
         };
-        let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        if now.fights() || !bare {
+        if now.is_called_off() {
             self.at = None;
             return Ok(());
         }
@@ -295,13 +301,9 @@ impl System for Toil {
         if works {
             now.parish.trains(&LEARNS, now.passed);
         }
-        let middle = |frame: &Frame| {
-            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-            frame.joint(joint::WAIST).point(waist)
-        };
-        let stood = middle(frame);
+        let stood = walk.waist(frame);
         self.tool = crafts::holds(at.craft, at.turn, at.hands, &walk, frame);
-        self.aside = middle(frame) - stood;
+        self.aside = walk.waist(frame) - stood;
         if at.rounds >= at.goal {
             let whose = at.whose.clone();
             at.rounds = 0;

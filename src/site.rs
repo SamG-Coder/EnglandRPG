@@ -63,6 +63,9 @@ pub struct Site {
     /// Local mesh name to [x,y,z, radians, scale, dz/dx, dz/dy].
     #[serde(default)]
     pub patches: BTreeMap<String, Vec<[f32; 7]>>,
+    /// The number of the first copy of each patch among all placements.
+    #[serde(skip)]
+    pub first: BTreeMap<String, usize>,
     /// How the copies of a patch look, one number for each. See looks.glsl.
     #[serde(default)]
     pub looks: BTreeMap<String, Vec<u16>>,
@@ -504,6 +507,7 @@ impl Site {
     pub fn place(&mut self, scene: &mut Scene, mesh: &Path) -> Result<()> {
         self.validate()?;
         self.instances.clear();
+        self.first.clear();
         if let Some(work) = &mut self.trough {
             work.bind(scene)?;
         }
@@ -525,6 +529,7 @@ impl Site {
                         <= INSTANCE_LIMIT,
                 "invalid static field patch {name}"
             );
+            self.first.insert(name.clone(), self.instances.len());
             let looks = self.looks.get(name).map_or(&[][..], Vec::as_slice);
             for (i, &row) in placements.iter().enumerate() {
                 self.instances.push(Placement {
@@ -693,6 +698,7 @@ mod tests {
             solids: Default::default(),
             doors: vec![],
             lofts: vec![],
+            first: BTreeMap::new(),
             looks: BTreeMap::new(),
             instances: vec![],
             trough: None,

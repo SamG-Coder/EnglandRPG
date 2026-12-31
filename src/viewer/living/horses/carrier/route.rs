@@ -327,7 +327,9 @@ impl Hauler {
         let turns = self.looked.replace(perch.ahead);
         let turns = turns.filter(|_| dt > 0.);
         // So small an angle is lost in the cosine that `angle_to` takes.
-        let turns = turns.map_or(0., |was| was.perp_dot(perch.ahead).asin() / dt);
+        let turns = turns.map_or(0., |was| {
+            was.perp_dot(perch.ahead).clamp(-1., 1.).asin() / dt
+        });
         let there = perch.between(up);
         let stands = there.with_z(floor.ground_height(there.truncate()) + EYE);
         self.aside = (there.z + EYES * up + EYE * (1. - up) - stands.z) * Vec3::Z;
@@ -646,7 +648,7 @@ impl Hauler {
         if !matches!(self.he, Up::Away) {
             return;
         }
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         let hidden = |at: Vec2| {
             let at = at.extend(now.floor.ground_height(at));
             let behind = || !now.floor.in_sight(now.lens.eye, at + 1.5 * Vec3::Z);

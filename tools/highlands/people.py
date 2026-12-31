@@ -16,7 +16,9 @@ from scipy import ndimage
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import build  # noqa: E402
 import glen  # noqa: E402
+import steading  # noqa: E402
 import strone  # noqa: E402
 import walkable  # noqa: E402
 
@@ -148,20 +150,13 @@ class Scene:
 
 
 def door_of(k, long):
-    """Where the door of a house is along it: the same numbers as in steading.py."""
-    import build as city_build
-    rng = city_build.City.lone(type('P', (), dict(seed=SEED))(), 'house', k)
+    """Where the door of a house is along it, from the numbers that build it."""
+    rng = steading.dice(build.Numbers(), k)
     rng.uniform(1.36, 1.52)
-    return rng.uniform(-.17, -.04)*long
-
-
-SEED = None
+    return steading.door(rng, long)
 
 
 def main(path):
-    global SEED
-    import build as city_build
-    SEED = city_build.City.seed if hasattr(city_build.City, 'seed') else 1369
     scene = Scene(path)
     homes = scene.land.steads
     names = {0: 'boatman', 1: 'croft-2', 2: 'ponies', 3: 'croft-4', 4: 'ewen', 5: 'herds', 6: 'smith', len(homes)-1: 'adam'}

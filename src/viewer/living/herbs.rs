@@ -398,6 +398,12 @@ impl Herbs {
         self.aside
     }
 
+    /// It is another day, and what he has picked since may stand there again.
+    pub fn forget(&mut self) {
+        (self.near, self.from) = (vec![], None);
+        self.bare.clear();
+    }
+
     /// The nearest places, as many as there are models for. Nobody sees those
     /// change that are far away.
     fn looks(&mut self, now: &Now) {
@@ -491,7 +497,7 @@ impl Herbs {
     /// One picture of what he does.
     fn goes(&mut self, now: &mut Now, frame: &Frame) {
         let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         if now.fights() || !bare || dark || now.parish.is_held() {
             self.job = None;
         }
@@ -779,10 +785,9 @@ impl System for Herbs {
         (self.heads).extend(frames.iter().map(|it| it.joint(joint::HEAD).point(head)));
         self.goes(now, &frames[0]);
         self.dries(now);
-        let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-        let stood = frames[0].joint(joint::WAIST).point(waist);
+        let stood = walk.waist(&frames[0]);
         self.shows(&walk, &mut frames[0]);
-        self.aside = frames[0].joint(joint::WAIST).point(waist) - stood;
+        self.aside = walk.waist(&frames[0]) - stood;
         Ok(())
     }
 

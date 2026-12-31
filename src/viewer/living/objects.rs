@@ -243,7 +243,7 @@ mod tests {
     fn a_thing_keeps_its_copy_and_goes_away_when_nobody_shows_it() {
         let models = crate::scene::objects::list().unwrap();
         let room = "fixtures/room/room.json".as_ref();
-        let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let scene = Scene::load_for_view(room, None, &[], &[], &models).unwrap();
         let name = models[0].name.as_str();
         let mut objects = Objects::new(&scene);
         let mut pose = scene.pose(Time::default()).unwrap();
@@ -276,7 +276,7 @@ mod tests {
     fn everything_lies_on_the_ground_on_its_broadest_side() {
         let models = crate::scene::objects::list().unwrap();
         let room = "fixtures/room/room.json".as_ref();
-        let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let scene = Scene::load_for_view(room, None, &[], &[], &models).unwrap();
         let mut objects = Objects::new(&scene);
         let at = Vec3::new(3., -2., 0.5);
         for model in &models {

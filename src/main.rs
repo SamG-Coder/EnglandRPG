@@ -80,9 +80,7 @@ englandrpg --play [viewer options]  (defaults to the prepared opening)\nenglandr
   --nee 1|2|4|8|16|32 --bounce-nee 1|2|4|8 --coverage 0|2|4|8|16
   --frames 120 --route FILE --record timing|counters|movie|layers|surfaces|analysis|reference --temporal
   --passes           also time each GPU pass and CPU section of a timing replay, --bench or list
-  --mesh-merge DIR  compile the supplied scene into path-traced geometry pages and exit
   --pack-crowd      put the near forms of the people in the supplied cast into one file beside it and exit
-  --mesh-stream DIR  load those pages in place of the source vertex/index file
   --mesh-cache-mib N  limit immutable shading vertices in device memory, 0 keeps all resident
   --plantings FILE   append transforms for a site's existing TreeGen species
   --resident FILE    add one fitted HumanGenProc exterior to a Village inspection
@@ -141,7 +139,6 @@ F final/raw/spatial, T history age/motion, V light components, [ ] exposure.";
 #[derive(Clone)]
 struct Options {
     path: PathBuf,
-    mesh_stream: Option<PathBuf>,
     plantings: Option<PathBuf>,
     resident: Option<PathBuf>,
     opponent: Option<PathBuf>,
@@ -203,7 +200,6 @@ impl Options {
         let path = args.next().context(HELP)?.into();
         let mut s = Self {
             path,
-            mesh_stream: None,
             plantings: None,
             resident: None,
             opponent: None,
@@ -290,10 +286,6 @@ impl Options {
             match name.as_str() {
                 "--view" => view = true,
                 "--fullscreen" => s.fullscreen = true,
-                "--mesh-stream" => {
-                    ensure!(s.mesh_stream.is_none(), "repeated --mesh-stream");
-                    s.mesh_stream = Some(next()?.into());
-                }
                 "--plantings" => {
                     ensure!(s.plantings.is_none(), "repeated --plantings");
                     s.plantings = Some(next()?.into());
@@ -676,7 +668,6 @@ impl Options {
             s.places.is_empty()
                 || s.cast.is_some()
                     && s.places.len() < parish::Place::ALL.len()
-                    && s.mesh_stream.is_none()
                     && s.elder.is_none(),
             "--place needs --live and a scene of its own for each place"
         );
@@ -1088,9 +1079,7 @@ fn read(o: &Options, shown: bool) -> Result<Scene> {
         .collect();
     let neighbours: Vec<_> = o.neighbours.iter().map(PathBuf::as_path).collect();
     let objects = (o.cast.as_ref()).map_or(Ok(vec![]), |_| scene::objects::list())?;
-    let pages = o.mesh_stream.as_deref();
     let wanted = scene::Wanted {
-        pages: pages.map_or_else(Default::default, scene::mesh_merge::Input::Stream),
         plants: o.plantings.as_deref(),
         residents: &residents,
         neighbours: &neighbours,
@@ -1154,12 +1143,6 @@ fn play(mut args: Vec<String>) -> Result<()> {
     }
     if args.is_empty() || args.iter().any(|a| a == "--help") {
         println!("{HELP}");
-        return Ok(());
-    }
-    if let [scene, action, directory] = args.as_slice()
-        && action == "--mesh-merge"
-    {
-        Scene::pack_mesh(scene.as_ref(), directory.as_ref())?;
         return Ok(());
     }
     if let [cast, action] = args.as_slice()
@@ -1234,7 +1217,7 @@ mod tests {
             "v --walk",
             "v --animate",
             "v --view --experiment --animate",
-            "v --plantings vegetation.json --mesh-stream pages",
+            "v --plantings vegetation.json",
             "v --tour",
             "v --smoke-village d",
             "v --tour --smoke-pause",

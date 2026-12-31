@@ -122,6 +122,18 @@ fn what_lies_about_in_the_village_waits_there_for_him() {
 }
 
 #[test]
+fn whoever_he_has_killed_is_dead_in_the_next_place_too() {
+    use super::{Kinds, What};
+    let mut it = Parish::begin(&Kinds::read().unwrap(), &[]);
+    it.did(What::Killed, Some("john-carter"), None, glam::Vec3::ZERO);
+    assert!(it.is_dead("john-carter") && !it.is_dead("maud"));
+    for place in [Place::Way, Place::York, Place::Wharram] {
+        it.arrives(place);
+        assert!(it.is_dead("john-carter"), "he lives in {place:?}");
+    }
+}
+
+#[test]
 fn a_game_that_names_no_place_is_in_the_village() {
     let kinds = super::Kinds::read().unwrap();
     let it = Parish::begin(&kinds, &[]);

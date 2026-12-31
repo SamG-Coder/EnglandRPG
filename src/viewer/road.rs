@@ -49,6 +49,8 @@ pub(super) struct Journey {
     /// The mouse belonged to the game.
     captured: bool,
     weather: (crate::weather::Weather, f64),
+    /// The one that he had before he set out, if a leg has a weather of its own.
+    before: Option<crate::weather::Weather>,
 }
 
 /// Reads it while the window goes on to answer.
@@ -164,6 +166,7 @@ impl Journey {
         live.input.grab_window(&live.window, false);
         live.window.set_cursor_visible(!captured);
         let weather = (live.playback.weather, live.playback.weather_time);
+        let before = live.locks.before.take();
         let living = live.living.take().context("nobody lives here")?;
         let back = Box::new((from, living.parish));
         let mut given = live.leaves();
@@ -176,6 +179,7 @@ impl Journey {
             why: String::new(),
             captured,
             weather,
+            before,
         })
     }
 
@@ -204,6 +208,8 @@ impl Journey {
         let reason = match live {
             Ok(mut live) => {
                 (live.playback.weather, live.playback.weather_time) = self.weather;
+                live.locks.before = self.before;
+                live.finds_the_weather();
                 // Meanwhile he can have gone to another window.
                 if self.captured && live.window.has_focus() {
                     live.mouse_look(true);

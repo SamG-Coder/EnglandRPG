@@ -5,7 +5,7 @@ use super::{rest::RATE, *};
 use crate::{
     footing::Obstacle,
     parish::{self, Calling, Errand, Skill},
-    people::{Walk, joint},
+    people::Walk,
     sound::Blow,
 };
 use glam::Mat4;
@@ -60,9 +60,7 @@ pub(super) const OFF: &str = "       W   Let go";
 
 /// How near a sound is to his ears that comes from there, and on which side.
 pub(super) fn from(at: Vec3, ears: scene::Camera) -> (f32, f32) {
-    let (way, right) = (at - ears.eye, ears.forward.cross(Vec3::Z));
-    let side = way.normalize_or_zero().dot(right.normalize_or_zero());
-    (way.length().max(1.).powf(-FADES), side)
+    near_and_side(at, ears, FADES)
 }
 
 /// Where he works, or goes to work.
@@ -217,7 +215,7 @@ impl Labour {
             .get(MASTER)
             .map_or("Somebody", |it| it.known());
         let line = format!("{name}: {line}");
-        let lasts = LINE + LETTER * line.chars().count() as f32;
+        let lasts = lasts(&line);
         if now.view.eye.truncate().distance(SMITH) < HEARS {
             *now.cue = Some((legend::kept(line), lasts));
         }
@@ -329,8 +327,7 @@ impl Labour {
         let Some(at) = &mut self.at else {
             return;
         };
-        let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        if now.fights() || !bare {
+        if now.is_called_off() {
             self.at = None;
             return;
         }
@@ -486,7 +483,7 @@ impl System for Labour {
         }
         let pulls = now.bout.as_ref().is_some_and(|bout| bout.pulls());
 
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         let mut all = vec![];
         self.ahead += if dark { 0. } else { now.dt * RATE };
         let whole = (self.ahead + 1e-3).floor();
@@ -516,11 +513,7 @@ impl System for Labour {
         let own = self.at.as_ref().filter(|at| at.approach.is_none());
         if let Some(walk) = self.walks.first() {
             let frame = &mut frames[0];
-            let middle = |frame: &Frame| {
-                let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-                frame.joint(joint::WAIST).point(waist)
-            };
-            let stood = middle(frame);
+            let stood = walk.waist(frame);
             if let Some(at) = own {
                 let (sledge, _missed) =
                     (self.smithy).helps((at.post, at.hands), ahead, ground, (walk, frame));
@@ -531,7 +524,7 @@ impl System for Labour {
                 }
             }
             self.coal.show(walk, frame, ground);
-            self.aside = middle(frame) - stood;
+            self.aside = walk.waist(frame) - stood;
         }
         Ok(())
     }

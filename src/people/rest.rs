@@ -110,6 +110,16 @@ fn folded(leg: &Leg, ahead: f32, up: f32) -> [f32; 2] {
 }
 
 impl Walk {
+    /// Where his trunk bends, as he stands in his own form.
+    fn belt(&self) -> Vec3 {
+        Vec3::Z * (0.965 + 0.69 * self.stature)
+    }
+
+    /// The same in this frame.
+    pub(crate) fn waist(&self, frame: &Frame) -> Vec3 {
+        frame.joint(WAIST).point(self.belt())
+    }
+
     /// Take a man who stands with his back to the seat as far as the posture
     /// says. The frame holds how he stands there.
     pub(crate) fn rest(&self, frame: &mut Frame, seat: &Seat, how: Posture) {
@@ -248,8 +258,7 @@ impl Walk {
                 [by.point(from + at * s), way(along), way(palm)]
             };
             let thigh = place(j[k + THIGH], knee - slides, ON_THIGH);
-            let waist = Vec3::Z * (0.965 + 0.69 * self.stature);
-            let belly = place(j[WAIST], waist + Vec3::Z * OTHER * i as f32, ON_BELLY);
+            let belly = place(j[WAIST], self.belt() + Vec3::Z * OTHER * i as f32, ON_BELLY);
             let folds = on.map_or(0., |on| on.folds(i));
             let [at, along, palm] = std::array::from_fn(|n| thigh[n].lerp(belly[n], folds));
             let along = along.normalize();

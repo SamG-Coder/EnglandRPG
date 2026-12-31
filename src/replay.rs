@@ -435,7 +435,6 @@ pub fn run(o: &Options, scene: Scene, dir: &Path) -> Result<()> {
     report["sky_coverage"] = json!(o.settings.sky_coverage);
     report["mesh_cache_mib"] = json!(o.settings.mesh_cache_mib);
     report["vertex_cache"] = json!(r.cache_report());
-    report["mesh_stream"] = json!(o.mesh_stream);
     report["curve"] = json!(o.settings.curve);
     report["reinhard"] = json!(o.settings.curve == crate::renderer::Curve::Reinhard);
     // The camera sampler and the tree continuation budget are distinct.

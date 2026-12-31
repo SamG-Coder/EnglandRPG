@@ -271,6 +271,12 @@ impl Leg {
 }
 
 impl Travels {
+    /// Whether this build has such a leg. A saved game can come from one that
+    /// has more of them.
+    pub(super) fn is_sound(self) -> bool {
+        self.leg < JOURNEY.legs.len() && self.gone.is_finite()
+    }
+
     pub fn here(self) -> &'static Leg {
         &JOURNEY.legs[self.leg]
     }

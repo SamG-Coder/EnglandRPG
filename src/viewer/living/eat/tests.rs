@@ -311,7 +311,7 @@ fn on_a_page_his_hand_is_at_once_where_it_belongs() {
 fn what_he_has_eaten_is_gone_from_the_thing_wherever_it_is() {
     let models = crate::scene::objects::list().unwrap();
     let room = "fixtures/room/room.json".as_ref();
-    let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+    let scene = Scene::load_for_view(room, None, &[], &[], &models).unwrap();
     let kinds = Kinds::read().unwrap();
     let mut objects = Objects::new(&scene);
     let mut seen = |food: Food, worn: f32| -> Vec<Mat4> {

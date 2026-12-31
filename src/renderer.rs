@@ -365,6 +365,8 @@ impl Programs {
         wanted: [Option<T>; N],
         make: impl Fn(T) -> Result<vk::Pipeline> + Sync,
     ) -> Result<()> {
+        // Beside a game that goes on they leave the cores to it.
+        let beside = crate::beside::is_on();
         std::thread::scope(|scope| {
             let make = &make;
             let mut jobs = Vec::new();
@@ -372,6 +374,7 @@ impl Programs {
                 let Some(input) = input else { continue };
                 // Drop must find this pipeline even if another one fails.
                 let job = std::thread::Builder::new().spawn_scoped(scope, move || {
+                    crate::beside::goes_along(beside);
                     *slot = make(input)?;
                     Ok(())
                 })?;

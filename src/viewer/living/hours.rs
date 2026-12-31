@@ -95,10 +95,6 @@ pub(super) struct Hours {
 }
 
 impl Hours {
-    pub fn pace(&self, _parish: &Parish) -> f64 {
-        PACE
-    }
-
     /// He goes on in the place of this one, whose measures lie so far from those
     /// of the other one. His eyes are used to its light by now.
     pub fn takes_over(&mut self, from: &mut Self, by: Vec3) {

@@ -42,9 +42,7 @@ const THINKS: f32 = 0.4;
 const SHOWN: f32 = 1.2;
 /// Seconds until somebody has understood what he sees and says something. C
 const NOTICES: f32 = 0.6;
-/// Seconds that a line stays, each letter of it, and the breath after it.
-const LINE: f32 = 1.4;
-const LETTER: f32 = 0.05;
+/// The breath after a line.
 const BREATH: f32 = 0.3;
 /// So many seconds after a question the key that he pressed was meant for it.
 const READS: f32 = 0.7;
@@ -272,6 +270,15 @@ impl Law {
         self.escort.settle(walks);
     }
 
+    /// Nothing of it has happened yet.
+    pub fn anew(&mut self) {
+        self.escort.anew();
+        *self = Self {
+            escort: std::mem::take(&mut self.escort),
+            ..Self::default()
+        };
+    }
+
     /// Where he goes with whoever has taken him.
     pub fn way(&self) -> Option<Way> {
         self.escort.way()
@@ -299,17 +306,14 @@ impl Law {
         }
         let him = now.view.eye.truncate();
         while let Some(it) = self.lines.pop_front() {
-            let at = |who: &String| {
-                let it = now.parish.folk.get(who).filter(|it| it.awake())?;
-                Some(Vec2::from(it.at))
-            };
+            let at = |who: &String| minds::at(now, who).filter(|_| minds::up(now, who));
             let Some(from) = at(&it.who).filter(|_| now.cast.contains(&it.who)) else {
                 continue;
             };
             if !now.parish.hears(now.floor, him, from, it.loud) {
                 continue;
             }
-            let lasts = LINE + LETTER * it.line.chars().count() as f32;
+            let lasts = lasts(&it.line);
             let seconds = f64::from(lasts) * hours::PACE;
             let to = it.to.as_ref().and_then(at).unwrap_or(him);
             // Whoever runs at him does not stop for it.
@@ -609,6 +613,10 @@ impl Law {
             .escort
             .begins(&asked.who, goal.into(), bound, said, now);
         self.led = Some(Kept::Soon(soon));
+        // Whoever else was after him has nothing to do any more.
+        now.parish.asked = None;
+        now.parish.fight.foes.clear();
+        now.parish.fight.wants = None;
     }
 
     /// It goes dark while they keep him, and when it is light again he can go.
@@ -645,7 +653,7 @@ impl Law {
                 self.led = None;
                 let line = now.parish.led.take().map_or(String::new(), |it| it.line);
                 if !line.is_empty() {
-                    let lasts = LINE + LETTER * line.chars().count() as f32;
+                    let lasts = lasts(&line);
                     *now.cue = Some((kept(line), lasts));
                 }
             }

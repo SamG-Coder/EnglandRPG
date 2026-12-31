@@ -132,6 +132,13 @@ impl Score {
         self.begins()
     }
 
+    /// Another device has begun, and what played on the old one is over.
+    pub fn is_lost(&mut self) {
+        if self.plays.take().is_some() {
+            self.wait = AFTER;
+        }
+    }
+
     fn is_battle(&self, piece: usize) -> bool {
         PIECES[piece].moods == [Mood::Fight]
     }
@@ -244,7 +251,8 @@ impl Voice {
     }
 
     pub fn ended(&mut self) -> Option<Pcm> {
-        let over = |it: &mut Tune| it.goal == 0. && it.gain <= 0. || it.is_over();
+        // One that goes round is at its last frame now and then.
+        let over = |it: &mut Tune| it.goal == 0. && it.gain <= 0. || !it.round && it.is_over();
         let tune = self.old.take_if(over).or_else(|| self.now.take_if(over));
         tune.map(|it| it.pcm)
     }
@@ -352,6 +360,20 @@ mod tests {
     }
 
     #[test]
+    fn a_new_device_plays_again_soon_and_in_a_fight_at_once() {
+        let mut score = Score::default();
+        score.is_lost();
+        assert_eq!(score.wait, FIRST, "nothing has played yet");
+        score.plays = Some((0, 60., false));
+        score.is_lost();
+        assert!(score.plays.is_none() && score.wait == AFTER);
+        score.plays = Some((0, 60., true));
+        score.is_lost();
+        score.update(Mood::Fight, 0.);
+        assert!(score.reads.is_some());
+    }
+
+    #[test]
     fn pieces_rise_and_fade_without_a_leap() {
         let pcm: Pcm = vec![8000; 96_000 * 20].into();
         let mut voice = Voice::new(48_000);
@@ -372,8 +394,12 @@ mod tests {
         assert!(voice.ended().is_some() && voice.ended().is_none());
         voice.hears(Order::Fade(1.));
         assert!(run(&mut voice, 60_000) == 0. && voice.ended().is_some());
-        // One that goes round is never over.
+        // One that goes round is never over, wherever it is just then.
         voice.hears(Order::Play(vec![100; 9600].into(), 0.1, true));
-        assert!(run(&mut voice, 48_000) > 0. && voice.ended().is_none());
+        for _ in 0..48_000 {
+            run(&mut voice, 1);
+            assert!(voice.ended().is_none());
+        }
+        assert!(run(&mut voice, 1) > 0.);
     }
 }

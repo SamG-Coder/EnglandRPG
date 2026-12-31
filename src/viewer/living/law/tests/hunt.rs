@@ -83,7 +83,6 @@ pub(super) fn waits(it: &mut Stage, hz: f32, until: impl Fn(&Stage) -> bool) -> 
 
 #[test]
 fn whoever_sees_him_kill_goes_at_him_and_so_does_everybody_who_is_told() {
-    let mut all = vec![];
     let hz = 30f32;
     let mut it = stage();
     kills(&mut it, hz);
@@ -114,12 +113,6 @@ fn whoever_sees_him_kill_goes_at_him_and_so_does_everybody_who_is_told() {
         assert!(far(&it, i) < 2.6, "{hz} Hz: {}", far(&it, i));
     }
     assert_eq!(foes(&it).len(), 2);
-    all.push([told, comes]);
-    for other in &all[1..] {
-        for (a, b) in all[0].iter().zip(other) {
-            assert!((a - b).abs() < 0.9, "{all:?}");
-        }
-    }
 }
 
 /// The small village without its houses, at the end of the lane to York.
@@ -293,17 +286,16 @@ fn he_lies_on_the_ground_and_they_have_him() {
 /// them is beside him before that, and holds him down.
 #[test]
 fn he_does_not_get_up_again_with_one_of_them_beside_him() {
-    let mut all = vec![];
     let hz = 30f32;
     let mut it = stage();
     kills(&mut it, hz);
     hears(&mut it, hz, "murder");
     waits(&mut it, hz, |it| far(it, 1) < 2.);
     it.bout.duel.fells(0, 1, Did::Felled);
-    all.push(waits(&mut it, hz, |it| it.living.parish.led.is_some()));
+    let taken = waits(&mut it, hz, |it| it.living.parish.led.is_some());
     assert!(it.bout.duel.down() && !it.bout.duel.helpless());
     ends_at_the_block(&mut it, hz, "John Carter");
-    assert!(all.iter().all(|t| (2. ..2.2).contains(t)), "{all:?}");
+    assert!((2. ..2.2).contains(&taken), "{taken}");
 }
 
 /// Nobody is with him so soon. He gets up, and it goes on as before.

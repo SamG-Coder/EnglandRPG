@@ -1,7 +1,7 @@
 //! Sitting, lying down, sleeping, eating and drinking. He goes to the seat on
 //! his own feet, and whatever he does there he can turn back from at any time.
 use super::*;
-use crate::people::{Posture, Rigid, Seat, Walk, joint, seats};
+use crate::people::{Posture, Rigid, Seat, Walk, seats};
 use glam::{Mat3, Quat, Vec2};
 use std::sync::Arc;
 
@@ -437,13 +437,9 @@ impl System for Rest {
             self.leave();
             return Ok(());
         }
-        let middle = |frame: &Frame| {
-            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-            frame.joint(joint::WAIST).point(waist)
-        };
-        let stood = middle(frame);
+        let stood = walk.waist(frame);
         walk.rest(frame, seat, shown.posture());
-        self.aside = middle(frame) - stood;
+        self.aside = walk.waist(frame) - stood;
         Ok(())
     }
 

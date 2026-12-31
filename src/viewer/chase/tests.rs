@@ -223,7 +223,7 @@ fn prepared_village_lens() {
     let path = &crate::scene::prepared_village();
     let plants = path.with_extension("plants.json");
     let plants = plants.exists().then_some(&*plants);
-    let scene = Scene::load_for_view(path, None, plants, &[], &[], &[]).unwrap();
+    let scene = Scene::load_for_view(path, plants, &[], &[], &[]).unwrap();
     let mut floor = Footing::new(&scene).unwrap();
     floor.prepare_camera(&scene);
     drop(scene);

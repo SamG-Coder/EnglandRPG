@@ -32,7 +32,12 @@ struct Controls {
     muted: AtomicBool,
     /// The place where he is, for a device that comes later.
     place: Mutex<Option<Arc<Place>>>,
+    /// How many places he has come to. Only the last one is heard, however
+    /// long the others take to read.
+    turn: AtomicU32,
     rate: AtomicU32,
+    /// How many devices have begun to play so far.
+    devices: AtomicU32,
     /// The sounds of a place that he comes to, and those of one that he has
     /// left. The callback neither makes nor frees any.
     comes: ArrayQueue<Option<Voice>>,
@@ -64,6 +69,15 @@ impl Controls {
         let mut update = newest?;
         (update.step, update.blow) = (foot, blow);
         Some(update)
+    }
+
+    /// The sounds of a place have been read, unless he has gone on since.
+    fn settles(&self, turn: u32, place: Option<Arc<Place>>, voice: Option<Voice>) {
+        let mut here = self.place.lock().unwrap();
+        if self.turn.load(Ordering::Acquire) == turn {
+            *here = place;
+            self.comes.force_push(voice);
+        }
     }
 
     /// Whatever he comes to begins, and what has faded is handed back.
@@ -153,6 +167,7 @@ fn play(device: &Device, controls: &Arc<Controls>) -> Result<Playing> {
         fmt => bail!("unsupported audio format {fmt:?}"),
     };
     stream.play()?;
+    controls.devices.fetch_add(1, Ordering::AcqRel);
     println!(
         "Audio  {} Hz, {} channels, {:?}",
         config.sample_rate,
@@ -182,6 +197,8 @@ pub struct Output {
     /// What music would suit it.
     pub mood: Mood,
     score: Score,
+    /// The device on which the music plays, as `Controls` counts them.
+    device: u32,
     /// Who speaks in this picture, and whose line has been handed on.
     pub speaker: Option<Speaker>,
     speaks: Option<Arc<Said>>,
@@ -214,7 +231,9 @@ impl Output {
                 queue: ArrayQueue::new(16),
                 muted: AtomicBool::new(true),
                 place: Mutex::new(place),
+                turn: AtomicU32::new(0),
                 rate: AtomicU32::new(0),
+                devices: AtomicU32::new(0),
                 comes: ArrayQueue::new(2),
                 gone: ArrayQueue::new(4),
                 orders: ArrayQueue::new(4),
@@ -234,6 +253,7 @@ impl Output {
             hour: 12.,
             mood: Mood::Quiet,
             score: Score::default(),
+            device: 0,
             speaker: None,
             speaks: None,
         }
@@ -246,6 +266,7 @@ impl Output {
             return;
         }
         let (controls, scene) = (self.controls.clone(), scene.to_path_buf());
+        let turn = controls.turn.fetch_add(1, Ordering::AcqRel) + 1;
         let reads = move || {
             let place = Place::beside(&scene).unwrap_or_else(|reason| {
                 eprintln!("No sounds of this place: {reason:#}");
@@ -253,8 +274,7 @@ impl Output {
             });
             let rate = controls.rate.load(Ordering::Acquire);
             let voice = place.clone().map(|place| Voice::new(rate, place));
-            *controls.place.lock().unwrap() = place;
-            controls.comes.force_push(voice);
+            controls.settles(turn, place, voice);
         };
         // Without it he goes on in silence.
         let _ = thread::Builder::new().name("place".into()).spawn(reads);
@@ -332,6 +352,10 @@ impl Output {
             mouth: self.speaker.as_ref().map(|it| it.mouth(ear)),
         });
         while self.controls.gone.pop().is_some() || self.controls.played.pop().is_some() {}
+        let device = self.controls.devices.load(Ordering::Acquire);
+        if std::mem::replace(&mut self.device, device) != device {
+            self.score.is_lost();
+        }
         while self.controls.said.pop().is_some() {}
         if self.player.is_some()
             && let Some(order) = self.score.update(self.mood, self.motion.seconds)
@@ -407,6 +431,18 @@ fn the_sound_goes_on_where_windows_sends_it() -> Result<()> {
     follow(&mut on, true, Some("speakers"), || Ok(6))?;
     assert_eq!(on, Some(("speakers", 6)));
     Ok(())
+}
+
+#[test]
+fn only_the_place_that_he_came_to_last_is_heard() {
+    let output = Output::with(None);
+    let controls = &output.controls;
+    controls.turn.store(2, Ordering::Release);
+    // The second one is there first, and it is a silent one.
+    controls.settles(2, None, None);
+    assert!(controls.comes.pop().is_some());
+    controls.settles(1, None, None);
+    assert!(controls.comes.pop().is_none());
 }
 
 #[test]

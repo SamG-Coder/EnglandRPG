@@ -165,7 +165,7 @@ pub(super) struct Locks {
     /// When it is tried again.
     waits: Option<Instant>,
     /// The weather that he had before he set out on a journey.
-    before: Option<crate::weather::Weather>,
+    pub before: Option<crate::weather::Weather>,
     /// Places that go. They have to be gone before the card is.
     goes: Vec<JoinHandle<Result<()>>>,
 }
@@ -405,7 +405,7 @@ impl Live {
 
     /// Each stretch of the road has the weather of its own day. At its two ends
     /// it is as it was before.
-    fn weather_of(&mut self, leg: Travels) {
+    pub(super) fn weather_of(&mut self, leg: Travels) {
         let now = &mut self.playback.weather;
         match leg.here().weather {
             Some(weather) => {
@@ -413,6 +413,16 @@ impl Live {
                 *now = weather;
             }
             None => *now = self.locks.before.take().unwrap_or(*now),
+        }
+    }
+
+    /// He begins or arrives in the dark, on a leg of the journey or at its end.
+    pub(super) fn finds_the_weather(&mut self) {
+        let leg = self.living.as_ref().and_then(|it| it.parish.travels);
+        if let Some(leg) = leg {
+            self.weather_of(leg);
+        } else if let Some(weather) = self.locks.before.take() {
+            self.playback.weather = weather;
         }
     }
 
@@ -487,9 +497,6 @@ impl Live {
         let Ready { place, grounds } = &mut *ready;
         let (along, first) = grounds.takes_over(self, lock, place)?;
         grounds.changes(self, o);
-        if let Some(audio) = &self.audio {
-            audio.enters(&o.path);
-        }
         self.figures = None;
         if let Some(player) = &mut self.player {
             player.shift(lock.shift());

@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 fn whatever_shows_has_a_structure_and_nothing_else() -> Result<()> {
     let man = PathBuf::from(std::env::var("PEOPLE_WALK")?);
     let room = Path::new("fixtures/arms/showroom.json");
-    let scene = Scene::load_for_view(room, None, None, &[&man], &[], &[])?;
+    let scene = Scene::load_for_view(room, None, &[&man], &[], &[])?;
     let all = scene.actors[0].dress;
     let g = Gpu::new(None, true, "")?;
     let mut q = Queue::new(&g)?;
@@ -124,7 +124,7 @@ fn whoever_comes_back_has_his_wounds() -> Result<()> {
     let men = ["ENGLANDRPG_PLAYER", "ENGLANDRPG_OPPONENT"].map(std::env::var_os);
     let men = men.map(|it| PathBuf::from(it.expect("two residents")));
     let room = Path::new("fixtures/arms/showroom.json");
-    let scene = Scene::load_for_view(room, None, None, &[&men[0], &men[1]], &[], &[])?;
+    let scene = Scene::load_for_view(room, None, &[&men[0], &men[1]], &[], &[])?;
     const HE: usize = 1;
     let all = scene.actors[HE].dress;
     let own = scene.actors[HE].pieces[0].range.start;
