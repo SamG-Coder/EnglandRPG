@@ -255,9 +255,12 @@ def write(output, kind, seal, grid):
     data = struct.pack("<4s32sff", kind, *seal) + grid.tobytes()
     if output.exists() and output.read_bytes() == data:
         print(output, "already up to date")
+    elif output.exists():
+        raise FileExistsError(f"{output} belongs to another fit, use a fresh folder")
     else:
-        with output.open("xb") as out:
-            out.write(data)
+        part = output.with_name(output.name + ".part")
+        part.write_bytes(data)
+        part.replace(output)
         print(output)
 
 
