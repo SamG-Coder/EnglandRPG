@@ -37,7 +37,9 @@
    "height": 12.5,
    "radius": 0.38,
    "start": 0.2,
-   "spread": 0.48
+   "spread": 0.48,
+   "leafSize": 0.095,
+   "density": 1.6
   }
  ],
  "white-poplar": [
@@ -50,8 +52,10 @@
    "height": 15.5,
    "radius": 0.3,
    "start": 0.12,
-   "spread": 0.3,
-   "lift": 0.62
+   "spread": 0.24,
+   "lift": 0.74,
+   "leafSize": 0.105,
+   "density": 1.9
   }
  ],
  "white-poplar-thin": [
@@ -64,8 +68,10 @@
    "height": 13.0,
    "radius": 0.2,
    "start": 0.1,
-   "spread": 0.24,
-   "lift": 0.7
+   "spread": 0.2,
+   "lift": 0.8,
+   "leafSize": 0.1,
+   "density": 1.9
   }
  ],
  "almond": [
@@ -95,18 +101,11 @@
    "seed": 81
   }
  ],
- "spear-thistle": [
-  "Spear Thistle",
-  {
-   "seed": 44,
-   "height": 1.05
-  }
- ],
  "eryngo": [
   "Field Eryngo",
   {
    "seed": 12,
-   "height": 0.46
+   "height": 0.4
   }
  ],
  "mullein": [

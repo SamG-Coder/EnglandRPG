@@ -44,6 +44,11 @@ OWN = 'Wharram | '               # what the names of its meshes begin with
 PITCH = .125                     # of the village's own field of heights
 UNSAID = -400.                   # where its ground has nothing to say
 
+# The leaves of the south doors of the tithe barn, which a day in the story shuts. They
+# are things of their own (tools/blender/barn_leaves.py), so those of the village go.
+LEAVES = [[[-53.4, 124.8, 4.0], [-51.4, 125.55, 7.3]], [[-53.4, 121.35, 4.0], [-51.1, 122.3, 7.3]], [[-43.7, 122.7, 4.0], [-41.4, 123.4, 7.3]], [[-43.7, 125.65, 4.0], [-41.8, 126.55, 7.3]]]
+GONE = {f'North Manor barn | {part}': LEAVES for part in ('Hung leaves', 'Straps and bearings')}
+
 # The line where his land ends. It keeps some metres inside the survey that he can walk
 # on, so that beyond it there is ground as well. In the west it meets the hedges of the
 # road to York on both sides, and four tracks have gates. By day these stand open, for the
@@ -835,7 +840,7 @@ class Wharram(city_build.City):
                     ground=self.wide or dict(lower=self.land.lower.tolist(), shape=[1, 1], height_mm=[int(1000*UNSAID)]), fields=self.fields,
                     barriers=np.round(boxes, 3).tolist(), interiors=annex.kept(self.interiors), patches={k: np.round(np.array(v, float), 4).tolist() for k, v in sorted(self.patches.items())},
                     bare=self.bare, sunk=self.sunk, plants=self.trees, lamps=self.lamps, seats=[], fires=[], smokes=np.round(self.smokes, 3).tolist(),
-                    solids={k: np.round(v, 3).tolist() for k, v in self.solids.items()})
+                    solids={k: np.round(v, 3).tolist() for k, v in self.solids.items()}, gone=GONE)
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder/f'{self.name}.json').write_text(json.dumps(head, separators=(',', ':'), allow_nan=False)+'\n', encoding="utf8")
         with (self.folder/f'{self.name}.bin').open('wb') as out:

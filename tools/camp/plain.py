@@ -43,7 +43,7 @@ class Country:
 class Plain(stretch.Stretch):
     name, seed = 'camp', 7
     # clay with much sand, pale when it is dry
-    soil = np.array([[.375, .272, .172], [.190, .134, .086]])
+    soil = np.array([[.500, .390, .268], [.300, .222, .148]])
     grass = np.array([[.285, .222, .105], [.385, .305, .160]])
     wheels, half, stones = .030, 2.15, 0.
     turf, lush, close, broad = 7., .30, .95, (9., 20.)
@@ -106,7 +106,7 @@ class Plain(stretch.Stretch):
         bare = look['bare'][:, None]
         # Dust lies pale where wheels and feet grind it, and darker earth shows where it was swept off.
         dust = smooth((.6*slow+.4*mid-.34)/.30)[:, None]
-        soil = (self.soil[0]*dust+np.array([.262, .186, .116])*(1.-dust))*np.exp(.26*(noise(p, .30, 43)-.5)+.18*(noise(p, .10, 44)-.5))[:, None]
+        soil = (self.soil[0]*dust+np.array([.395, .296, .198])*(1.-dust))*np.exp(.26*(noise(p, .30, 43)-.5)+.18*(noise(p, .10, 44)-.5))[:, None]
         damp = (np.exp(-np.maximum(look.get('foot', 9.+0.*x), 0.)/.20)*.35)[:, None]
         soil = soil*(1.-damp)
         tone += (soil-tone)*(bare*.92)

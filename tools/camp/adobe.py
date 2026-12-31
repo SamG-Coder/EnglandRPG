@@ -23,7 +23,7 @@ from weather import smooth  # noqa: E402
 
 BRICK, COURSE = .38, .12667                # from one mud brick to the next, and from course to course
 LIFT = .85                                 # the height of one board of a wall of rammed earth
-MUD, RAMMED, LIME = np.array([.365, .262, .162]), np.array([.350, .245, .148]), np.array([.62, .575, .485])
+MUD, RAMMED, LIME = np.array([.365, .262, .162]), np.array([.350, .245, .148]), np.array([.545, .490, .395])
 BARE = np.array([.300, .205, .122])
 GREY = np.array([.150, .128, .104])        # wood in the sun for thirty summers
 TILE = np.array([.385, .225, .130])
@@ -230,8 +230,9 @@ class Wall:
         tone = base*np.exp(cloud-.30*streak)[:, None]
         if self.sort == 'lime':
             # Lime is thin on the mud, and the mud comes through it.
-            thin = smooth((.6*blots(p, .9, 75)+.4*blots(p, .22, 76)-.46+.30*foot+.12*np.exp(-under/.25))/.10)
-            tone += (MUD*np.exp(cloud)[:, None]-tone)*(.80*thin)[:, None]
+            rubbed = noise(p*[1., .35, 1.], .075, 78)
+            thin = smooth((.36*blots(p, .8, 75)+.30*blots(p, .20, 76)+.34*rubbed-.50+.34*foot+.16*np.exp(-under/.30))/.24)
+            tone += (MUD*np.exp(cloud)[:, None]-tone)*(.72*thin)[:, None]
         if self.sort == 'rammed':
             tone = tone*np.exp(.30*(own-.5)-.12*rough)[:, None]
         tone += (np.array([.270, .190, .118])-tone)*(.55*foot*(.4+.6*noise(p, .3, 77)))[:, None]
@@ -283,12 +284,12 @@ class Wall:
         for row, z in enumerate(np.arange(self.foot-.16, self.foot+high-.02, .145)):
             s = -.05+rng.uniform(0., .2)
             while s < self.long:
-                wide, tall = rng.uniform(.13, .34), rng.uniform(.11, .17)
+                wide, tall = rng.uniform(.10, .38), rng.uniform(.09, .175)
                 mid = s+.5*wide
                 if not any(h[0]-.04 < mid < h[1]+.04 and z+.07 > h[2] for h in self.holes) and mid < self.long:
-                    at = self.at(mid, z+.07+rng.uniform(-.015, .015), rng.uniform(-.075, -.045))
+                    at = self.at(mid, z+.07+rng.uniform(-.015, .015), rng.uniform(-.088, -.060))
                     axes = np.stack([self.d, self.out, UP], 1)@turned(rng, .07)
-                    kit.boxes(mesh, at, [.5*wide-.008, .11, .5*tall], kit.paint([.42, .375, .30], rng, 1, .16, .03), rng, axes[None], rng.uniform(.022, .040), 'limestone', .92, small=True)
+                    kit.boxes(mesh, at, [.5*wide-.008, .11, .5*tall], kit.paint([.285, .232, .165], rng, 1, .20, .05), rng, axes[None], rng.uniform(.026, .046), 'limestone', .92, small=True)
                 s += wide+rng.uniform(.0, .03)
 
 
@@ -451,8 +452,8 @@ def lintel(mesh, wall, hole, rng, over=.22, high=.13):
     """A beam that was never planed lies over the hole, flush with the coat."""
     s0, s1, _, z1 = hole
     a, b = max(s0-over, .02), min(s1+over, wall.long-.02)
-    for off in (-.075, -.205):
-        kit.beams(mesh, wall.at(a, z1+.5*high, off)[None], wall.at(b, z1+.5*high+rng.normal(0., .008), off)[None], .13, high, kit.paint(GREY*1.05, rng, 1, .1, .02), rng, up=wall.out,
+    for off in (.026-.5*high, -.026-1.5*high):
+        kit.beams(mesh, wall.at(a, z1+.055, off)[None], wall.at(b, z1+.055+rng.normal(0., .008), off)[None], .125, high, kit.paint(GREY*1.05, rng, 1, .1, .02), rng, up=wall.out,
                   cuts=8, edge=.012, wander=.003, hewn=.005, checks=4.)
 
 

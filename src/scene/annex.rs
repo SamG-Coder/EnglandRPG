@@ -18,7 +18,7 @@ use crate::{
     site::{Interior, Placement, Plant, Site, drape},
 };
 use anyhow::{Context, Result, ensure};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -81,10 +81,17 @@ struct Header {
     smokes: Vec<[f32; 4]>,
     #[serde(default)]
     solids: BTreeMap<String, Vec<[f32; 6]>>,
+    /// Pieces of the village that go out of sight, because something that can be
+    /// moved stands for them: the part, and the lower and the upper corner of a
+    /// box round each of them.
+    #[serde(default)]
+    gone: BTreeMap<String, Vec<[[f32; 3]; 2]>>,
 }
 
 /// So far below its place the old ground lies there, where nobody sees it.
 const UNDER: f32 = 4.;
+/// The leaf of a barn door is higher than that.
+const DEEP: f32 = 9.;
 /// Along the edge it goes only so far beneath the new one. Its faces there have
 /// corners on both sides, and a deep one would leave a hole beside each of them.
 const JUST: f32 = 0.03;
@@ -308,6 +315,7 @@ impl Annex {
     /// Add it behind everything that the village itself has.
     pub fn append(mut self, scene: &mut Scene, site: &mut Site) -> Result<()> {
         self.sink(scene, site.pitch);
+        self.bury(scene)?;
         let start = scene.vertices.len() as u32;
         let old = scene.indices.len() / 3;
         let mut face = old;
@@ -415,6 +423,33 @@ impl Annex {
                 at.z = new.map_or(at.z - UNDER, |new| at.z.min(new - JUST));
             }
         }
+    }
+
+    /// Whatever lies in one of the boxes goes below the ground.
+    fn bury(&self, scene: &mut Scene) -> Result<()> {
+        for (name, boxes) in &self.header.gone {
+            let part = (scene.parts.iter())
+                .find(|part| part.name == *name && part.kind == Kind::Static)
+                .with_context(|| format!("nothing to take away from {name}"))?;
+            let corners = 3 * part.first as usize..3 * (part.first + part.count) as usize;
+            let mut own = scene.indices[corners].to_vec();
+            own.sort_unstable();
+            own.dedup();
+            for &[low, high] in boxes {
+                let (low, high) = (Vec3::from(low), Vec3::from(high));
+                let mut found = false;
+                for &id in &own {
+                    let at = &mut scene.vertices[id as usize].position;
+                    let p = at.truncate();
+                    if p.cmpge(low).all() && p.cmple(high).all() {
+                        at.z -= DEEP;
+                        found = true;
+                    }
+                }
+                ensure!(found, "nothing of {name} is at {low}");
+            }
+        }
+        Ok(())
     }
 
     /// How high the new ground is near a point, if it has any there.
@@ -684,6 +719,35 @@ mod tests {
         site.doors = vec![serde_json::from_value(door).unwrap()];
         let told = annex.unwrap().clear(&mut site).unwrap_err().to_string();
         assert!(told.contains("leaf of a door"), "{told}");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_leaf_that_can_be_moved_takes_the_place_of_the_old_one() {
+        let name = format!("englandrpg-annex-gone-{}", std::process::id());
+        let folder = std::env::temp_dir().join(name);
+        let bare = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        let part = bare.parts.iter().find(|p| p.kind == Kind::Static).unwrap();
+        let first = bare.vertices[bare.indices[3 * part.first as usize] as usize].position;
+        let [low, high] = [-0.01, 0.01].map(|by| (first.truncate() + by).to_array());
+        let taken = |boxes: serde_json::Value| {
+            let (mut site, annex) = files(&folder, |yard| yard["gone"] = boxes.clone());
+            let mut annex = annex.unwrap();
+            annex.clear(&mut site).unwrap();
+            let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+            annex.append(&mut scene, &mut site).map(|()| scene)
+        };
+        let scene = taken(json!({ &part.name: [[low, high]] })).unwrap();
+        let lower = (bare.vertices.iter().zip(&scene.vertices))
+            .filter(|(old, new)| new.position.z == old.position.z - DEEP)
+            .count();
+        let moved = (bare.vertices.iter().zip(&scene.vertices))
+            .filter(|(old, new)| new.position != old.position)
+            .count();
+        assert!(lower > 0 && lower == moved && moved < bare.vertices.len());
+        assert!(taken(json!({ "No such part": [[low, high]] })).is_err());
+        let far = [[900., 900., 900.], [901., 901., 901.]];
+        assert!(taken(json!({ &part.name: [far] })).is_err());
         fs::remove_dir_all(&folder).unwrap();
     }
 

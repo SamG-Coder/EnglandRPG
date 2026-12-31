@@ -19,7 +19,7 @@ from quick import noise  # noqa: E402
 from weather import smooth  # noqa: E402
 
 CORD = np.array([.36, .30, .19])
-CANVAS = np.array([.50, .43, .31])
+CANVAS = np.array([.58, .51, .385])
 IRON = np.array([.060, .053, .048])
 
 
@@ -36,16 +36,16 @@ def bed(rng, dye, state='slept', long=1.86, wide=.80):
         x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
         u, v = 2.*x/long, 2.*y/wide
         out = (abs(u)**3.2+abs(v)**2.6)**.35*(1.+.34*(soft(x, y, .42, seed)-.5))
-        z = .135*np.sqrt(np.clip(1.-out**1.9, 0., 1.))*(1.+.42*(soft(x, y, .27, seed+9.)-.5))
-        return z-.030*np.exp(-(u/.62)**2-(v/.46)**2)*(z > .06)+.014*(soft(x, y, .05, seed)-.5)*(z > .02)
+        z = .185*np.sqrt(np.clip(1.-out**1.9, 0., 1.))*(1.+.46*(soft(x, y, .27, seed+9.)-.5))-.07*smooth((out-.90)/.25)
+        return z-.030*np.exp(-(u/.62)**2-(v/.46)**2)*(z > .06)+.020*(soft(x, y, .05, seed)-.5)*(z > .02)
     n, m = 62, 36
     u, v = np.linspace(-1.12, 1.12, n), np.linspace(-1.2, 1.2, m)
     x, y = np.meshgrid(.5*long*u, .5*wide*v, indexing='ij')
     q = np.stack([x, y, level(x, y)-.004], -1)
-    tone = np.array([.40, .315, .150])*np.exp(1.0*(soft(x, y, .07, seed)-.5))[..., None]
+    tone = np.array([.50, .395, .195])*np.exp(1.0*(soft(x, y, .07, seed)-.5))[..., None]
     normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
     mesh.add(q, normal, np.stack([x, y], -1)*1.4, tone, 'straw', made.grid(n, m), .85)
-    k = 1050
+    k = 1700
     a, r = rng.uniform(0., 2.*np.pi, k), rng.uniform(.30, 1.42, k)
     p = np.stack([.5*long*r*np.cos(a), .5*wide*r*np.sin(a)], 1)
     wares.rushes(mesh, p, rng, lambda x, y: np.maximum(level(x, y), 0.), long=(.10, .36))
@@ -68,7 +68,7 @@ def bed(rng, dye, state='slept', long=1.86, wide=.80):
         cover(.5*long*(s+.02*np.sin(3.*t+seed[0])), .5*wide*(t+.05*np.sin(4.*s+seed[1])), .012, dye, .006, .030, 1.25)
     # what he has lays under his head
     if state != 'bare':
-        wares.pillow(mesh, [-.42*long, .02, .150], [.12, .19, .065], kit.paint([.30, .24, .16], rng, 1, .16, .04)[0], rng, kind='linen')
+        wares.pillow(mesh, [-.42*long, .02, .185], [.105, .16, .055], kit.paint([.20, .150, .095], rng, 1, .22, .05)[0], rng, kind='linen')
     return mesh
 
 
@@ -145,32 +145,6 @@ def dice4(k):
     return (np.sin(12.9898*k+4.1)*43758.5453) % 1.
 
 
-def table(rng):
-    """A board on two trestles with a cloth on it, and what the clerk needs: his box,
-    little piles of pence, the roll of names, ink and a pen."""
-    mesh = made.table(rng, 1.45, .66, .74)
-    top = .762
-    mesh.join(Mesh() if (c := wares.tablecloth(rng, 1.30, .60, (.20, .16), (.30, .235, .150))) is None else c.placed((0., 0., top-.004), (1., 0.)))
-    chest = made.chest(rng, .46, .28, .24)
-    mesh.join(chest.placed((.46, .10, top), (1., .10)))
-    silver = np.array([.42, .41, .385])
-    for k, (x, y) in enumerate(((-.05, -.16), (.0, -.155), (.05, -.165), (-.025, -.115), (.03, -.11), (.10, -.12), (-.16, -.20), (.17, -.19))):
-        for j in range((10, 10, 10, 10, 10, 7, 2, 3)[k]):
-            at = [x+rng.normal(0., .0012), y+rng.normal(0., .0012), top+.004+.0013*j]
-            kit.turned(mesh, at, [(.0092, 0.), (.0094, .0006), (.0090, .0012), (0., .0012)], silver*rng.uniform(.7, 1.1), 'iron', 12, .42)
-    # the roll, open on the last names
-    s, t = np.meshgrid(np.linspace(0., 1., 30), np.linspace(-1., 1., 9), indexing='ij')
-    y = -.17+.34*s
-    z = top+.006+.016*np.exp(-((s-.0)/.07)**2)+.004*np.sin(6.*s)
-    q = np.stack([-.36+.085*t, y, z], -1)
-    ink = 1.-.55*((np.sin(s*68.) > .1) & (abs(t) < .75+.1*np.sin(40.*s)))
-    wares.cloth(mesh, q[::-1], (np.array([.60, .52, .37])*ink[..., None])[::-1], 'plain', .0008, .7, back=2)
-    made.tube(mesh, [[-.45, .185, top+.026], [-.27, .185, top+.026]], .020, [.56, .48, .34], 'plain', 16, .75)
-    kit.turned(mesh, (-.205, -.02, top+.003), [(0., 0.), (.020, 0.), (.021, .004), (.016, .045), (.014, .048), (.012, .046), (.012, .03), (0., .03)], [.10, .075, .05], 'hide', 16, .5)
-    made.tube(mesh, [[-.205, -.02, top+.035], [-.16, .03, top+.14], [-.13, .05, top+.20]], [.0022, .0019, .0008], [.62, .60, .54], 'plain', 7, .6)
-    return mesh
-
-
 def hearth(rng):
     """A ring of stones that were lying about, ashes in it, half burnt wood, and an
     iron pot on three stones. The fire itself comes from the game."""
@@ -236,6 +210,19 @@ def faggot(rng):
     return mesh
 
 
+def jar(rng, size):
+    """A water jar of unglazed clay with two handles, as every house has some."""
+    mesh = Mesh()
+    line = np.array([(0., .0), (.42, .0), (.52, .10), (.80, .62), (.98, 1.15), (1., 1.45), (.90, 1.85), (.62, 2.20), (.38, 2.38), (.33, 2.55), (.37, 2.72), (.40, 2.78), (.34, 2.78), (.27, 2.60), (.24, 2.40), (0., 2.30)])
+    tone = kit.paint([.43, .275, .165], rng, 1, .16, .05)[0]
+    kit.turned(mesh, (0., 0., -.01), line*size, tone, 'clay', 34, .90, soft=True, wobble=.012, tone=lambda k: tone*(1.+.05*np.sin(2.7*k))*(.80 if k < 3 else 1.))
+    for side in (-1., 1.):
+        a = np.linspace(0., 1., 9)
+        x = side*(.36+.40*np.sin(np.pi*a)**.8+.44*a**1.5)*size
+        made.tube(mesh, np.stack([x, 0.*a, (2.56-.92*a)*size], 1), .068*size, tone*.95, 'clay', 9, .9)
+    return mesh
+
+
 def strewn(rng, wide=1.6, deep=1.2):
     """Straw that has been carried about under the soles, single stalks and bits."""
     mesh = Mesh()
@@ -250,4 +237,4 @@ def leant(mesh, foot, head):
     return made.leaning(mesh, foot, head)
 
 
-__all__ = ['bed', 'rolled', 'bow_bag', 'shade', 'table', 'hearth', 'pot', 'faggot', 'strewn', 'leant', 'tackle', 'underwood']
+__all__ = ['bed', 'rolled', 'bow_bag', 'shade', 'hearth', 'pot', 'faggot', 'jar', 'strewn', 'leant', 'tackle', 'underwood']

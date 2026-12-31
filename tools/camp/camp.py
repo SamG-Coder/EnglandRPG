@@ -46,24 +46,24 @@ ROOM = np.array([-24., -52.]), np.array([40., 56.])
 PITCH = .25
 wildwood.STEMS.update({'holm-oak': .32, 'holm-oak-old': .50, 'field-elm': .42, 'white-poplar': .34, 'white-poplar-thin': .23, 'almond': .17, 'stone-pine': .36, 'vine': .05})
 # At the end of July all that is not a tree is dead and dry, but for the mallow and the fennel.
-turned.SHADES.update({'spear-thistle': (.185, .150, .078), 'eryngo': (.200, .178, .110), 'brome': (.330, .255, .120), 'feather-grass': (.370, .305, .175), 'mullein': (.190, .175, .115),
+turned.SHADES.update({'eryngo': (.215, .185, .105), 'brome': (.330, .255, .120), 'feather-grass': (.370, .305, .175), 'mullein': (.190, .175, .115),
                       'fennel': (.170, .165, .062), 'chicory': (.165, .150, .062)})
 
 #: The houses, each with its front from left to right for somebody who comes out of
 #: it: how deep it is, how high its eave, what its walls are coated with, how much
 #: of the coat has fallen, and the holes: (kind, metres along, how wide, sill, head).
 HOUSES = {
-    'south west': ((-5.7, -35.6), (-3.6, -27.4), 6.6, 2.62, 'coat', .55, [('door', 5.2, 1.02, 0., 1.92), ('window', 2.2, .46, 1.25, 1.72)]),
-    'second': ((-3.1, -14.2), (-2.75, -3.6), 6.8, 2.78, 'coat', .75, [('door', 3.0, 1.06, 0., 1.95), ('window', 6.6, .50, 1.22, 1.74), ('window', 9.2, .34, 1.62, 1.94)]),
-    'limed': ((-3.35, -3.3), (-3.85, 6.5), 7.2, 3.02, 'lime', .42, [('door', 6.4, 1.12, 0., 2.02), ('window', 2.6, .52, 1.20, 1.80)]),
-    'fourth': ((-3.9, 13.5), (-3.05, 23.5), 6.4, 2.58, 'coat', .62, [('door', 2.4, 1.00, 0., 1.90), ('window', 5.4, .44, 1.30, 1.74)]),
-    'last': ((-2.75, 24.1), (3.0, 34.4), 7.0, 3.95, 'coat', .48, [('gate', 7.7, 2.3, 0., 2.45), ('door', 2.7, 1.10, 0., 2.0), ('window', 2.7, .50, 2.75, 3.32), ('window', 7.4, .50, 2.85, 3.38)]),
-    'corner': ((10.3, 30.6), (5.7, 24.5), 6.2, 2.74, 'lime', .58, [('door', 4.9, 1.04, 0., 1.94), ('window', 2.0, .46, 1.28, 1.76)]),
-    'by the well': ((11.5, 23.4), (11.9, 12.4), 6.0, 2.66, 'coat', .52, [('door', 7.6, 1.04, 0., 1.92), ('window', 4.6, .48, 1.24, 1.74), ('window', 2.0, .36, 1.50, 1.86)]),
-    'fifth': ((4.6, 12.1), (4.55, 1.7), 6.9, 2.86, 'coat', .84, [('door', 7.4, 1.08, 0., 1.96), ('window', 3.0, .50, 1.22, 1.76)]),
-    'pay': ((4.35, -7.6), (3.95, -18.1), 6.6, 2.92, 'lime', .66, [('door', 6.9, 1.10, 0., 1.98), ('window', 3.0, .50, 1.24, 1.78)]),
-    'south east': ((3.2, -25.9), (1.9, -35.7), 6.2, 2.60, 'coat', .60, [('door', 3.1, 1.00, 0., 1.90), ('window', 6.6, .46, 1.26, 1.72)]),
-    'end': ((1.5, -36.3), (-8.4, -42.3), 6.4, 2.72, 'lime', .50, [('door', 8.4, 1.04, 0., 1.94), ('window', 4.0, .50, 1.24, 1.76)]),
+    'south west': ((-5.7, -35.6), (-3.6, -27.4), 6.6, 2.62, 'coat', .22, [('door', 5.2, 1.02, 0., 1.92), ('window', 2.2, .46, 1.25, 1.72)]),
+    'second': ((-3.1, -14.2), (-2.75, -3.6), 6.8, 2.78, 'coat', .34, [('door', 3.0, 1.06, 0., 1.95), ('window', 6.6, .50, 1.22, 1.74), ('window', 9.2, .34, 1.62, 1.94)]),
+    'limed': ((-3.35, -3.3), (-3.85, 6.5), 7.2, 3.02, 'lime', .12, [('door', 6.4, 1.12, 0., 2.02), ('window', 2.6, .52, 1.20, 1.80)]),
+    'fourth': ((-3.9, 13.5), (-3.05, 23.5), 6.4, 2.58, 'coat', .26, [('door', 2.4, 1.00, 0., 1.90), ('window', 5.4, .44, 1.30, 1.74)]),
+    'last': ((-2.75, 24.1), (3.0, 34.4), 7.0, 3.95, 'coat', .20, [('gate', 7.7, 2.3, 0., 2.45), ('door', 2.7, 1.10, 0., 2.0), ('window', 2.7, .50, 2.75, 3.32), ('window', 7.4, .50, 2.85, 3.38)]),
+    'corner': ((10.3, 30.6), (5.7, 24.5), 6.2, 2.74, 'lime', .18, [('door', 4.9, 1.04, 0., 1.94), ('window', 2.0, .46, 1.28, 1.76)]),
+    'by the well': ((11.5, 23.4), (11.9, 12.4), 6.0, 2.66, 'coat', .24, [('door', 7.6, 1.04, 0., 1.92), ('window', 4.6, .48, 1.24, 1.74), ('window', 2.0, .36, 1.50, 1.86)]),
+    'fifth': ((4.6, 12.1), (4.55, 1.7), 6.9, 2.86, 'coat', .46, [('door', 7.4, 1.08, 0., 1.96), ('window', 3.0, .50, 1.22, 1.76)]),
+    'pay': ((4.35, -7.6), (3.95, -18.1), 6.6, 2.92, 'lime', .28, [('door', 6.9, 1.10, 0., 1.98), ('window', 3.0, .50, 1.24, 1.78)]),
+    'south east': ((3.2, -25.9), (1.9, -35.7), 6.2, 2.60, 'coat', .30, [('door', 3.1, 1.00, 0., 1.90), ('window', 6.6, .46, 1.26, 1.72)]),
+    'end': ((1.5, -36.3), (-8.4, -42.3), 6.4, 2.72, 'lime', .14, [('door', 8.4, 1.04, 0., 1.94), ('window', 4.0, .50, 1.24, 1.76)]),
 }
 #: Walls of rammed earth round the yards: from, to, how high, how thick, whether tiles
 #: lie on top, and a gate (metres along, how wide).
@@ -212,7 +212,7 @@ class Camp(urquhart.Place):
                 adobe.bars(mesh, front, hole, rng)
             else:
                 adobe.planks(mesh, front, (hole[0], hole[1], ground, hole[3]), rng, 2 if kind == 'gate' else 1, gate=kind == 'gate')
-                kit.boxes(mesh, front.at(.5*(hole[0]+hole[1]), ground+.005, -.10), [.5*(hole[1]-hole[0])+.04, .20, .07], kit.paint([.36, .315, .25], rng, 1, .1, .02), rng,
+                kit.boxes(mesh, front.at(.5*(hole[0]+hole[1]), ground+.005, -.10), [.5*(hole[1]-hole[0])+.04, .20, .07], kit.paint([.27, .225, .165], rng, 1, .1, .02), rng,
                           kit.heading(front.d[:2])[None], .035, 'limestone', .92)
             adobe.lintel(mesh, front, hole, rng, .20 if kind == 'window' else .28, .09 if kind == 'window' else .15)
         for side in (1, 3):
@@ -339,9 +339,6 @@ class Camp(urquhart.Place):
         # The clerk's cloth before the wall that stands back.
         x, y = SPOTS['clerk']
         put('Shade', lambda: quarters.shade(self.own('shade')), (x, y), (-.02, -1.), tilt=False)
-        put('Pay table', lambda: quarters.table(self.own('pay table')), (x-.25, y), (0., -1.), tilt=False)
-        solid.append(city_ground.rectangle((x-.25, y), (0., -1.), (.76, .38)))
-        put('Clerk stool', lambda: made.stool(self.own('clerk stool')), (x+.55, y+.05), (.2, 1.))
         put('Clerk chest', lambda: made.chest(self.own('clerk chest'), .86, .40, .42), (x+1.35, y+.95), (.1, 1.))
         solid.append(city_ground.rectangle((x+1.35, y+.95), (.1, 1.), (.46, .24)))
         for px in (-1.45, 1.45):
@@ -363,7 +360,7 @@ class Camp(urquhart.Place):
             put(f'Strewn {k % 3}', lambda k=k: quarters.strewn(self.own('strewn', k % 3)), (bx+(.75 if west else -.75), by), way)
         packs = [(-2.95, -24.8, 0), (-2.98, -22.75, 1), (-2.90, -19.15, 2), (3.45, -20.9, 1), (3.35, -22.9, 0), (3.72, -11.7, 2), (-2.30, -7.8, 0), (-2.35, -10.3, 1), (3.1, -24.9, 2)]
         for k, (px, py, n) in enumerate(packs):
-            put(f'Pack {n}', lambda n=n: wares.bundle(self.own('pack', n), ((.44, .28, .20), (.36, .30, .24), (.50, .25, .17))[n], ((.30, .25, .17), (.24, .17, .11), (.36, .31, .22))[n]), (px, py), (np.cos(k), np.sin(k)))
+            put(f'Pack {n}', lambda n=n: wares.bundle(self.own('pack', n), ((.44, .28, .20), (.36, .30, .24), (.50, .25, .17))[n], ((.22, .175, .115), (.165, .115, .075), (.27, .225, .155))[n]), (px, py), (np.cos(k), np.sin(k)))
         for k, (px, py) in enumerate(((-2.75, -25.2), (3.3, -19.1), (3.6, -13.9), (-2.2, -5.5))):
             put(f'Blanket roll {k % 2}', lambda k=k: quarters.rolled(self.own('roll', k % 2), dyes[(k*3+1) % 6]), (px, py), (np.cos(2.*k), np.sin(2.*k)))
         self.leaning(rng)
@@ -382,12 +379,16 @@ class Camp(urquhart.Place):
         put('Faggot 2', lambda: quarters.faggot(self.own('faggot', 2)), (fx+1.55, fy+.25), (.4, .9))
         # What they sit on, at the fire and round the place where two of them fight for sport.
         bx, by = SPOTS['bout']
-        for k, q in enumerate(((fx-.95, fy+.75), (fx-.55, fy-1.05), (bx-2.75, by-2.5), (bx+3.35, by+1.9), (bx+3.10, by+3.2), (bx-2.9, by+3.5))):
+        for k, q in enumerate(((fx-.95, fy+.75), (fx+1.05, fy-.85), (bx-2.75, by-2.5), (bx+3.35, by+1.9), (bx+3.10, by+3.2), (bx-2.9, by+3.5))):
             put(f'Block {k % 3}', lambda k=k: tackle.block(self.own('block', k % 3), (.36, .30, .42)[k % 3], (.16, .19, .15)[k % 3]), q, (np.cos(k), np.sin(k)))
             solid.append(city_ground.rectangle(q, (1., 0.), (.15, .15)))
-        put('Bench', lambda: made.form(self.own('bench'), 1.75, .42, .27), (bx-3.35, by-.1), (-.05, 1.))
-        solid.append(city_ground.rectangle((bx-3.35, by-.1), (-.05, 1.), (.86, .15)))
+        put('Bench', lambda: made.form(self.own('bench'), 1.75, .42, .27), (bx-3.82, by-.1), (-.05, 1.))
+        solid.append(city_ground.rectangle((bx-3.82, by-.1), (-.05, 1.), (.88, .14)))
+        for n, along in ((1, -.42), (2, .42)):
+            self.sits(f'seat-on-the-bench-{n}', 'Bench', np.array([bx-3.82-.05*along, by-.1+along]), np.array([1., .05]), .42, .10)
         put('Cask', lambda: street.cask(self.own('cask')), (3.45, -8.9), (1., 0.), .86)
+        for k, (cx, cy) in enumerate(((3.55, -14.6), (3.3, -17.0), (-2.5, -15.0))):
+            put(f'Bags {k % 2}', lambda k=k: wares.bundle(self.own('bags', k % 2), ((.62, .40, .30), (.46, .36, .34))[k % 2], ((.17, .125, .080), (.25, .20, .14))[k % 2]), (cx, cy), (np.cos(2.*k+.6), np.sin(2.*k+.6)))
         solid.append(city_ground.rectangle((3.45, -8.9), (1., 0.), (.30, .30)))
         put('Bowl', lambda: self.dish(), (fx-.62, fy+.42), (1., 0.))
         put('Bowl', lambda: self.dish(), (fx-.20, fy-.80), (0., 1.))
@@ -395,7 +396,25 @@ class Camp(urquhart.Place):
         for n, q in enumerate(((-18.3, -42.0), (-17.4, -43.6), (-16.6, -45.3))):
             self.hurdle(np.array(q), (.45, -.89))
             solid.append(city_ground.rectangle(q, (.45, -.89), (.95, .10)))
+        self.clutter(rng)
         self.sherds(rng)
+
+    def clutter(self, rng):
+        """What belongs to the houses: water jars, firewood, baskets, a ladder and a broom."""
+        for k, (x, y, size) in enumerate(((5.75, 15.7, .150), (6.05, 15.25, .128), (5.45, 15.35, .112), (8.3, 17.9, .140), (-2.62, -12.0, .135), (-2.60, -11.55, .110), (-3.3, 4.55, .140), (4.2, 5.7, .150), (4.2, 5.2, .118),
+                                                  (-2.95, 16.9, .130), (.2, 29.9, .145), (.42, 30.3, .115), (11.1, 14.8, .150), (-6.6, -39.6, .14), (2.2, -30.6, .13))):
+            self.put(f'Jar {k % 4}', lambda k=k: quarters.jar(self.own('jar', k % 4), .13), (x, y), (np.cos(1.7*k), np.sin(1.7*k)), size/.13)
+        for k, (x, y, way) in enumerate(((-3.45, 11.6, (0., 1.)), (6.15, .5, (0., 1.)), (10.9, 20.6, (.03, 1.)), (3.0, -28.5, (-.05, 1.)))):
+            self.put(f'Billets {k % 2}', lambda k=k: made.billets(self.own('billets', k % 2)), (x, y), way)
+            self.solid.append(city_ground.rectangle((x, y), way, (.52, .30)))
+        for k, (x, y) in enumerate(((-2.95, 18.3), (4.1, 9.5), (10.9, 17.6), (3.55, -15.0))):
+            self.put(f'Basket {k % 2}', lambda k=k: street.basket(self.own('basket', k % 2)), (x, y), (np.cos(k), np.sin(k)))
+        for k, (x, y, side) in enumerate(((-3.86, 7.9, 1.), (4.38, 8.7, -1.))):
+            z = float(self.land.height(x+side*.6, y))
+            self.prototype('Ladder', lambda: made.ladder(self.own('ladder'), (0., -.62, 0.), (0., -.06, 2.75)))
+            self.patches['Ladder'].append([x, y, z, float(np.arctan2(0., -side)+.5*np.pi)*1., 1., 0., 0.])
+        for x, y in ((-1.2, 25.9), (4.15, 11.2)):
+            self.put('Straw heap', lambda: quarters.strewn(self.own('straw heap'), 1.1, .9), (x, y), (1., .3))
 
     def poyo(self, name, a, b, s, long=1.30, deep=.44, high=.43):
         """A low bench before a wall, and where one sits on it."""
@@ -406,11 +425,18 @@ class Camp(urquhart.Place):
         hips = at+out*(.5*deep-.15)
         # So high above the ground where his feet stand, and not above what lies along the wall.
         z = float(self.land.height(*(hips+out*.37)))
-        self.part(f'Bench | {name}', adobe.bench(self.own(name), long, deep, high).placed((*at, z), -d))
+        self.part(f'Bench | {name}', adobe.bench(self.own(name), long, deep, high).placed((*at, z), d))
         self.solid.append(city_ground.rectangle(at, d, (.5*long, .5*deep)))
+        self.sits(name, f'Bench | {name}', hips, out, high-.012, .15)
+
+    def sits(self, name, part, hips, out, high, edge):
+        """One place for one person: high is measured from where his feet stand."""
+        out = kit.unit(np.asarray(out, float))
+        side, feet = np.array([-out[1], out[0]]), hips+out*.37
+        z = float(self.land.height(*feet))
         flat = lambda q: [round(float(v), 4) for v in q]
-        self.seats.append(dict(id=f'camp-{name}', house='camp', part=f'Bench | {name}', sort='stool', at=[*flat(hips), round(z+high-.012, 4)], front=flat(out), edge=.15,
-                               feet=flat(hips+out*.37), sword=[flat(hips+out*.46+d*.42), flat(hips+out*1.05+d*.92)]))
+        self.seats.append(dict(id=f'camp-{name}', house='camp', part=part, sort='stool', at=[*flat(hips), round(z+high, 4)], front=flat(out), edge=edge,
+                               feet=flat(feet), sword=[flat(hips+out*.46+side*.42), flat(hips+out*1.05+side*.92)]))
 
     @staticmethod
     def dish():
@@ -481,16 +507,16 @@ class Camp(urquhart.Place):
         road = np.full(len(x), 9.)
         on, off, _ = land.road().near(x, y, 9.)
         road[on] = abs(off)
-        much = patch*np.where(foot < .55, .62, .14)*(foot > .10)*(beds > 1.7)*(road > 2.5)
+        much = patch*np.where(foot < .55, .62, .14)*(foot > .10)*(beds > 1.7)*(road > 2.7)*np.where(foot < .75, 1., .10)
         on = dice(i, j, 3404) < much
-        kind = choose(({'spear-thistle': .15, 'eryngo': .15, 'mallow': .22, 'fennel': .06, 'mullein': .05, 'brome': .30, 'chicory': .07}, ), (1.+0.*x, ), dice(i, j, 3405))
+        kind = choose(({'eryngo': .17, 'mallow': .24, 'fennel': .035, 'mullein': .03, 'brome': .42, 'chicory': .07}, ), (1.+0.*x, ), dice(i, j, 3405))
         add(kind[on], x[on], y[on], .62+.62*dice(i, j, 3406)[on], 6.28*dice(i, j, 3407)[on])
         # Dry grass, thick where the earth is not trodden.
         for cell, most, salt in ((.24, 9., 3411), (.42, 30., 3421)):
             x, y, i, j = spots(cell, (-60., 80., -80., 90.) if most > 10. else box, salt)
             look = land.form(x, y)
             far = self.near(x, y)
-            grass = (1.-look['bare'])*(look['foot'] > .07)*smooth((blots(plain.flat(x, y), 2.3, 3412)-.30)/.3)*(far < most)*((far >= 9.) if most > 10. else 1.)*(1.-.75*look['plough'])
+            grass = smooth((.52-look['bare'])/.30)*(look['foot'] > .07)*smooth((blots(plain.flat(x, y), 2.3, 3412)-.30)/.3)*(far < most)*((far >= 9.) if most > 10. else 1.)*(1.-.75*look['plough'])
             on = dice(i, j, salt+2) < .85*grass
             kind = np.where(dice(i, j, salt+3) < .72, 'brome', 'feather-grass')
             add(kind[on], x[on], y[on], .45+.60*dice(i, j, salt+4)[on], 6.28*dice(i, j, salt+5)[on], .01)

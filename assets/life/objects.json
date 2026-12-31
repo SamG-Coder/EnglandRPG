@@ -119,5 +119,9 @@
   { "name": "purse", "file": "fixtures/life/purse.bin", "copies": 2 },
   { "name": "water-bottle", "file": "fixtures/life/water-bottle.bin", "copies": 2 },
   { "name": "shoe", "file": "fixtures/life/shoe.bin", "copies": 1 },
-  { "name": "practice-blade", "file": "fixtures/life/practice-blade.bin", "copies": 2 }
+  { "name": "practice-blade", "file": "fixtures/life/practice-blade.bin", "copies": 2 },
+  { "name": "barn-leaf-1", "file": "fixtures/life/barn-leaf-1.bin", "copies": 1 },
+  { "name": "barn-leaf-2", "file": "fixtures/life/barn-leaf-2.bin", "copies": 1 },
+  { "name": "barn-leaf-3", "file": "fixtures/life/barn-leaf-3.bin", "copies": 1 },
+  { "name": "barn-leaf-4", "file": "fixtures/life/barn-leaf-4.bin", "copies": 1 }
 ]
