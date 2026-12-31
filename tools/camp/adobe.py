@@ -299,6 +299,53 @@ def turned(rng, much):
     return np.array([[1., -z, y], [z, 1., -x], [-y, x, 1.]])
 
 
+def bench(rng, long, deep, high):
+    """A seat of stones and mud against a wall, coated like the wall and worn where
+    people sit. The wall is at positive y, and it stands on zero."""
+    mesh, seed = kit.Mesh(), rng.uniform(0., 90., 3)
+    n, m = 66, 40
+    u = np.sin(np.linspace(-.5*np.pi, .5*np.pi, n))
+    v = np.linspace(0., 1., m)
+    # Up the front, round the edge and back to the wall.
+    front, bend = high+.10-.06, .5*np.pi*.06
+    run = v*(front+bend+deep-.06)
+    turn = np.clip((run-front)/bend, 0., 1.)*.5*np.pi
+    y = -.5*deep+.06*(1.-np.cos(turn))+np.maximum(run-front-bend, 0.)
+    z = -.10+np.minimum(run, front)+.06*np.sin(turn)
+    look = np.stack([0.*v, -np.cos(turn), np.sin(turn)], 1)
+    round_ = (1.-abs(u)**9)**(1./9.)
+    x, _ = np.meshgrid(.5*long*u, v, indexing='ij')
+    q = np.stack([x, np.broadcast_to(y, x.shape)*(.88+.12*round_[:, None])+.06*(1.-round_[:, None])*deep, np.broadcast_to(z, x.shape)-np.maximum(z, 0.)*.20*(1.-round_[:, None])], -1)
+    p = q.reshape(-1, 3)+seed
+    sat = np.exp(-(x/(.30*long))**2)*np.clip(look[:, 2], 0., 1.)*np.exp(-((y+.10)/.17)**2)
+    lump = (.024*(noise(p, .38, 5)-.5)+.012*(noise(p, .12, 6)-.5)+.005*(noise(p, .045, 7)-.5)).reshape(x.shape)
+    q = q+(lump*(1.-.8*sat)-.016*sat)[..., None]*look
+    normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
+    normal = np.where((normal*look).sum(-1, keepdims=True) < 0., -normal, normal)
+    foot = np.exp(-(np.maximum(q[..., 2], 0.)/.10)**2)
+    tone = MUD*np.exp(.5*(noise(p, .30, 8).reshape(x.shape)-.5)-.30*foot)[..., None]
+    tone = tone+(np.array([.235, .165, .105])-tone)*(.55*sat)[..., None]
+    i, j = (w.ravel() for w in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))
+    c = i*m+j
+    f = np.concatenate([np.stack([c, c+m, c+m+1], 1), np.stack([c, c+m+1, c+1], 1)])
+    w = q.reshape(-1, 3)
+    if (np.cross(w[f[20, 1]]-w[f[20, 0]], w[f[20, 2]]-w[f[20, 0]])@normal.reshape(-1, 3)[f[20, 0]]) < 0.:
+        f = f[:, ::-1]
+    mesh.add(q, normal, np.stack(np.broadcast_arrays(x, run[None]), -1), tone, 'mudcoat', f, .93-.25*sat)
+    # Both ends, closed towards the wall.
+    for end in (0, -1):
+        ring = q[end]
+        mid = np.array([ring[:, 0].mean(), ring[:, 1].mean()+.05, .5*high])
+        k = len(ring)
+        side = np.array([1. if end else -1., 0., 0.])
+        f = np.stack([np.arange(k-1), np.arange(1, k), np.full(k-1, k)], 1)
+        pts = np.vstack([ring, mid])
+        if np.cross(pts[f[5, 1]]-pts[f[5, 0]], pts[f[5, 2]]-pts[f[5, 0]])@side < 0.:
+            f = f[:, ::-1]
+        mesh.add(pts, np.broadcast_to(side, pts.shape), pts[:, 1:], MUD*.85, 'mudcoat', f, .95)
+    return mesh
+
+
 # Roofs
 
 
@@ -420,4 +467,4 @@ def bars(mesh, wall, hole, rng):
     kit.beams(mesh, wall.at(mid-.12, z0+.02, -.20)[None], wall.at(mid-.12, z1-.02, -.20)[None], s1-s0-.20, .022, kit.paint(GREY*.8, rng, 1), rng, up=wall.out, cuts=5, edge=.003, hewn=.0015, checks=2.)
 
 
-__all__ = ['Wall', 'strip', 'ridge', 'planks', 'lintel', 'bars', 'PITCH', 'STEP', 'WIDE', 'MUD', 'GREY']
+__all__ = ['Wall', 'bench', 'strip', 'ridge', 'planks', 'lintel', 'bars', 'PITCH', 'STEP', 'WIDE', 'MUD', 'GREY']

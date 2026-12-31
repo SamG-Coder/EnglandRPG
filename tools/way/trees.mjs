@@ -84,6 +84,11 @@ function measured(bytes) {
       const c = at + 24 * n + 4 * k
       if (bytes.readFloatLE(c) < 0) bytes.writeFloatLE(0, c)
     }
+    // A corner between folded faces can have no way that it looks. It looks up.
+    for (let k = 0; k < n; k++) {
+      const c = at + 12 * n + 12 * k
+      if (Math.hypot(...[0, 4, 8].map(o => bytes.readFloatLE(c + o))) < .5) [0, 1, 0].forEach((v, o) => bytes.writeFloatLE(v, c + 4 * o))
+    }
     at += 48 * n + 4 * i
   }
   header.height = high - low

@@ -8,6 +8,7 @@ VILLAGE is the prepared village without the ending of its file, which lends its
 maps, some grass and its sky. Everything else is made from numbers.
 
 docs/history/camp.md says what is known of such a street, and what is ours."""
+import hashlib
 import json
 import sys
 import time
@@ -67,7 +68,7 @@ HOUSES = {
 #: Walls of rammed earth round the yards: from, to, how high, how thick, whether tiles
 #: lie on top, and a gate (metres along, how wide).
 WALLS = [
-    ((-3.5, -27.2), (-3.12, -14.4), 2.25, .52, False, (9.6, 2.3)),
+    ((-3.5, -27.2), (-3.12, -14.4), 2.25, .52, False, (11.0, 2.3)),
     ((-3.92, 6.7), (-3.95, 13.3), 2.35, .50, True, None),
     ((-26., -43.2), (-5.9, -35.8), 2.10, .50, False, None),
     ((3.35, 34.9), (14.5, 42.0), 2.30, .50, True, None),
@@ -84,7 +85,8 @@ TREES = [('field-elm', 9.1, 20.0, 1.00, .4), ('white-poplar', 10.2, 45.6, 1.05, 
          ('holm-oak-old', -4.6, -49.6, 1.05, .8), ('white-poplar', 4.4, -47.4, .95, 5.2), ('white-poplar-thin', 8.8, -44.8, 1.05, 2.9), ('holm-oak', -15.5, -36.8, 1.0, 4.1),
          ('field-elm', 10.6, -2.6, .72, 2.6), ('almond', 9.8, -22.6, 1.0, 3.3), ('holm-oak', 26.2, 33.2, 1.0, 1.9), ('holm-oak-old', 34.5, 30.4, .92, 5.0), ('almond', 15.2, 29.4, .95, .9)]
 #: Where the story takes place. The lead reads them from here.
-SPOTS = {'adam': (-2.45, -21.6), 'william': (-2.45, -20.1), 'well': (7.1, 16.6), 'clerk': (4.55, -2.9), 'fire': (.35, -13.0), 'last_house': (-.6, 27.6), 'stephen_from': (22.5, 40.8)}
+SPOTS = {'adam': (-2.45, -21.6), 'william': (-2.45, -18.3), 'well': (7.1, 16.6), 'clerk': (4.55, -2.9), 'fire': (1.30, -13.3), 'bout': (.4, 1.9),
+         'last_house': (-.6, 27.6), 'stephen_from': (22.5, 40.8)}
 
 
 class Camp(urquhart.Place):
@@ -131,14 +133,28 @@ class Camp(urquhart.Place):
 
     LAND = ()
 
-    def kept(self, name, sources, make):
-        """The street is small, so nothing of it is kept."""
-        return make()
+    def sheet(self, level, box):
+        """A sheet of earth, kept beside the scene until something changes that it follows."""
+        own = b''.join((HERE.parent/q).read_bytes() for q in ('camp/plain.py', 'highlands/glen.py', 'highlands/stretch.py', 'highlands/strone.py'))
+        mark = hashlib.sha256(own+repr((level, HOUSES, WALLS, ROOM)).encode()).hexdigest()[:16]
+        file = self.folder.parent/'kept'/f'ground-{level[0]}-{mark}.npz'
+        mesh = kit.Mesh()
+        if file.exists():
+            it = np.load(file)
+            mesh.parts, mesh.faces, mesh.count = [it['v']], [it['f']], len(it['v'])
+            return mesh
+        mesh = self.land.sheets([level], box, self.near)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        for old in file.parent.glob(f'ground-{level[0]}-*.npz'):
+            old.unlink()
+        v, f = mesh.arrays()
+        np.savez(file, v=v, f=f)
+        return mesh
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
         for level in [(.0625, 0., .10, 0.), (.125, .04, 7., .003), (.25, 6.8, 20., .008), (.5, 19., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]:
-            self.part(f'Ground | {level[0]}', self.land.sheets([level], box, self.near))
+            self.part(f'Ground | {level[0]}', self.sheet(level, box))
         self.beside('Mountains', self.beyond())
 
     def beyond(self):
@@ -335,7 +351,7 @@ class Camp(urquhart.Place):
         self.hang((x-1.28, y-1.60, z+1.86), (0., 1.))
         # Beds along the walls, their heads all one way or the other.
         dyes = [[.105, .078, .055], [.17, .115, .070], [.175, .165, .145], [.070, .100, .155], [.235, .150, .090], [.30, .255, .185]]
-        beds = [(-2.55, -23.4, 1, 'spread'), (-2.45, -21.6, 0, 'slept'), (-2.45, -19.9, 1, 'slept'), (-2.42, -26.0, 0, 'spread'),
+        beds = [(-2.55, -23.65, 1, 'spread'), (-2.45, -21.6, 0, 'slept'), (-2.45, -18.3, 1, 'slept'), (-2.42, -26.0, 0, 'spread'),
                 (3.05, -19.9, 0, 'spread'), (2.95, -21.9, 1, 'slept'), (2.75, -23.9, 0, 'bare'), (3.35, -12.8, 1, 'spread'), (3.40, -10.7, 0, 'slept'), (-2.05, -9.0, 1, 'spread'), (-2.0, -6.6, 0, 'bare')]
         for k, (bx, by, turn, state) in enumerate(beds):
             way = np.array([.06*np.sin(k*2.1), 1. if turn else -1.])
@@ -345,12 +361,15 @@ class Camp(urquhart.Place):
             # The wall lies to the left of somebody who looks along the bed, or to its right.
             put(kind, lambda dye=dye, state=state, kind=kind: quarters.bed(self.own(kind), dye, state), (bx, by), way if west == bool(turn) else way)
             put(f'Strewn {k % 3}', lambda k=k: quarters.strewn(self.own('strewn', k % 3)), (bx+(.75 if west else -.75), by), way)
-        packs = [(-2.95, -24.5, 0), (-2.95, -22.6, 1), (-2.95, -20.8, 2), (3.45, -20.9, 1), (3.35, -22.9, 0), (3.72, -11.7, 2), (-2.30, -7.8, 0), (-2.35, -10.3, 1), (3.1, -24.9, 2)]
+        packs = [(-2.95, -24.8, 0), (-2.98, -22.75, 1), (-2.90, -19.15, 2), (3.45, -20.9, 1), (3.35, -22.9, 0), (3.72, -11.7, 2), (-2.30, -7.8, 0), (-2.35, -10.3, 1), (3.1, -24.9, 2)]
         for k, (px, py, n) in enumerate(packs):
             put(f'Pack {n}', lambda n=n: wares.bundle(self.own('pack', n), ((.44, .28, .20), (.36, .30, .24), (.50, .25, .17))[n], ((.30, .25, .17), (.24, .17, .11), (.36, .31, .22))[n]), (px, py), (np.cos(k), np.sin(k)))
         for k, (px, py) in enumerate(((-2.75, -25.2), (3.3, -19.1), (3.6, -13.9), (-2.2, -5.5))):
             put(f'Blanket roll {k % 2}', lambda k=k: quarters.rolled(self.own('roll', k % 2), dyes[(k*3+1) % 6]), (px, py), (np.cos(2.*k), np.sin(2.*k)))
         self.leaning(rng)
+        # A seat of mud and stones is built against the wall beside Adam's bed, and one before the last house.
+        for name, a, b, s in (('seat-by-the-bed', *WALLS[0][:2], 7.2), ('seat-by-the-last-house', *HOUSES['last'][:2], 4.75)):
+            self.poyo(name, a, b, s)
         # The fire in the middle of it all, and what is cooked there.
         fx, fy = SPOTS['fire']
         put('Hearth', lambda: quarters.hearth(self.own('hearth')), (fx, fy), (1., 0.))
@@ -361,17 +380,37 @@ class Camp(urquhart.Place):
         solid.append([(fx+.55*np.cos(a), fy+.55*np.sin(a)) for a in np.arange(10)*np.pi/5])
         put('Faggot', lambda: quarters.faggot(self.own('faggot')), (fx+1.35, fy+.75), (.8, .6))
         put('Faggot 2', lambda: quarters.faggot(self.own('faggot', 2)), (fx+1.55, fy+.25), (.4, .9))
-        put('Block 1', lambda: tackle.block(self.own('block', 1), .36, .16), (fx-1.15, fy-.45), (1., 0.))
-        put('Block 2', lambda: tackle.block(self.own('block', 2), .30, .19), (fx-.35, fy-1.30), (1., 0.))
+        # What they sit on, at the fire and round the place where two of them fight for sport.
+        bx, by = SPOTS['bout']
+        for k, q in enumerate(((fx-.95, fy+.75), (fx-.55, fy-1.05), (bx-2.75, by-2.5), (bx+3.35, by+1.9), (bx+3.10, by+3.2), (bx-2.9, by+3.5))):
+            put(f'Block {k % 3}', lambda k=k: tackle.block(self.own('block', k % 3), (.36, .30, .42)[k % 3], (.16, .19, .15)[k % 3]), q, (np.cos(k), np.sin(k)))
+            solid.append(city_ground.rectangle(q, (1., 0.), (.15, .15)))
+        put('Bench', lambda: made.form(self.own('bench'), 1.75, .42, .27), (bx-3.35, by-.1), (-.05, 1.))
+        solid.append(city_ground.rectangle((bx-3.35, by-.1), (-.05, 1.), (.86, .15)))
         put('Cask', lambda: street.cask(self.own('cask')), (3.45, -8.9), (1., 0.), .86)
         solid.append(city_ground.rectangle((3.45, -8.9), (1., 0.), (.30, .30)))
-        put('Bowl', lambda: self.dish(), (fx-.80, fy-.10), (1., 0.))
-        put('Bowl', lambda: self.dish(), (fx-.55, fy-1.05), (0., 1.), lift=.0)
+        put('Bowl', lambda: self.dish(), (fx-.62, fy+.42), (1., 0.))
+        put('Bowl', lambda: self.dish(), (fx-.20, fy-.80), (0., 1.))
         # Hurdles where the street comes in from the west, so that nobody drives through the sleepers.
         for n, q in enumerate(((-18.3, -42.0), (-17.4, -43.6), (-16.6, -45.3))):
             self.hurdle(np.array(q), (.45, -.89))
             solid.append(city_ground.rectangle(q, (.45, -.89), (.95, .10)))
         self.sherds(rng)
+
+    def poyo(self, name, a, b, s, long=1.30, deep=.44, high=.43):
+        """A low bench before a wall, and where one sits on it."""
+        a, b = np.array(a, float), np.array(b, float)
+        d = kit.unit(b-a)
+        out = np.array([d[1], -d[0]])
+        at = a+d*s+out*(.5*deep-.03)
+        hips = at+out*(.5*deep-.15)
+        # So high above the ground where his feet stand, and not above what lies along the wall.
+        z = float(self.land.height(*(hips+out*.37)))
+        self.part(f'Bench | {name}', adobe.bench(self.own(name), long, deep, high).placed((*at, z), -d))
+        self.solid.append(city_ground.rectangle(at, d, (.5*long, .5*deep)))
+        flat = lambda q: [round(float(v), 4) for v in q]
+        self.seats.append(dict(id=f'camp-{name}', house='camp', part=f'Bench | {name}', sort='stool', at=[*flat(hips), round(z+high-.012, 4)], front=flat(out), edge=.15,
+                               feet=flat(hips+out*.37), sword=[flat(hips+out*.46+d*.42), flat(hips+out*1.05+d*.92)]))
 
     @staticmethod
     def dish():
@@ -381,7 +420,7 @@ class Camp(urquhart.Place):
 
     def leaning(self, rng):
         """Bows in their bags and arrows in theirs, leant against the walls."""
-        for k, (x, y, out, many) in enumerate(((-3.02, -22.5, 1., 1), (-3.02, -22.2, 1., 1), (-3.02, -20.6, 1., 1), (-3.02, -18.9, 1., 2), (-2.98, -18.6, 1., 1), (3.42, -20.4, -1., 1), (3.38, -21.1, -1., 2), (3.92, -11.5, -1., 1),
+        for k, (x, y, out, many) in enumerate(((-3.02, -22.5, 1., 1), (-3.02, -22.2, 1., 1), (-3.02, -21.0, 1., 1), (-3.02, -18.2, 1., 2), (-2.98, -17.9, 1., 1), (3.42, -20.4, -1., 1), (3.38, -21.1, -1., 2), (3.92, -11.5, -1., 1),
                                                (3.92, -11.2, -1., 1), (-2.68, -8.1, 1., 1), (-2.66, -7.7, 1., 1))):
             z = float(self.land.height(x+out*.42, y))
             foot = np.array([x+out*rng.uniform(.36, .50), y+rng.normal(0., .05), z])
@@ -392,7 +431,7 @@ class Camp(urquhart.Place):
             self.prototype(name, lambda n=n: quarters.leant(quarters.bow_bag(self.own('bow', n), 2 if n == 3 else 1), (0., 0., 0.), (0., -.40, 1.86)))
             way = head[:2]-foot[:2]
             self.patches[name].append([*foot, float(np.arctan2(way[1], way[0])+.5*np.pi), 1., 0., 0.])
-        for k, (x, y, out) in enumerate(((-3.0, -23.6, 1.), (3.40, -21.8, -1.), (3.9, -12.1, -1.), (-2.66, -8.6, 1.))):
+        for k, (x, y, out) in enumerate(((-3.0, -23.5, 1.), (3.40, -21.8, -1.), (3.9, -12.1, -1.), (-2.66, -8.6, 1.))):
             z = float(self.land.height(x+out*.2, y))
             name = f'Arrow bag {k % 2}'
             self.prototype(name, lambda k=k: quarters.leant(tackle.arrows(self.own('arrows', k % 2)), (0., 0., 0.), (0., -.20, .74)))
@@ -484,9 +523,9 @@ class Camp(urquhart.Place):
         self.planted(self.plants)
         eye = [.4, -16., float(self.land.height(.4, -16.))+1.6]
         spots_ = {k: [*v, round(float(self.land.height(*v)), 3)] for k, v in SPOTS.items()}
-        (self.folder/'spots.json').write_text(json.dumps(spots_, indent=1), encoding='utf-8')
+        (self.folder/'spots.json').write_text(json.dumps(dict(spots_, seats=self.seats), indent=1), encoding='utf-8')
         site = dict(place=PLACE, stands=self.stands.tolist(), lower=lo.tolist(), pitch=PITCH, shape=[int(v) for v in n], clear=.35,
-                    fires=np.round(self.fires, 3).tolist(), smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(),
+                    fires=np.round(self.fires, 3).tolist(), smokes=np.round(self.smokes, 3).tolist(), lamps=np.round(self.lamps, 3).tolist(), seats=city_build.rounded(self.seats),
                     height_mm=np.rint(1000.*z).astype(int).ravel().tolist(), barriers=np.round(boxes, 3).tolist(), plants=list(self.plants),
                     patches={k: np.round(np.array(v, float), 4).tolist() for k, v in sorted(self.patches.items())})
         return site, dict(eye=eye, aim=[.6, 6., eye[2]])
