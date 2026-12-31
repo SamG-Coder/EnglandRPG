@@ -4,6 +4,17 @@
 // between the yarns, and warms it. The far side scatters most of its share
 // all round. Only light through its gaps still draws the edge of the body.
 const float FLAX_GAPS=.11;
+// A sleeve stands off his arm by no more than this, in metres.
+const float LOOSE=.05;
+// His skin deep under his clothes is left out (people/under.rs), and there the
+// sun would cross his breast. Below such a place there is always more of him,
+// and below the free part of a skirt only the ground.
+bool throughHim(Hit h,vec3 at) {
+    Hit below;
+    if(!trace(at,vec3(0.,0.,-1.),1.1,false,below))return false;
+    vec3 apart=objects[below.objectID].current[3].xyz-objects[h.objectID].current[3].xyz;
+    return dot(apart,apart)<1.e-6;
+}
 vec3 linenSun(Hit h,Surface s,vec3 p,vec3 wi) {
     float back=-dot(s.ng,wi);
     if(back<=.01)return vec3(0.);
@@ -15,6 +26,7 @@ vec3 linenSun(Hit h,Surface s,vec3 p,vec3 wi) {
         // Skin, wool, a strap or anything else in the way ends the path, and
         // so does a third layer of linen.
         if(layers>0 || materialLayer(objects[other.objectID].flags)!=LINEN_LAYER)return vec3(0.);
+        if(other.t>LOOSE && throughHim(h,at+.5*other.t*wi))return vec3(0.);
         through*=FLAX_GAPS;
         at+=(other.t+EPS)*wi;
     }
