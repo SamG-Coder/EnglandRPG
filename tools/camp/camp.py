@@ -42,6 +42,8 @@ from wildwood import choose, spots  # noqa: E402
 # how far he can walk: west and south, east and north
 ROOM = np.array([-24., -52.]), np.array([40., 56.])
 PITCH = .25
+#: Where the low sun comes between the houses, at the bout and on the way out: x from and to, y from and to.
+SUNNY = (-4., 6., -7., 10.), (-4., 37., 25., 48.)
 wildwood.STEMS.update({'holm-oak': .32, 'holm-oak-old': .50, 'field-elm': .42, 'white-poplar': .34, 'white-poplar-thin': .23, 'almond': .17, 'stone-pine': .36, 'vine': .05})
 # At the end of July all that is not a tree is dead and dry, but for the mallow and the fennel.
 turned.SHADES.update({'eryngo': (.215, .185, .105), 'brome': (.330, .255, .120), 'feather-grass': (.370, .305, .175), 'mullein': (.190, .175, .115),
@@ -123,7 +125,8 @@ class Camp(urquhart.Place):
         return ring, ring[1:]+ring[:1]
 
     def near(self, x, y):
-        """How closely the earth is looked at."""
+        """How closely the earth is looked at: how far from where somebody goes a place lies,
+        and less than nought where the low sun meets the wheel marks of the street."""
         far = np.full(len(x), 60.)
         on, off, _ = self.land.road().near(x, y, 60.)
         far[on] = np.maximum(abs(off)-4.0, 0.)
@@ -131,14 +134,17 @@ class Camp(urquhart.Place):
         room = np.maximum(np.maximum(lo[0]-x, x-hi[0]), np.maximum(lo[1]-y, y-hi[1]))
         plaza = np.maximum(np.maximum(4.-x, x-12.), np.maximum(11.-y, y-25.))
         far = np.minimum(far, np.maximum(plaza, 0.))
-        return np.maximum(np.minimum(far, 22.+.10*far), 0.)+np.maximum(room, 0.)*.6
+        far = np.maximum(np.minimum(far, 22.+.10*far), 0.)+np.maximum(room, 0.)*.6
+        deep = np.max([np.min([x-x0, x1-x, y-y0, y1-y], 0) for x0, x1, y0, y1 in SUNNY], 0)
+        deep[on] = np.minimum(deep[on], 2.6-abs(off))
+        return np.where((deep > 0.) & (far <= 0.), -deep, far) if len(on) else far
 
     LAND = ()
 
     def sheet(self, level, box):
         """A sheet of earth, kept beside the scene until something changes that it follows."""
         own = b''.join((HERE.parent/q).read_bytes() for q in ('camp/plain.py', 'highlands/glen.py', 'highlands/stretch.py', 'highlands/strone.py'))
-        mark = hashlib.sha256(own+repr((level, HOUSES, WALLS, ROOM)).encode()).hexdigest()[:16]
+        mark = hashlib.sha256(own+repr((level, HOUSES, WALLS, ROOM, SUNNY)).encode()).hexdigest()[:16]
         file = self.folder.parent/'kept'/f'ground-{level[0]}-{mark}.npz'
         mesh = kit.Mesh()
         if file.exists():
@@ -155,7 +161,7 @@ class Camp(urquhart.Place):
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
-        for level in [(.0625, 0., .10, 0.), (.125, .04, 7., .003), (.25, 6.8, 20., .008), (.5, 19., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]:
+        for level in [(.03125, -99., 0., 0.), (.0625, -.10, .10, .0008), (.125, .04, 7., .0018), (.25, 6.8, 20., .005), (.5, 19., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]:
             self.part(f'Ground | {level[0]}', self.sheet(level, box))
         self.beside('Mountains', self.beyond())
 
@@ -423,7 +429,7 @@ class Camp(urquhart.Place):
             self.patches['Ladder'].append([x, y, z, float(np.arctan2(0., -side)+.5*np.pi)*1., 1., 0., 0.])
         # What they have washed hangs between two poles near the well, and cloaks hang on pegs in the wall.
         self.put('Washing', lambda: quarters.washing(self.own('washing')), (8.7, 13.9), (.20, .98), tilt=False)
-        for k, (x, y, along) in enumerate(((-3.27, -22.9, 1.), (-3.05, -15.0, 1.), (3.93, -12.2, -1.), (3.93, -19.0, -1.))):
+        for k, (x, y, along) in enumerate(((-3.27, -22.9, 1.), (-3.05, -15.0, 1.), (4.08, -12.2, -1.), (3.70, -19.0, -1.))):
             z = float(self.land.height(x, y))+1.62
             self.prototype(f'Cloak {k % 3}', lambda k=k: self.cloak(k % 3))
             self.patches[f'Cloak {k % 3}'].append([x, y, z, along*.5*np.pi, 1., 0., 0.])

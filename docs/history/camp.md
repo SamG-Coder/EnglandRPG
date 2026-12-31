@@ -54,7 +54,7 @@ python tools/camp/people.py out/camp/camp/camp.json
 EnglandRPG.exe CAST.json --pack-crowd
 ```
 
-It takes about three minutes, has 8.6 million triangles and 327 MiB of maps, and can be walked from x -24 to 40 and from y -52 to 56 metres. [plain.py](../../tools/camp/plain.py) has the land, [adobe.py](../../tools/camp/adobe.py) walls, roofs and wood, [quarters.py](../../tools/camp/quarters.py) what the archers have, [drape.py](../../tools/camp/drape.py) lets the linen and the cloaks hang by their own weight, and [camp.py](../../tools/camp/camp.py) says where everything stands. `spots.json` beside the scene lists the places of the story and all seats.
+It takes about four minutes, has 9.1 million triangles and 327 MiB of maps, and can be walked from x -24 to 40 and from y -52 to 56 metres. [plain.py](../../tools/camp/plain.py) has the land, [adobe.py](../../tools/camp/adobe.py) walls, roofs and wood, [quarters.py](../../tools/camp/quarters.py) what the archers have, [drape.py](../../tools/camp/drape.py) lets the linen and the cloaks hang by their own weight, and [camp.py](../../tools/camp/camp.py) says where everything stands. `spots.json` beside the scene lists the places of the story and all seats.
 
 ## Sources
 
