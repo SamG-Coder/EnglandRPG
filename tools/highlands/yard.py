@@ -7,6 +7,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+import harvest  # noqa: E402
 import kit  # noqa: E402
 import rubblework as rubble  # noqa: E402
 import underwood  # noqa: E402
@@ -39,58 +40,14 @@ def ribbons(mesh, q, wide, tone, kind='plain', rough=.85):
              f[None]+np.arange(k)[:, None, None]*3*n, rough)
 
 
-def sheaf(mesh, foot, top, rng):
-    """An armful of oats, tied with a band of its own straw, the ears uppermost."""
-    axis = unit(top-foot)
-    u = unit(np.cross(axis, [.2, 1., .1]))
-    v = np.cross(axis, u)
-    long = np.linalg.norm(top-foot)
-    shape = lambda s: np.interp(s, [0., .25, .52, .60, .80, 1.], [.155, .120, .082, .080, .125, .185])
-    # what is within, so that no light comes through
-    a, s = np.meshgrid(np.linspace(0., 2.*np.pi, 29), np.linspace(0., .97, 15), indexing='ij')
-    lump = 1.+.16*(noise(np.column_stack([np.cos(a.ravel())*2., np.sin(a.ravel())*2., s.ravel()*3.])+foot*7., .5, 1901)-.5).reshape(a.shape)
-    r = shape(s)*.90*lump
-    p = foot+axis*(s*long)[..., None]+(np.cos(a)[..., None]*u+np.sin(a)[..., None]*v)*r[..., None]
-    n = unit(np.cos(a)[..., None]*u+np.sin(a)[..., None]*v)
-    i, j = (q.ravel() for q in np.meshgrid(np.arange(28), np.arange(14), indexing='ij'))
-    w = i*15+j
-    mesh.add(p, n, np.stack([a*.13, s*long], -1), np.broadcast_to(STRAW*.42, p.shape), 'straw', np.concatenate([np.stack([w, w+15, w+16], 1), np.stack([w, w+16, w+1], 1)]), .95)
-    k = 520
-    a = 2.399963*np.arange(k)+rng.normal(0., .3, k)
-    t = np.linspace(0., 1., 7)
-    far = long*rng.uniform(.86, 1.10, k)
-    out = np.cos(a)[:, None]*u+np.sin(a)[:, None]*v
-    r = shape(t)[None]*rng.uniform(.88, 1.10, (k, 1))+rng.normal(0., .006, (k, 7))
-    q = foot+axis*(far[:, None]*t)[..., None]+out[:, None]*r[..., None]
-    q[:, -1] += rng.normal(0., .018, (k, 3))
-    tone = STRAW*np.exp(rng.normal(0., .24, (k, 1)))*(1.+rng.normal(0., .05, (k, 1))*np.array([1., 0., -1.]))
-    shade = np.array([.62, .84, .92, .90, 1., 1.05, 1.08])[None, :, None, None]
-    ribbons(mesh, q, rng.uniform(.0038, .0062, k), np.minimum(tone[:, None, None]*shade, .60))
-    # the ears of oats hang open and to one side
-    m = 260
-    pick = rng.integers(k, size=m)
-    root = q[pick, -1]-axis*rng.uniform(0., .16, m)[:, None]
-    d = unit(out[pick]+rng.normal(0., .5, (m, 3))+axis*.5)
-    s = np.linspace(0., 1., 4)
-    drop = rng.uniform(.03, .08, m)
-    e = root[:, None]+d[:, None]*(drop[:, None]*s)[..., None]-UP*(drop[:, None]*.7*s**2)[..., None]
-    ribbons(mesh, e, np.outer(rng.uniform(.007, .012, m), [.25, 1., .9, .15]), np.minimum(tone[pick]*1.18, .62))
-    # the band
-    b = np.linspace(0., 2.*np.pi, 22)
-    ring = foot+axis*.57*long+(np.cos(b)[:, None]*u+np.sin(b)[:, None]*v)*.096
-    for turn in (0., 2.1, 4.2):
-        w = ring+(np.sin(b*9.+turn)[:, None]*axis+np.cos(b*9.+turn)[:, None]*unit(ring-foot-axis*.57*long))*.006
-        kit.rods(mesh, w[:-1], w[1:], .0055, STRAW*.80, 'plain', 6, .9)
-
-
-def stook(rng, pairs=3):
-    """Sheaves that lean head to head in two rows and dry."""
-    mesh = kit.Mesh()
-    for k in range(2*pairs):
-        side = 1. if k % 2 else -1.
-        foot = np.array([(k//2-.5*(pairs-1))*.34+rng.normal(0., .03), side*rng.uniform(.30, .40), -.03])
-        sheaf(mesh, foot, np.array([foot[0]*.92+rng.normal(0., .03), side*rng.uniform(.03, .07), rng.uniform(1.02, 1.16)]), rng)
-    return mesh
+def stook(place, at, along, big, rng):
+    """Sheaves of oats that lean head to head in two rows and dry. They come from the maker of
+    the fields in Yorkshire."""
+    d = unit(np.asarray(along, float)[:2])
+    for k, x, y, turn, size, _ in harvest.rows(rng, 'oats'):
+        q = np.asarray(at, float)[:2]+big*(x*d+y*np.array([-d[1], d[0]]))
+        way = np.arctan2(d[1], d[0])+turn
+        place.put(harvest.named('oats', k), lambda k=k: harvest.make('oats', k), q, (np.cos(way), np.sin(way)), big*size)
 
 
 STUBBLE = .40                              # half the width of a piece of a cut field

@@ -27,6 +27,7 @@ STRAW = np.array([(.560, .372, .135), (.500, .310, .095), (.610, .430, .185), (.
 HUSK = np.array([(.540, .372, .150), (.590, .425, .195), (.470, .312, .118), (.550, .395, .190)])
 BLADE = np.array([(.430, .335, .190), (.370, .275, .145), (.480, .390, .240), (.300, .225, .125)])            # dry leaves
 PALE = np.array([(.560, .415, .190), (.600, .450, .215), (.510, .365, .150), (.540, .400, .200)])   # barley
+OF = dict(barley=PALE, oats=PALE)                                 # the others have straw and husks of two kinds
 KNOT, FOOT = np.array([.105, .056, .022]), np.array([.215, .150, .078])
 # How far it is round a sheaf from its foot to its ears, as shares of its length.
 SHARE = 0., .10, .26, .43, .50, .57, .72, .87, 1.
@@ -141,6 +142,28 @@ def ears(mesh, rng, foot, ahead, rgb, long, places=16, beard=None, sag=0., three
         awns(mesh, (at+to*.9*reach[:, None])[has], d[has], out[has], tone[has]*1.08)
 
 
+def panicles(mesh, rng, foot, ahead, out, rgb, long, many=11):
+    """Ears of oats: thin branches to all sides, each with a spikelet that hangs from it."""
+    k = len(foot)
+    n = k*many
+    t = np.tile(np.linspace(.12, 1., many), k)+rng.normal(0., .03, n)
+    own, long = np.repeat(np.arange(k), many), np.broadcast_to(long, (k,))
+    fall = unit(out*[1., 1., 0.]+rng.normal(0., .25, (k, 3))*[1., 1., 0.])
+    axis = lambda s: foot[own]+ahead[own]*(s*long[own])[:, None]+(fall[own]*.30-UP*.32)*(long[own]*s**2)[:, None]
+    s = np.linspace(0., 1., 4)
+    line = foot[:, None]+ahead[:, None]*(s*long[:, None])[..., None]+(fall*.30-UP*.32)[:, None]*(long[:, None]*s**2)[..., None]
+    tubes(mesh, line, np.array([[.0012, .0010, .0007, .0004]]), rgb[:, None], 3)
+    turn = rng.uniform(0., TAU, n)
+    way = unit(np.stack([np.cos(turn), np.sin(turn), rng.uniform(-.2, .7, n)], 1)+.5*fall[own])
+    far = rng.uniform(.022, .060, n)*(1.15-.7*t)
+    root = axis(t)
+    tip = root+way*far[:, None]-UP*(.45*far)[:, None]
+    tone = rgb[own]*rng.uniform(.88, 1.12, (n, 1))
+    awns(mesh, root, tip-root, way, tone*.9, .00050)
+    hang = unit(-UP+.35*way+rng.normal(0., .18, (n, 3)))
+    crowns(mesh, tip, hang, way, rng.uniform(.019, .026, n), rng.uniform(.0030, .0042, n), tone*1.08, False)
+
+
 def neck(p, d, nod, out, long, rings=4):
     """How the stalk goes on to the ear: it bends down towards out, by nod from 0 to 1."""
     k = len(p)
@@ -249,7 +272,7 @@ def stalks(b, mesh, rng, k, crop, deep, high, seen=True, sides=3, stout=1., knot
     out_ = np.minimum(.05*rng.normal(0., 1., (k, 1))**2, .26)*free**1.5
     d = d+free*wave(.035)+out_*seen
     p, out = b.at(t, a, d)
-    own = tones(rng, k, PALE if crop == 'barley' else STRAW)
+    own = tones(rng, k, OF.get(crop, STRAW))
     # stained by earth at the foot, bleached above
     rgb = own[:, None]*np.interp(share, [0., .10, .35, 1.], [.70, .90, 1., 1.06])[..., None]
     rgb = rgb+(FOOT-rgb)*(np.clip(1.-share/.10, 0., 1.)*rng.uniform(.1, .8, (k, 1)))[..., None]
@@ -266,6 +289,11 @@ def stalks(b, mesh, rng, k, crop, deep, high, seen=True, sides=3, stout=1., knot
 def headed(mesh, rng, crop, p, d, out, rgb, fine=True, big=1.):
     """Ears on the ends of stalks. Those of barley hang, and all of them have beards."""
     k = len(p)
+    if crop == 'oats':
+        q, way = neck(p, d, rng.uniform(.05, .45, k), out, rng.uniform(.03, .06, k), 2)
+        tubes(mesh, q, np.linspace(.0013, .0011, q.shape[1])[None], rgb[:, None], 3)
+        panicles(mesh, rng, q[:, -1], way, out, rgb, rng.uniform(.13, .20, k), 11 if fine else 7)
+        return
     if crop == 'barley':
         nod, long, places, reach = rng.uniform(.55, 1.05, k), rng.uniform(.066, .092, k), 13, rng.uniform(.085, .135, k)
         q, way = neck(p, d, nod, out+rng.normal(0., .5, (k, 3))*[1., 1., 0.], rng.uniform(.05, .09, k), 4 if fine else 2)
@@ -288,7 +316,7 @@ def core(b, mesh, rng, crop, low=.022, high=.90, deep=.86, columns=112, shut=.70
     d = deep*rib[None]*np.interp(t, [low, .62, min(high-.05, .80), high], [1., 1., .5*(.93+shut), shut])[:, None]
     t = np.maximum(t[:, None], b.foot(a, d[0])[None]+low+.004*np.arange(len(t))[:, None])
     p, out = b.at(t, np.repeat(a[None], len(t), 0), d)
-    own = tones(rng, columns, PALE if crop == 'barley' else STRAW, .3)*.34*np.where(np.arange(columns) % 2, 1.30, .62)[:, None]
+    own = tones(rng, columns, OF.get(crop, STRAW), .3)*.34*np.where(np.arange(columns) % 2, 1.30, .62)[:, None]
     i, j = (v.ravel() for v in np.meshgrid(np.arange(len(t)-1), np.arange(columns), indexing='ij'))
     k, u = i*columns+j, i*columns+(j+1) % columns
     f = np.concatenate([np.stack([k, u, u+columns], 1), np.stack([k, u+columns, k+columns], 1)])
@@ -313,7 +341,7 @@ def bound(b, mesh, rng, crop, thick=.0165, wide=.026, strands=5, n=44):
     for k in range(strands):
         w = TAU*(k/strands+turns*np.arange(n+1)/n)+rng.normal(0., .12, n+1)
         q = p+out*(.52*thick*np.cos(w)*rng.uniform(.85, 1.1))[:, None]+ahead*(.40*wide*np.sin(w))[:, None]
-        own = tones(rng, 1, PALE if crop == 'barley' else STRAW)[0]
+        own = tones(rng, 1, OF.get(crop, STRAW))[0]
         tubes(mesh, q[None], rng.uniform(.0040, .0050), own*np.exp(rng.normal(0., .10, (1, n+1, 1))), 3)
     # the ends, twisted together and tucked in beside the band
     m = 14
@@ -325,7 +353,7 @@ def bound(b, mesh, rng, crop, thick=.0165, wide=.026, strands=5, n=44):
     for k in range(5):
         w = TAU*(k/5+2.2*s)
         q = q0+out0*(.48*thick*np.cos(w))[:, None]+up*(.34*wide*np.sin(w))[:, None]
-        tubes(mesh, q[None], .0040, tones(rng, 1, PALE if crop == 'barley' else STRAW)[0]*np.ones((1, m, 1)), 4)
+        tubes(mesh, q[None], .0040, tones(rng, 1, OF.get(crop, STRAW))[0]*np.ones((1, m, 1)), 4)
     k = 18
     way = unit(q0[-4]-q0[-6]+1e-6)
     d = unit(way+rng.normal(0., .45, (k, 3))+.35*out0[-4])
@@ -378,11 +406,11 @@ def flat(long, high=.105, rise=.055):
 
 
 def sheaf(rng, crop='wheat', lean=.16, stems=430, within=90, butts=1500, dry=46):
-    """A sheaf of wheat, of 'rivet' wheat, which is bearded, or of barley. It leans by so much,
+    """A sheaf of wheat, of 'rivet' wheat, which is bearded, of barley or of oats. It leans by so much,
     or hangs 'over' the heads of others, or 'lies' in a heap or in a rick. One that is 'held'
     has the middle of its band at the origin and its ears towards +z."""
     mesh = kit.Mesh()
-    long = rng.uniform(1.02, 1.10)*(.93 if crop == 'barley' else 1.)
+    long = rng.uniform(1.02, 1.10)*dict(barley=.93, oats=.95).get(crop, 1.)
     if lean == 'held':
         long = .98
         line = upright(0., long)-[0., 0., BAND*long]
@@ -391,11 +419,11 @@ def sheaf(rng, crop='wheat', lean=.16, stems=430, within=90, butts=1500, dry=46)
     stands = not isinstance(lean, str)
     b = Sheaf(rng, line, long, rng.uniform(.96, 1.06)*(1.10 if lean == 'held' else 1.), stands, .60 if lean == 'lies' else 1.)
     core(b, mesh, rng, crop, high=.80 if lean == 'lies' else .90, columns=112 if stems > 400 else 84, shut=.15 if lean == 'held' else .70, deep=.92 if lean == 'held' else .86)
-    light = lean == 'held'
+    light = lean == 'held' or stems < 250
     p, d, out = stalks(b, mesh, rng, stems, crop, (.85, 1.03), .965, stout=1.2 if light else 1., knots=not light)
     # The ears that one sees are on these stalks, and others fill the space between them.
     k = int((.27 if light else .32)*stems)
-    own = HUSK if crop != 'barley' else PALE
+    own = OF.get(crop, HUSK)
     headed(mesh, rng, crop, p[:k], d[:k], out[:k], tones(rng, k, own, .10), not light)
     p, d, out = stalks(b, mesh, rng, within, crop, (.10, .80), .985, seen=False)
     headed(mesh, rng, crop, p, unit(d+.10*out), out, tones(rng, within, own, .10)*.9, fine=False)
@@ -432,7 +460,8 @@ def litter(rng, reach=1.0, many=95):
 
 # The different ones: what is in them, and how far they lean or how they lie.
 SHEAVES = dict(wheat=(('wheat', .05), ('wheat', .17), ('rivet', .21), ('wheat', .25), ('wheat', 'over')),
-               barley=(('barley', .07), ('barley', .20), ('barley', 'over')))
+               barley=(('barley', .07), ('barley', .20), ('barley', 'over')),
+               oats=(('oats', .12), ('oats', .20), ('oats', .27)))
 LITTER, LYING = 3, 2
 
 
@@ -461,6 +490,21 @@ def held():
     """The one that somebody carries, with fewer and thicker stalks."""
     from wares import righted
     return righted(sheaf(dice(6), 'wheat', 'held', 315, 40, 105, 14))
+
+
+def plain(rng, crop='wheat', lean=.18):
+    """One that is only seen from some way off, with a sixth of the triangles."""
+    return sheaf(rng, crop, lean, 140, 6, 0, 3)
+
+
+def rows(rng, crop, pairs=3, apart=.34):
+    """A stook of the simplest kind: two rows that lean head to head, as stook() has it."""
+    out, forms = [], len(SHEAVES[crop])
+    for k in range(2*pairs):
+        side = 1. if k % 2 else -1.
+        at = np.array([(k//2-.5*(pairs-1))*apart, side*.235])+rng.normal(0., .026, 2)
+        out.append((int(rng.integers(forms)), *at, (np.pi if side > 0. else 0.)+rng.normal(0., .16), float(rng.uniform(.94, 1.06)), 0.))
+    return out
 
 
 def stook(rng, crop):
@@ -495,11 +539,11 @@ def stems(mesh, rng, crop, root, high, bend, turn, fine):
     step = np.diff(s, prepend=0.)
     q = root[:, None]+np.cumsum((d[:, None]*np.sin(a)[..., None]+UP*np.cos(a)[..., None])*(high[:, None]*step)[..., None], 1)
     q[:, 1:] += rng.normal(0., .006, (k, len(s)-1, 3))*[1., 1., .3]
-    own = tones(rng, k, PALE if crop == 'barley' else STRAW, .10)
+    own = tones(rng, k, OF.get(crop, STRAW), .10)
     rgb = own[:, None]*np.interp(s, [0., .3, .8, 1.], [.42, .72, .95, 1.])[None, :, None]
     tubes(mesh, q, rng.uniform(.0016, .0023, (k, 1))*np.interp(s, [0., .7, 1.], [1.1, .95, .62]), rgb, 3)
     ahead = unit(q[:, -1]-q[:, -2])
-    headed(mesh, rng, crop, q[:, -1], ahead, d, tones(rng, k, HUSK if crop != 'barley' else PALE, .10), fine, 1.04)
+    headed(mesh, rng, crop, q[:, -1], ahead, d, tones(rng, k, OF.get(crop, HUSK), .10), fine, 1.04)
     n = 3 if fine else 2
     of, at = np.tile(np.arange(k), n), np.repeat([.36, .62, .83][-n:], k)+rng.normal(0., .05, n*k)
     i = np.clip(np.searchsorted(s, at)-1, 0, len(s)-2)

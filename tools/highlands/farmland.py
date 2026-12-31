@@ -174,7 +174,7 @@ def fields(place):
                     continue
                 q = np.asarray(at)+d*(u+rng.normal(0., .5))+side*(v+rng.normal(0., .25))
                 k = int(rng.integers(4))
-                place.put(f'Stook {k}', lambda k=k: yard.stook(place.own('stook', k), 3), q, (1., rng.normal(0., .3)), rng.uniform(.82, .96))
+                yard.stook(place, q, (1., rng.normal(0., .3)), rng.uniform(.82, .96), place.lone('stook', k, *np.round(q, 1)))
                 place.solid.append(city_ground.rectangle(q, (1., 0.), (.6, .45)))
 
 
