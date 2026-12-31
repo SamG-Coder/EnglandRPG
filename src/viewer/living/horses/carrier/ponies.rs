@@ -70,6 +70,7 @@ pub(super) fn goes_to([to, way]: [Vec2; 2], high: f32, pace: f32) -> Errand {
             looks: (to + 8. * way).extend(high + 1.4).into(),
             busy: false,
             touches: false,
+            sits: false,
         }),
     }
 }

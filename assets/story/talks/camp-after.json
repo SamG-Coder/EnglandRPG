@@ -5,13 +5,12 @@
  "kind": "story",
  "known": {"by": "camp-lesson", "why": "They have just put the blades down."},
  "with": "adam",
- "near": 4.4,
+ "near": 7.5,
  "others": ["stephen", "john-dune"],
  "place": "camp",
  "after": "adam-bout",
  "days": ["1367-07-29", "1367-07-29"],
  "comes": 9,
- "stands": {"adam": [[0.2, 3.4], [0, 0.6]], "stephen": [[-2.8, 1.2], [0, 2]], "john-dune": [[-2.9, 2.8], [0, 2]]},
  "parts": {
   "start": [
    {"who": "adam", "say": "That was better! You got me that time, because I thought that you were going to drop the point again.", "to": "william", "if": ["adam-bout=won"], "shot": "both"},

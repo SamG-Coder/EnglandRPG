@@ -8,7 +8,6 @@
  "place": "camp",
  "days": ["1367-07-29", "1367-07-29"],
  "comes": 9,
- "stands": {"adam": [[0.2, 3.4], [0, 0]]},
  "parts": {
   "start": [
    {"who": "adam", "say": "Here, catch! There's an hour of light left, and that clerk's going to need all of it.", "shot": "both"},

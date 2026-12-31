@@ -466,6 +466,7 @@ impl Hauler {
                         looks: looks.into(),
                         busy: false,
                         touches: false,
+                        sits: false,
                     }),
                 };
                 now.parish.errands.insert(who.clone(), errand);

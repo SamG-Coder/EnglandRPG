@@ -69,7 +69,7 @@ impl Scenes {
             vec![]
         };
         let mut sent = vec![];
-        for (who, [at, to]) in due {
+        for (who, [at, to], sits) in due {
             let goes = now.cast.iter().any(|it| it == who)
                 && !now.parish.is_dead(who)
                 && !now.parish.is_on_the_road(who);
@@ -87,6 +87,7 @@ impl Scenes {
                     looks: to.extend(now.floor.ground_height(to) + FACE).into(),
                     busy: false,
                     touches: false,
+                    sits,
                 }),
             };
             now.parish.errands.insert(who.to_owned(), errand.clone());
@@ -106,7 +107,8 @@ impl Scenes {
     fn hurries(&mut self, now: &Now) {
         let talks = now.parish.who_is_due().flat_map(|talk| &talk.stands);
         let talks = talks.map(|(who, at)| (who.as_str(), at.map(Vec2::from)));
-        for (who, [at, to]) in now.parish.who_stands().into_iter().chain(talks) {
+        let stands = now.parish.who_stands().into_iter();
+        for (who, [at, to]) in stands.map(|(who, at, _)| (who, at)).chain(talks) {
             let Some(it) = now.parish.folk.get(who) else {
                 continue;
             };

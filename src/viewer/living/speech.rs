@@ -1059,6 +1059,7 @@ impl Speech {
                     looks: looks.extend(now.floor.ground_height(looks) + FACE).into(),
                     busy: false,
                     touches: false,
+                    sits: false,
                 };
                 let errand = Errand {
                     to: at.into(),

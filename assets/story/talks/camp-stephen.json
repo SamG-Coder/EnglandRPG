@@ -5,12 +5,12 @@
  "kind": "story",
  "known": {"why": "He has come back along the line and stops beside them."},
  "with": "stephen",
+ "near": 5.5,
  "others": ["john-dune"],
  "place": "camp",
  "after": "lift-adam",
  "days": ["1367-07-30", "1367-07-30"],
  "comes": 9,
- "stands": {"stephen": [[2.4, 28.6], [0.2, 27.4]], "john-dune": [[3.4, 29.6], [0.2, 27.6]], "adam": [[-0.6, 27.6], [1.0, 27.8]]},
  "parts": {
   "start": [
    {"who": "stephen", "say": "Have you found a cart for him, Will?", "to": "william", "shot": "both"},

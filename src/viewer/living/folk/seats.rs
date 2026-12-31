@@ -9,6 +9,8 @@ use rest::Goal;
 /// So near to it, in metres, and turned to it, as a cosine, he uses it.
 const HIS: f32 = 0.12;
 const TURNED: f32 = 0.98;
+/// The same for somebody whom the story has sit there.
+const NEAR: f32 = 0.35;
 /// Steps a second, and seconds after which he is there in any case.
 const RATE: f32 = 60.;
 const WHOLE: f32 = 9.;
@@ -47,16 +49,31 @@ impl Village {
         }
         for i in 0..self.bodies {
             let man = &self.all[i];
-            let calm = matches!(man.goes, Goes::Nowhere) && man.errand.is_none();
+            // Somebody who has been asked to sit there does so before anything
+            // else.
+            let asked = man
+                .errand
+                .filter(|it| it.post.is_some_and(|post| post.sits));
+            let asked = asked.map(|it| Vec2::from(it.to));
+            let calm = matches!(man.goes, Goes::Nowhere) && man.errand.is_none() || asked.is_some();
             let calm = calm && matches!(man.feet, Feet::Neighbour(_)) && !self.fights(i, now);
-            let seat = self.seat_at(i, man.place).filter(|seat| {
+            let (own, near) = match asked {
+                Some(to) => {
+                    let there = |seat: &Seat| {
+                        seat.bed.is_none() && Vec2::from(seat.feet).distance(to) < NEAR
+                    };
+                    (self.seats.iter().position(there), NEAR)
+                }
+                None => (self.seat_at(i, man.place), HIS),
+            };
+            let seat = own.filter(|seat| {
                 let feet = Vec2::from(self.seats[*seat].feet);
                 let at = self.stand(i, now).map(|(at, ..)| at);
-                calm && at.is_some_and(|at| at.distance(feet) < HIS)
+                calm && at.is_some_and(|at| at.distance(feet) < near)
             });
             let goal = match seat {
                 Some(seat) if self.seats[seat].bed.is_some() => Goal::Sleep,
-                Some(_) if man.called.is_none() => Goal::Sit,
+                Some(_) if man.called.is_none() || asked.is_some() => Goal::Sit,
                 _ => Goal::Up,
             };
             let man = &mut self.all[i];

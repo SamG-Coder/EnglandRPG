@@ -192,6 +192,7 @@ impl Escort {
                     looks: (him.extend(now.view.eye.z - 0.6)).into(),
                     busy: true,
                     touches: true,
+                    sits: false,
                 }),
             }
         } else {
@@ -208,6 +209,7 @@ impl Escort {
                     looks: ahead.extend(now.view.eye.z).into(),
                     busy: true,
                     touches: true,
+                    sits: false,
                 }),
             }
         };

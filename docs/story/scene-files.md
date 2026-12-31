@@ -39,7 +39,7 @@ Talks and acts have their names in common. Once he has had a talk or done an act
   "who": { "gilbert": [[13, 22], [13, 30]], "richard": [[11, 24], [13, 22]] } }
 ```
 
-Each of them goes there in time and looks at the second point. Whoever is asleep, dead or on the road does not.
+Each of them goes there in time and looks at the second point. Whoever is named in `"sits": ["adam"]` sits there and stays so, whoever speaks to him. His point is the one where the feet are before the seat (`assets/life/seats.json`). Whoever is asleep, dead or on the road does not.
 
 ## What is open to him
 

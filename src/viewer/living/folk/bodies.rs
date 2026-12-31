@@ -74,7 +74,7 @@ impl Village {
             return;
         }
         self.asked = 0.;
-        let stand = now.parish.who_stands().into_iter().map(|(who, _)| who);
+        let stand = now.parish.who_stands().into_iter().map(|(who, ..)| who);
         let speak = now
             .parish
             .who_is_due()

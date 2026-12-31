@@ -8,8 +8,7 @@
  "place": "camp",
  "after": "lie-down",
  "days": ["1367-07-30", "1367-07-30"],
- "comes": 6,
- "stands": {"adam": [[-2.45, -21.6], [-2.2, -20.2]]},
+ "calls": 2.6,
  "parts": {
   "start": [
    {"who": "adam", "say": "Is that rain I can hear?", "shot": "close"},

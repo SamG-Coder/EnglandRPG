@@ -8,8 +8,7 @@
  "place": "camp",
  "after": "take-purse",
  "days": ["1367-07-30", "1367-07-30"],
- "comes": 6,
- "stands": {"adam": [[-0.6, 27.6], [1.0, 27.8]]},
+ "calls": 2.6,
  "parts": {
   "start": [
    {"wait": 1.6, "who": "adam", "shot": "close"},
