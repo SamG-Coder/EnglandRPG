@@ -24,8 +24,8 @@ fn family(key: &str) -> Layer {
         "timber" | "endgrain" | "carved" | "osier" => Wood,
         "bark" => Bark,
         "straw" | "stubble" | "rick_culm" | "rick_cut" => Straw,
-        "plaster" | "limewash" => Plaster,
-        "chalk" | "ashlar" | "slate" | "lava" | "flagstone" | "lime_mortar" => Stone,
+        "plaster" | "limewash" | "render" => Plaster,
+        "chalk" | "ashlar" | "limestone" | "slate" | "lava" | "flagstone" | "lime_mortar" => Stone,
         "iron" | "latten" | "edge" => Metal,
         "glaze" | "clay" => Ceramic,
         "flax" | "wool" | "faded_wool" | "striped" | "extended" | "tabby" | "linen" | "fleece"
