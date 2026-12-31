@@ -149,7 +149,7 @@ def in_two_places(found):
         for who in json.loads(row["who"]):
             for e in DB.execute("select e.* from present p join events e on e.id=p.event where p.person=? and e.date=?", (who, row["day"])):
                 talk = DB.execute("select scene from lines where talk=? limit 1", (row["talk"],)).fetchone()
-                if talk and e["id"].split(".")[-1] != talk["scene"] and None not in (far := [miles(e["place"]), miles(row["place"])]) and abs(far[0] - far[1]) > 20:
+                if talk and e["id"] != talk["scene"] and None not in (far := [miles(e["place"]), miles(row["place"])]) and abs(far[0] - far[1]) > 20:
                     found.add("two places on one day", f"talk.{row['talk']}.start.1", f"{who} is at {e['place']} on that day")
 
 
