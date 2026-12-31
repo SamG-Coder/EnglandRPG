@@ -528,8 +528,11 @@ impl Programs {
             // The path tracer takes the driver longest, so nobody waits for it
             // before all the others begin.
             std::thread::scope(|scope| {
+                // It takes the longest, also beside a game that goes on.
+                let beside = crate::beside::is_on();
                 let trace = traced.map(|(rays, constants)| {
                     let work = move || {
+                        crate::beside::goes_along(beside);
                         let info = crate::gpu::shader_constants(&constants);
                         launch::Launch::new(g, rays, layout, &info)
                     };
