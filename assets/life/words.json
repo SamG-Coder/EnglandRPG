@@ -81,7 +81,6 @@
     "route-york": ["to York with the cart", "on the road to York with the cart"],
     "door": ["back to my door", "at the door of the house by the road"],
     "pen": ["to the horses", "with the horses beside the house"],
-    "ferry-water": ["down to the river", "down at the river"],
     "route-north": ["north with the cart", "on the road north with the cart"],
     "route-mounth": ["over the Mounth with the ponies", "on the pass with the ponies"],
     "mill": ["to the mill", "at the mill"],
@@ -240,27 +239,6 @@
         "I've got salt, and a bag of nails for Nicholas, and a seat that's still free for a penny."
       ]
     },
-    "cart-fare": {
-      "john-carter": [
-        "Thank you. Sit on the sack, because the board's hard, and you'd feel every stone in the road.",
-        "Good, then I've got somebody to talk to. She never answers me.",
-        "That's right, a penny. Get up here beside me, and mind the whip."
-      ]
-    },
-    "cart-work": {
-      "john-carter": [
-        "I'd rather have your arms than your penny anyway. Those sacks go at the front.",
-        "Then take the other end of this for me, and after that you can sit down for the rest of the day.",
-        "You can tie it down for me. Pull hard, because I lost a whole sack on the brow once."
-      ]
-    },
-    "cart-poor": {
-      "john-carter": [
-        "That isn't a penny. But you've got two arms, so help me load, and I'll take you for that.",
-        "You're short, but never mind. Give me a hand with the sacks, and we'll leave it at that.",
-        "Keep that for your dinner. If you load for me, you can ride for nothing."
-      ]
-    },
     "cart-village": {
       "john-carter": [
         "Go on, lass! She always looks back here, because she thinks that I've forgotten something.",
@@ -316,20 +294,6 @@
         "I can see our light. Beton puts it out for me when I'm late, and I'm always late.",
         "She's going faster, do you feel it? She knows that there's hay at the end of it.",
         "You can smell somebody's fire already, so we're as good as home."
-      ]
-    },
-    "cart-horse": {
-      "john-carter": [
-        "Get out of the way there! She can't go round you with a load behind her.",
-        "Whoa, lass, stand still. There's somebody in front of us.",
-        "Come on, out of the road! We'd like to get home today."
-      ]
-    },
-    "cart-down": {
-      "john-carter": [
-        "Do you want to walk? All right, but I'm not going to wait for you at the top.",
-        "Whoa, lass. Watch your foot on the wheel, because it's wet.",
-        "Get down, then. If you change your mind, you'll have to run after us."
       ]
     },
     "bootham-cart": {
@@ -429,9 +393,9 @@
         "I've got four languages, and in all of them I'd tell you not to stand behind her."
       ],
       "road-boy": [
-        "That one's Dubh, and the fat one's Abbot. We call him that because he once bit a friar in the sleeve.",
+        "That one's Dubh, and the fat one's Abbot. We call him that since he bit a friar in the sleeve.",
         "She'll let me go over the Mounth by myself this year. She hasn't said so yet, but she will.",
-        "Do you want to know which one's the best? It's the ugly one, and it was just the same with the last four."
+        "Do you want to know which one's the best? It's the ugly one, and it was the same last year."
       ]
     },
     "carter-yard": {
@@ -467,7 +431,7 @@
         "A halfpenny for the straw, and threepence for a horse. If you snore, you sleep with the ponies."
       ],
       "road-hutman": [
-        "The bed's a halfpenny, if you've got one. A horse is threepence, because I carried that hay up here."
+        "The bed's a halfpenny, if you've got one. A horse is threepence, because I had to carry that hay."
       ]
     },
     "bed-morning": {
@@ -537,6 +501,225 @@
       ],
       "road-hutman": [
         "Go down slowly. It's always the ones who are nearly home who break a leg."
+      ]
+    },
+    "north-bootham": {
+      "simon-tait": [
+        "Hold on to the rail, because there are more holes in Bootham than there are houses.",
+        "Take a good look at the Minster. You won't see anything as high as that until Durham."
+      ]
+    },
+    "north-galtres": {
+      "simon-tait": [
+        "This is the forest of Galtres, so put your purse under your shirt and leave it there.",
+        "There was a knight who used to rob people in here, and the king's pardoned him for it."
+      ]
+    },
+    "north-cross": {
+      "simon-tait": [
+        "That's the cross up there. Agnes lets a bed, and she brews the ale herself.",
+        "Do you see the smoke? That's Agnes, and she's always got something on the fire."
+      ]
+    },
+    "north-durham": {
+      "simon-tait": [
+        "If the wind's right, you can hear the bells of Durham from behind that hill.",
+        "The monks have got the good land along here, and we've got the road."
+      ]
+    },
+    "north-ferry": {
+      "simon-tait": [
+        "That's the ferry house. The bridge has been down for as long as I can remember.",
+        "Robert's going to shout at you down there. He shouts at everybody, so don't take it badly."
+      ]
+    },
+    "north-search": {
+      "simon-tait": [
+        "The warden's men want to look under the cloth. I'll do the talking, and you just look tired.",
+        "They're after bows and corn and armour, and English money. Have you got any of that?"
+      ]
+    },
+    "north-water": {
+      "simon-tait": [
+        "Lift your feet up! It only comes up to the axle, most days.",
+        "Don't look at the water, look at the other side. That's how I do it, and so does she."
+      ]
+    },
+    "north-perth": {
+      "simon-tait": [
+        "That's Perth, and it's as far as a cart can go. Bethoc's got ponies for the rest.",
+        "We're there. From here on you'll have to get used to a horse that's shorter than you are."
+      ]
+    },
+    "north-home": {
+      "simon-tait": [
+        "We're going home! She can smell her own stable from here, and I can nearly smell mine.",
+        "It's only half as far on the way back. That's what I tell her, anyway."
+      ]
+    },
+    "north-tweed-home": {
+      "simon-tait": [
+        "There's the Tweed again, and from the other side on the ale gets better.",
+        "We'll be in England soon. You'll notice it by the ale."
+      ]
+    },
+    "north-cross-home": {
+      "simon-tait": [
+        "There's the cross, so that's half of the way behind us.",
+        "I'm going to eat at Agnes's, and then nobody's going to wake me."
+      ]
+    },
+    "north-galtres-home": {
+      "simon-tait": [
+        "We're back in Galtres. They rob people on the way home as well, so leave your purse where it is.",
+        "It's half a day from here, and then you can sleep in a proper bed again."
+      ]
+    },
+    "north-york-home": {
+      "simon-tait": [
+        "That's York. You can smell the river from here already.",
+        "There's the bar. She always goes faster when she sees it, and so do I."
+      ]
+    },
+    "mounth-start": {
+      "bethoc": [
+        "The cart has to stay here. Nothing with a wheel goes any farther.",
+        "Stay behind me. The pony knows that already, but you don't."
+      ]
+    },
+    "mounth-house": {
+      "bethoc": [
+        "There's one house in the next two days, so drink while there's water.",
+        "Don't steer her. She knows where to put her feet, and you don't."
+      ]
+    },
+    "mounth-hut": {
+      "bethoc": [
+        "That's the hut, and Gilleoin's got a fire. He'll talk to you all night.",
+        "You'll be warm tonight. You won't sleep much, because he talks."
+      ]
+    },
+    "mounth-top": {
+      "bethoc": [
+        "This is the top. From here on all the water runs to the north.",
+        "The worst is behind you now. The rest is only far."
+      ]
+    },
+    "mounth-loch": {
+      "bethoc": [
+        "That's the loch down there. It never freezes, and nobody knows why.",
+        "Don't ask me how deep it is. Gillecrist let down all the rope that he had, and it wasn't enough."
+      ]
+    },
+    "mounth-castle": {
+      "bethoc": [
+        "There's your castle. I don't go in if I can help it, because they count everybody.",
+        "That's Urquhart. It looks bigger from here than it does when you're inside."
+      ]
+    },
+    "mounth-back": {
+      "bethoc": [
+        "We're going home, and the ponies know it already. So hold on.",
+        "It's the same way back, but they walk it faster."
+      ]
+    },
+    "mounth-hut-back": {
+      "bethoc": [
+        "There's the hut again. He hasn't had anybody to talk to since we left.",
+        "Let him talk tonight. It's a long time until somebody else comes."
+      ]
+    },
+    "mounth-down": {
+      "bethoc": [
+        "It's warmer down there. You'll feel it as soon as we're off the hill.",
+        "Lean back now, and let her go as slowly as she wants."
+      ]
+    },
+    "mounth-yard": {
+      "bethoc": [
+        "That's my yard, and the boy's seen us already. So there'll be something hot.",
+        "We're there. Get down before she lies down with you."
+      ]
+    },
+    "mounth-rope": {
+      "bethoc": [
+        "Give me the rope, because she's earned her hay.",
+        "Give me the rope, and rub your legs. They'll hurt tomorrow."
+      ]
+    },
+    "cart-fare": {
+      "john-carter": [
+        "Thank you. Sit on the sack, because the board's hard, and you'd feel every stone in the road.",
+        "Good, then I've got somebody to talk to. She never answers me.",
+        "That's right, a penny. Get up here beside me, and mind the whip."
+      ],
+      "simon-tait": [
+        "Good, then that's settled. Get up here, and leave me the side with the whip.",
+        "Thank you. You can sit where the last one sat, and he never fell off."
+      ],
+      "bethoc": [
+        "Take the grey one, then, and don't pull at her mouth.",
+        "I'll count it at home. Get on the grey one, and let her walk behind me."
+      ]
+    },
+    "cart-work": {
+      "john-carter": [
+        "I'd rather have your arms than your penny anyway. Those sacks go at the front.",
+        "Then take the other end of this for me, and after that you can sit down for the rest of the day.",
+        "You can tie it down for me. Pull hard, because I lost a whole sack on the brow once."
+      ],
+      "simon-tait": [
+        "Take the other end of this, then, and after that you can sit until it hurts.",
+        "That's fine by me. The heavy ones go over the axle, and mind your fingers."
+      ],
+      "bethoc": [
+        "Then tie those sacks down for me, and tie them well. After that you can get on the grey one.",
+        "Carry those two over here, and don't put them down in the wet. Then you can ride."
+      ]
+    },
+    "cart-poor": {
+      "john-carter": [
+        "That isn't a penny. But you've got two arms, so help me load, and I'll take you for that.",
+        "You're short, but never mind. Give me a hand with the sacks, and we'll leave it at that.",
+        "Keep that for your dinner. If you load for me, you can ride for nothing."
+      ],
+      "simon-tait": [
+        "That's not enough. But I've got cloth to lift and you've got a back, so we can talk about it."
+      ],
+      "bethoc": [
+        "That's too little. But somebody has to load the ponies, so you can work for it."
+      ]
+    },
+    "cart-horse": {
+      "john-carter": [
+        "Get out of the way there! She can't go round you with a load behind her.",
+        "Whoa, lass, stand still. There's somebody in front of us.",
+        "Come on, out of the road! We'd like to get home today."
+      ],
+      "simon-tait": [
+        "Out of the way! She's eleven, and she doesn't like to stop twice.",
+        "You there, in front! There's a whole load behind this horse!"
+      ]
+    },
+    "cart-down": {
+      "john-carter": [
+        "Do you want to walk? All right, but I'm not going to wait for you at the top.",
+        "Whoa, lass. Watch your foot on the wheel, because it's wet.",
+        "Get down, then. If you change your mind, you'll have to run after us."
+      ],
+      "simon-tait": [
+        "If you want to walk, then walk. I'll see you when she stops to drink.",
+        "Mind the wheel, and don't get down on the side where the ditch is."
+      ]
+    },
+    "cart-dark": {
+      "john-carter": [
+        "It's too dark for me. We'll wait here until it gets light again.",
+        "She sees better than I do at night, but she can't see the ruts. We'll go on in the morning."
+      ],
+      "simon-tait": [
+        "I can't see her ears any more, so this is where we stop. We'll go on when it's light.",
+        "That's enough for today. I'm not driving into a ditch that I can't see."
       ]
     },
     "road-toll": {
@@ -922,7 +1105,7 @@
     "It's dark, and the ponies are asleep. You should be as well."
    ],
    "road-boy": [
-    "I'm not tired. I'm only sitting here because the ponies like it."
+    "I'm not tired. I'm only sitting here because the ponies like it when somebody's with them."
    ],
    "road-hutman": [
     "Come in, come in. Nobody goes past a fire up here, and least of all at night."

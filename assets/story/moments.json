@@ -2854,6 +2854,18 @@
      "state": [
       "pleased, he does not like to drive alone"
      ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
     }
    }
   },
@@ -2869,6 +2881,18 @@
      "state": [
       "practical"
      ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
     }
    }
   },
@@ -2883,6 +2907,18 @@
      "does": "looks at what lies in the other one's hand and closes it again for him",
      "state": [
       "kind, and has been poor himself"
+     ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
      ]
     }
    }
@@ -3019,6 +3055,12 @@
      "state": [
       "startled, then short"
      ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
     }
    }
   },
@@ -3033,6 +3075,12 @@
      "does": "holds her and looks over his shoulder",
      "state": [
       "does not mind either way"
+     ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
      ]
     }
    }
@@ -3633,6 +3681,387 @@
      "does": "sits before his fire and puts a peat on it",
      "state": [
       "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "north-bootham": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-galtres": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-cross": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-durham": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-ferry": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-search": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-water": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-perth": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-tweed-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-cross-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-galtres-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-york-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "mounth-start": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-house": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-hut": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-top": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-loch": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-castle": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-back": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-hut-back": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-down": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-yard": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-rope": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "cart-dark": {
+   "hours": [
+    16.0,
+    24.0
+   ],
+   "place": "beside the cart or the ponies, or on the way with them",
+   "who": {
+    "john-carter": {
+     "does": "holds the horse in the middle of the road",
+     "state": [
+      "cannot see the ruts any more, wants to be home"
+     ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
      ]
     }
    }

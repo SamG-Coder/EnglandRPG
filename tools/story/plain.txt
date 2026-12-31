@@ -95,6 +95,7 @@ between
 beverley
 beyond
 big
+bigger
 bin
 bind
 binding
@@ -289,6 +290,7 @@ drif
 drink
 dripping
 drive
+driving
 drop
 drove
 drown
@@ -412,6 +414,7 @@ fourpence
 fourth
 fox
 free
+freeze
 fresh
 friday
 friendlier
@@ -819,6 +822,7 @@ price
 promise
 promised
 prop
+proper
 properly
 pull
 pulled
@@ -887,6 +891,7 @@ rot
 rotted
 round
 row
+rub
 run
 rung
 running
@@ -928,6 +933,7 @@ serve
 served
 set
 settle
+settled
 sewed
 shadow
 shaft
@@ -1042,6 +1048,7 @@ staying
 steal
 steep
 steeper
+steer
 step
 stephano
 stick
@@ -1294,6 +1301,7 @@ working
 worn
 worry
 worse
+worst
 worth
 would
 wouldn't

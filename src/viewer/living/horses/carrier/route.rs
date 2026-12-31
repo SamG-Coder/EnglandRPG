@@ -8,7 +8,6 @@ use super::*;
 use crate::parish::{
     Moment,
     route::{Haul, ROUTES, Route},
-    words::Words,
 };
 
 /// Seconds of the village after which everything is where the clock has it.
@@ -62,8 +61,7 @@ pub(in crate::viewer::living::horses) struct Hauler {
     shut: f32,
     held: f32,
     says: f32,
-    /// What he says comes from `words.json`, each time another line.
-    words: Words,
+    voice: Voice,
     /// He has called to him already.
     hailed: bool,
     /// When the last picture was.
@@ -111,7 +109,7 @@ impl Hauler {
                 shut: 0.,
                 held: 0.,
                 says: 0.,
-                words: Words::default(),
+                voice: Voice::default(),
                 hailed: false,
                 then: None,
                 solids,
@@ -557,15 +555,8 @@ impl Hauler {
         ]
     }
 
-    /// The driver says something: one of his lines for this case, or this line
-    /// if there is no such case.
     fn tells(&mut self, what: &str, now: &mut Now) {
-        let driver = &self.route.driver;
-        if let Some(line) = self.words.say(what, driver, now.parish.now, &[]) {
-            now.tell(driver, &line);
-        } else if what.contains(' ') {
-            now.tell(driver, what);
-        }
+        self.voice.tells(&self.route.driver, what, now);
     }
 
     pub fn take(&mut self, id: usize, now: &mut Now) -> bool {

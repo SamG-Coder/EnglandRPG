@@ -316,12 +316,8 @@ impl Drover {
         } else if let Err(why) = now.parish.pays_for_a_seat(self.route, works) {
             now.say(why);
         } else {
-            let line = if works {
-                "Tie the sacks down well, then, and get on the grey one."
-            } else {
-                "Get on the grey one. Let her walk behind me, and she will not put a foot wrong."
-            };
-            now.tell(&self.route.driver, line);
+            let what = if works { "cart-work" } else { "cart-fare" };
+            self.train.voice.tells(&self.route.driver, what, now);
             return Some(true);
         }
         Some(false)
@@ -441,10 +437,8 @@ impl Drover {
             now.parish.paid = None;
             if self.is_with(now.parish) {
                 now.parish.rope = None;
-                now.tell(
-                    &self.route.driver,
-                    "Give me the rope. She has earned her hay.",
-                );
+                let voice = &mut self.train.voice;
+                voice.tells(&self.route.driver, "mounth-rope", now);
             }
         }
     }

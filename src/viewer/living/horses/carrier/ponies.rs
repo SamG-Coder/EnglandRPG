@@ -90,6 +90,7 @@ pub(super) struct Train {
     pub gone: [f32; 2],
     waits: bool,
     said: f32,
+    pub voice: Voice,
     solid: usize,
 }
 
@@ -106,6 +107,7 @@ impl Train {
             gone: [-1.; 2],
             waits: false,
             said: 0.,
+            voice: Voice::default(),
             solid: all[first].solid,
         }
     }
@@ -230,9 +232,9 @@ impl Train {
         if quiet
             && up
             && before < self.gone[1]
-            && let Some(line) = track.says([before, self.gone[1]])
+            && let Some(what) = track.says([before, self.gone[1]])
         {
-            now.tell(who, line);
+            self.voice.tells(who, what, now);
         }
     }
 

@@ -216,22 +216,30 @@ fn says(it: &mut Stage, case: &str) -> bool {
     all.iter().any(|own| line.ends_with(own))
 }
 
-/// Every case on the road has lines, and none of them comes at a place that the
-/// cart does not pass.
+/// Whoever drives or leads has lines for every place at which his road wants him
+/// to say something, and for what can always happen.
 #[test]
-fn he_has_words_for_every_stretch_of_the_road() {
-    let mut cases = vec![];
-    for leg in [0, 1] {
-        let run = route().leg(leg);
-        for gone in 0..run.long() as usize {
-            let gone = gone as f32;
-            cases.extend(run.says([gone, gone + 1.]));
+fn they_have_words_for_every_stretch_of_their_roads() {
+    let mut count = vec![];
+    for route in ROUTES.iter() {
+        let mut cases = vec!["cart-fare", "cart-work", "cart-poor"];
+        if route.goes_through(Place::York) {
+            cases.extend(["cart-horse", "cart-down", "cart-dark"]);
+        }
+        let always = cases.len();
+        for leg in 0..route.legs() {
+            let run = route.leg(leg);
+            let marks = (0..run.long() as usize).map(|gone| gone as f32);
+            cases.extend(marks.filter_map(|gone| run.says([gone, gone + 1.])));
+        }
+        count.push((route.id.as_str(), cases.len() - always));
+        for case in cases {
+            let all = crate::parish::words::all(case, &route.driver);
+            assert!(!all.is_empty(), "{} has nothing for {case}", route.driver);
         }
     }
-    assert_eq!(cases.len(), 8, "{cases:?}");
-    for case in cases {
-        assert!(crate::parish::words::all(case, "john-carter").len() > 2);
-    }
+    count.sort();
+    assert_eq!(count, [("mounth", 10), ("north", 13), ("york", 8)]);
 }
 
 /// He calls to him once, takes his penny with another word, and says on the way

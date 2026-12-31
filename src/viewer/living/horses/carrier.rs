@@ -14,6 +14,7 @@ use boat::Boat;
 use cart::Cart;
 use events::Happens;
 use rest::Approach;
+use voice::Voice;
 
 mod boat;
 mod cart;
@@ -23,6 +24,7 @@ pub(super) mod ponies;
 pub(super) mod route;
 #[cfg(test)]
 mod tests;
+mod voice;
 pub(super) mod wayside;
 
 /// How far along its line the horse stands before they set out, and how far
