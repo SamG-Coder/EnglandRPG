@@ -228,5 +228,9 @@ impl Grounds {
         swap(&mut self.gate, &mut live.gate);
         swap(&mut self.living, &mut live.living);
         swap(&mut self.home, &mut live.home);
+        // Its sounds are read beside the game and fade in.
+        if let Some(audio) = &live.audio {
+            audio.enters(&o.path);
+        }
     }
 }
