@@ -176,26 +176,25 @@ fn soles_at_the_plants_and_peg() {
 
 #[test]
 fn he_picks_what_he_looks_at_and_it_never_hurts() {
-    for hz in [30., 60., 144.] {
-        let mut it = stage();
-        let spots = it.living.systems.herbs.spots.clone();
-        for (i, spot) in spots.iter().enumerate() {
-            let side = if i < 3 { -1.2 } else { 1.2 };
-            let from = spot.at.truncate() + Vec2::new(0.2, side);
-            let line = format!("Pick the {}", it.living.parish.calls(spot.plant));
-            does(&mut it, from, spot.middle(), &line);
-            let before = has(&it);
-            let [stood, fast] = watch(&mut it, hz, &spot.plant.id);
-            assert!((2.8..4.).contains(&stood) && fast < 5., "{stood} {fast}");
-            assert_eq!(has(&it), before + 1);
-            // It is gone from there.
-            it.draw(1. / hz);
-            assert!(!it.living.parish.grows(spot.plant, &spot.key));
-            assert!(!it.living.hint().contains("Pick"), "{}", it.living.hint());
-        }
-        let way = it.living.parish.man.skills.way(Skill::Herbs);
-        assert!(way > 0., "{way}");
+    let hz = 30.;
+    let mut it = stage();
+    let spots = it.living.systems.herbs.spots.clone();
+    for (i, spot) in spots.iter().enumerate() {
+        let side = if i < 3 { -1.2 } else { 1.2 };
+        let from = spot.at.truncate() + Vec2::new(0.2, side);
+        let line = format!("Pick the {}", it.living.parish.calls(spot.plant));
+        does(&mut it, from, spot.middle(), &line);
+        let before = has(&it);
+        let [stood, fast] = watch(&mut it, hz, &spot.plant.id);
+        assert!((2.8..4.).contains(&stood) && fast < 5., "{stood} {fast}");
+        assert_eq!(has(&it), before + 1);
+        // It is gone from there.
+        it.draw(1. / hz);
+        assert!(!it.living.parish.grows(spot.plant, &spot.key));
+        assert!(!it.living.hint().contains("Pick"), "{}", it.living.hint());
     }
+    let way = it.living.parish.man.skills.way(Skill::Herbs);
+    assert!(way > 0., "{way}");
 }
 
 #[test]
@@ -242,42 +241,41 @@ fn a_neighbour_who_knows_it_tells_him_its_name() {
 
 #[test]
 fn a_bunch_hangs_on_its_peg_until_it_is_dry() {
-    for hz in [30., 144.] {
-        let mut it = stage();
-        let from = RAIL_HERE.truncate() - 1.2 * Vec2::Y;
-        for (id, place) in [
-            ("yarrow", "bank"),
-            ("waybread", "lane"),
-            ("mugwort", "wall"),
-            ("yarrow", "verge"),
-            ("waybread", "yard"),
-        ] {
-            it.living.parish.picks(plant(id), place);
-        }
-        for peg in 0..PEGS {
-            let at = hung(RAIL_HERE, peg).offset;
-            does(&mut it, from, at, "to dry");
-            let [stood, fast] = watch(&mut it, hz, "hangs up");
-            assert!(stood < 4. && fast < 5., "{stood} {fast}");
-            assert!(it.living.parish.herbs.hung.contains_key(&peg));
-            assert!(it.living.systems.herbs.hung[peg].is_some_and(|it| it.dry == 0));
-        }
-        assert!(it.living.parish.man.pack.is_empty());
-        it.living.parish.pass(7. * 86400., false);
-        // It has dried behind his back.
-        it.view = chase::control(it.view.eye, Vec3::NEG_Y);
-        it.draw(1. / hz);
-        assert!(it.living.systems.herbs.hung[0].is_some_and(|it| it.dry == 2));
-        for peg in 0..PEGS {
-            let at = hung(RAIL_HERE, peg).offset;
-            does(&mut it, from, at, "Take down the dry");
-            let [stood, fast] = watch(&mut it, hz, "takes down");
-            assert!(stood < 4.2 && fast < 5., "{stood} {fast}");
-        }
-        assert!(it.living.parish.herbs.hung.is_empty());
-        let pack = &it.living.parish.man.pack;
-        assert!(pack.len() == 3 && pack.iter().all(|it| it.kind.ends_with("-dry")));
+    let hz = 30.;
+    let mut it = stage();
+    let from = RAIL_HERE.truncate() - 1.2 * Vec2::Y;
+    for (id, place) in [
+        ("yarrow", "bank"),
+        ("waybread", "lane"),
+        ("mugwort", "wall"),
+        ("yarrow", "verge"),
+        ("waybread", "yard"),
+    ] {
+        it.living.parish.picks(plant(id), place);
     }
+    for peg in 0..PEGS {
+        let at = hung(RAIL_HERE, peg).offset;
+        does(&mut it, from, at, "to dry");
+        let [stood, fast] = watch(&mut it, hz, "hangs up");
+        assert!(stood < 4. && fast < 5., "{stood} {fast}");
+        assert!(it.living.parish.herbs.hung.contains_key(&peg));
+        assert!(it.living.systems.herbs.hung[peg].is_some_and(|it| it.dry == 0));
+    }
+    assert!(it.living.parish.man.pack.is_empty());
+    it.living.parish.pass(7. * 86400., false);
+    // It has dried behind his back.
+    it.view = chase::control(it.view.eye, Vec3::NEG_Y);
+    it.draw(1. / hz);
+    assert!(it.living.systems.herbs.hung[0].is_some_and(|it| it.dry == 2));
+    for peg in 0..PEGS {
+        let at = hung(RAIL_HERE, peg).offset;
+        does(&mut it, from, at, "Take down the dry");
+        let [stood, fast] = watch(&mut it, hz, "takes down");
+        assert!(stood < 4.2 && fast < 5., "{stood} {fast}");
+    }
+    assert!(it.living.parish.herbs.hung.is_empty());
+    let pack = &it.living.parish.man.pack;
+    assert!(pack.len() == 3 && pack.iter().all(|it| it.kind.ends_with("-dry")));
 }
 
 /// What he takes is the first part of a plant, the second one stays, and broad

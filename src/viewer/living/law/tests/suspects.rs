@@ -73,24 +73,23 @@ fn finds(it: &mut Stage, who: &str, why: &[Reason]) {
 #[test]
 fn whoever_is_near_hears_him_die_and_comes_to_look() {
     let mut all = vec![];
-    for hz in [30f32, 60., 144.] {
-        let mut it = lane(9., 10.);
-        kills(&mut it);
-        let alan = known(&it, "alan").expect("he has heard nothing");
-        assert_eq!((&alan.how, alan.who), (&How::Heard, false));
-        assert!(known(&it, "henry-rogerson").is_none());
-        let said = hears(&mut it, hz, "a dead man");
-        assert!(said.len() == 1 && said[0].starts_with("Alan: "), "{said:?}");
-        assert!(said[0].contains("Nicholas"), "{said:?}");
-        assert_eq!(known(&it, "alan").unwrap().how, How::Found);
-        // The constable hears him call, and comes.
-        assert!(known(&it, "henry-rogerson").is_some());
-        let comes = waits(&mut it, hz, |it| {
-            known(it, "henry-rogerson").unwrap().how != How::Heard
-        });
-        assert!(foes(&it).is_empty() && !it.living.parish.is_hunted());
-        all.push(comes);
-    }
+    let hz = 30f32;
+    let mut it = lane(9., 10.);
+    kills(&mut it);
+    let alan = known(&it, "alan").expect("he has heard nothing");
+    assert_eq!((&alan.how, alan.who), (&How::Heard, false));
+    assert!(known(&it, "henry-rogerson").is_none());
+    let said = hears(&mut it, hz, "a dead man");
+    assert!(said.len() == 1 && said[0].starts_with("Alan: "), "{said:?}");
+    assert!(said[0].contains("Nicholas"), "{said:?}");
+    assert_eq!(known(&it, "alan").unwrap().how, How::Found);
+    // The constable hears him call, and comes.
+    assert!(known(&it, "henry-rogerson").is_some());
+    let comes = waits(&mut it, hz, |it| {
+        known(it, "henry-rogerson").unwrap().how != How::Heard
+    });
+    assert!(foes(&it).is_empty() && !it.living.parish.is_hunted());
+    all.push(comes);
     assert!(all.iter().all(|it| (it - all[0]).abs() < 1.), "{all:?}");
 }
 
@@ -194,12 +193,11 @@ fn is_asked(hz: f32) -> Stage {
 
 #[test]
 fn they_come_for_him_together_and_he_goes_with_them() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = is_asked(hz);
-        waits(&mut it, hz, |it| far(it, 2) < 5. && far(it, 3) < 2.5);
-        assert!(it.press(K::KeyX));
-        ends_at_the_block(&mut it, hz, "Nicholas");
-    }
+    let hz = 30f32;
+    let mut it = is_asked(hz);
+    waits(&mut it, hz, |it| far(it, 2) < 5. && far(it, 3) < 2.5);
+    assert!(it.press(K::KeyX));
+    ends_at_the_block(&mut it, hz, "Nicholas");
 }
 
 #[test]

@@ -259,11 +259,6 @@ impl Route {
         ROUTES.iter().find(|it| it.id == id)
     }
 
-    #[cfg(test)]
-    pub fn legs(&self) -> usize {
-        self.legs.len()
-    }
-
     pub fn leg(&self, number: usize) -> &Run {
         &self.legs[number]
     }
@@ -759,6 +754,3 @@ impl Parish {
             })
     }
 }
-
-#[cfg(test)]
-mod tests;

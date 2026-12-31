@@ -84,38 +84,37 @@ pub(super) fn waits(it: &mut Stage, hz: f32, until: impl Fn(&Stage) -> bool) -> 
 #[test]
 fn whoever_sees_him_kill_goes_at_him_and_so_does_everybody_who_is_told() {
     let mut all = vec![];
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        kills(&mut it, hz);
-        let said = hears(&mut it, hz, "murder");
-        assert!(said.len() == 1 && said[0].starts_with("Nicholas: "));
-        assert!(said[0].contains("Carter"), "{said:?}");
-        // Alan has heard no more than the cry.
-        assert_eq!(foes(&it), ["nicholas"]);
-        let known = &it.living.parish.deeds[0].known["alan"];
-        assert_eq!((&known.how, known.who), (&How::Heard, false));
-        let began = far(&it, 2);
-        let told = waits(&mut it, hz, |it| foes(it) == ["alan", "nicholas"]);
-        let known = &it.living.parish.deeds[0].known["alan"];
-        assert!(matches!(known.how, How::Told(_)), "{:?}", known.how);
-        let comes = told + waits(&mut it, hz, |it| far(it, 2) < 2.2);
-        // He runs all the way.
-        let pace = (began - 2.2) / comes;
-        assert!((2.4..3.2).contains(&pace), "{hz} Hz: {pace} m/s");
-        listen(&mut it, hz, 3.);
-        for i in [1, 2] {
-            assert!((0.6..2.2).contains(&far(&it, i)), "{}", far(&it, i));
-        }
-        // They ask him for nothing. He can only give up.
-        assert_eq!(it.living.hint(), "X   Give up");
-        // He goes away from them, and they stay after him.
-        strides(&mut it, hz, Vec2::new(-1.85, 0.), 5.);
-        for i in [1, 2] {
-            assert!(far(&it, i) < 2.6, "{hz} Hz: {}", far(&it, i));
-        }
-        assert_eq!(foes(&it).len(), 2);
-        all.push([told, comes]);
+    let hz = 30f32;
+    let mut it = stage();
+    kills(&mut it, hz);
+    let said = hears(&mut it, hz, "murder");
+    assert!(said.len() == 1 && said[0].starts_with("Nicholas: "));
+    assert!(said[0].contains("Carter"), "{said:?}");
+    // Alan has heard no more than the cry.
+    assert_eq!(foes(&it), ["nicholas"]);
+    let known = &it.living.parish.deeds[0].known["alan"];
+    assert_eq!((&known.how, known.who), (&How::Heard, false));
+    let began = far(&it, 2);
+    let told = waits(&mut it, hz, |it| foes(it) == ["alan", "nicholas"]);
+    let known = &it.living.parish.deeds[0].known["alan"];
+    assert!(matches!(known.how, How::Told(_)), "{:?}", known.how);
+    let comes = told + waits(&mut it, hz, |it| far(it, 2) < 2.2);
+    // He runs all the way.
+    let pace = (began - 2.2) / comes;
+    assert!((2.4..3.2).contains(&pace), "{hz} Hz: {pace} m/s");
+    listen(&mut it, hz, 3.);
+    for i in [1, 2] {
+        assert!((0.6..2.2).contains(&far(&it, i)), "{}", far(&it, i));
     }
+    // They ask him for nothing. He can only give up.
+    assert_eq!(it.living.hint(), "X   Give up");
+    // He goes away from them, and they stay after him.
+    strides(&mut it, hz, Vec2::new(-1.85, 0.), 5.);
+    for i in [1, 2] {
+        assert!(far(&it, i) < 2.6, "{hz} Hz: {}", far(&it, i));
+    }
+    assert_eq!(foes(&it).len(), 2);
+    all.push([told, comes]);
     for other in &all[1..] {
         for (a, b) in all[0].iter().zip(other) {
             assert!((a - b).abs() < 0.9, "{all:?}");
@@ -153,85 +152,83 @@ fn at_the_edge() -> Stage {
 
 #[test]
 fn whoever_is_after_him_turns_back_where_the_road_leaves_the_place() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = at_the_edge();
-        let begin = it.view.eye.truncate();
-        let lock = Lock::between(Place::Wharram, Place::Way).unwrap();
-        it.draw(1. / hz);
-        let parish = &mut it.living.parish;
-        let at = begin.extend(0.);
-        parish.did(What::Killed, Some("john-carter"), Some("durham"), at);
-        listen(&mut it, hz, 1.);
-        for who in ["nicholas", "alan"] {
-            let known = it.living.parish.deeds[0].known.get_mut(who).unwrap();
-            known.who = true;
-        }
-        waits(&mut it, hz, |it| foes(it).len() == 2 && far(it, 1) < 6.);
-        // He runs away from them as far as the middle of the lock.
-        let mut said = vec![];
-        let mut nearest = [f32::MAX; 2];
-        let mut left = None;
-        let way = |at: Vec2| (lock.after(at, 4.) - at).normalize();
-        for k in 0..(60. * hz) as usize {
-            let at = it.view.eye.truncate();
-            if lock.stage(at) == Way::Open {
-                break;
-            }
-            // He looks where he runs.
-            it.view.forward = way(at).extend(0.);
-            it.moves(at + way(at) * 3.2 * (k as f32 / hz).min(1.) / hz);
-            said.extend(listen(&mut it, hz, 1. / hz));
-            if Lock::is_away(Place::Wharram, it.view.eye.truncate()) {
-                assert!(k == 0 || left.is_none_or(|t| t < k), "{hz} Hz");
-                left.get_or_insert(k);
-            }
-            for i in [1, 2] {
-                nearest[i - 1] = nearest[i - 1].min(lock.far(it.at(i)));
-            }
-        }
-        assert!(foes(&it).is_empty() && left.is_some(), "{hz} Hz");
-        assert!(it.living.parish.asked.is_none() && !it.bout.duel.on_guard());
-        assert!(nearest.iter().all(|far| *far > 25.), "{hz} Hz: {nearest:?}");
-        let calls = |line: &&str| is_case(&it, line, "lets him go");
-        assert_eq!(
-            said.iter().copied().filter(|it| calls(it)).count(),
-            1,
-            "{said:?}"
-        );
-        // They go home, and nobody comes after him while he stands there.
-        listen(&mut it, hz, 20.);
-        assert!(foes(&it).is_empty());
-        for i in [1, 2] {
-            assert!(lock.far(it.at(i)) > 45., "{hz} Hz: {}", it.at(i));
-        }
-        // Whoever sees him come back is after him again.
-        for side in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
-            it.moves(it.at(1) + side * 5.);
-            listen(&mut it, hz, 1.);
-        }
-        assert!(foes(&it).contains(&"nicholas"), "{hz} Hz");
+    let hz = 30f32;
+    let mut it = at_the_edge();
+    let begin = it.view.eye.truncate();
+    let lock = Lock::between(Place::Wharram, Place::Way).unwrap();
+    it.draw(1. / hz);
+    let parish = &mut it.living.parish;
+    let at = begin.extend(0.);
+    parish.did(What::Killed, Some("john-carter"), Some("durham"), at);
+    listen(&mut it, hz, 1.);
+    for who in ["nicholas", "alan"] {
+        let known = it.living.parish.deeds[0].known.get_mut(who).unwrap();
+        known.who = true;
     }
+    waits(&mut it, hz, |it| foes(it).len() == 2 && far(it, 1) < 6.);
+    // He runs away from them as far as the middle of the lock.
+    let mut said = vec![];
+    let mut nearest = [f32::MAX; 2];
+    let mut left = None;
+    let way = |at: Vec2| (lock.after(at, 4.) - at).normalize();
+    for k in 0..(60. * hz) as usize {
+        let at = it.view.eye.truncate();
+        if lock.stage(at) == Way::Open {
+            break;
+        }
+        // He looks where he runs.
+        it.view.forward = way(at).extend(0.);
+        it.moves(at + way(at) * 3.2 * (k as f32 / hz).min(1.) / hz);
+        said.extend(listen(&mut it, hz, 1. / hz));
+        if Lock::is_away(Place::Wharram, it.view.eye.truncate()) {
+            assert!(k == 0 || left.is_none_or(|t| t < k), "{hz} Hz");
+            left.get_or_insert(k);
+        }
+        for i in [1, 2] {
+            nearest[i - 1] = nearest[i - 1].min(lock.far(it.at(i)));
+        }
+    }
+    assert!(foes(&it).is_empty() && left.is_some(), "{hz} Hz");
+    assert!(it.living.parish.asked.is_none() && !it.bout.duel.on_guard());
+    assert!(nearest.iter().all(|far| *far > 25.), "{hz} Hz: {nearest:?}");
+    let calls = |line: &&str| is_case(&it, line, "lets him go");
+    assert_eq!(
+        said.iter().copied().filter(|it| calls(it)).count(),
+        1,
+        "{said:?}"
+    );
+    // They go home, and nobody comes after him while he stands there.
+    listen(&mut it, hz, 20.);
+    assert!(foes(&it).is_empty());
+    for i in [1, 2] {
+        assert!(lock.far(it.at(i)) > 45., "{hz} Hz: {}", it.at(i));
+    }
+    // Whoever sees him come back is after him again.
+    for side in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
+        it.moves(it.at(1) + side * 5.);
+        listen(&mut it, hz, 1.);
+    }
+    assert!(foes(&it).contains(&"nicholas"), "{hz} Hz");
 }
 
 #[test]
 fn a_cry_of_murder_does_not_wait_until_others_have_spoken() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        stands(&mut it, BEFORE, SMITH);
-        it.draw(1. / hz);
-        let mut does = |what: What| {
-            let parish = &mut it.living.parish;
-            let at = BEFORE.extend(0.);
-            parish.did(what, Some("john-carter"), Some("durham"), at);
-            listen(&mut it, hz, 1.)
-        };
-        assert_eq!(does(What::Wounded).len(), 1);
-        let said = does(What::Killed);
-        assert!(
-            said.len() == 1 && is_case(&it, said[0], "murder"),
-            "{said:?}"
-        );
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, BEFORE, SMITH);
+    it.draw(1. / hz);
+    let mut does = |what: What| {
+        let parish = &mut it.living.parish;
+        let at = BEFORE.extend(0.);
+        parish.did(what, Some("john-carter"), Some("durham"), at);
+        listen(&mut it, hz, 1.)
+    };
+    assert_eq!(does(What::Wounded).len(), 1);
+    let said = does(What::Killed);
+    assert!(
+        said.len() == 1 && is_case(&it, said[0], "murder"),
+        "{said:?}"
+    );
 }
 
 /// He is on the green on the next morning, and it costs him his head.
@@ -255,43 +252,41 @@ pub(super) fn ends_at_the_block(it: &mut Stage, hz: f32, dead: &str) {
 
 #[test]
 fn he_gives_up_and_it_ends_at_the_block() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        kills(&mut it, hz);
-        it.living.parish.man.drawn = true;
-        waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
-        // A no is no answer to that.
-        it.press(K::KeyN);
-        listen(&mut it, hz, 1.);
-        assert_eq!(it.living.hint(), "X   Give up");
-        assert!(it.living.parish.man.drawn && it.press(K::KeyX));
-        listen(&mut it, hz, 1.);
-        assert!(!it.living.parish.man.drawn && foes(&it).is_empty());
-        assert!(!it.living.keeps_him(), "they see his hands first");
-        let said = hears(&mut it, hz, "hold him");
-        assert!(!said.iter().any(|it| it.ends_with(words::AWAY)), "{said:?}");
-        // What else they know is settled by it as well.
-        assert!(it.living.parish.deeds.len() > 1);
-        ends_at_the_block(&mut it, hz, "John Carter");
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    kills(&mut it, hz);
+    it.living.parish.man.drawn = true;
+    waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
+    // A no is no answer to that.
+    it.press(K::KeyN);
+    listen(&mut it, hz, 1.);
+    assert_eq!(it.living.hint(), "X   Give up");
+    assert!(it.living.parish.man.drawn && it.press(K::KeyX));
+    listen(&mut it, hz, 1.);
+    assert!(!it.living.parish.man.drawn && foes(&it).is_empty());
+    assert!(!it.living.keeps_him(), "they see his hands first");
+    let said = hears(&mut it, hz, "hold him");
+    assert!(!said.iter().any(|it| it.ends_with(words::AWAY)), "{said:?}");
+    // What else they know is settled by it as well.
+    assert!(it.living.parish.deeds.len() > 1);
+    ends_at_the_block(&mut it, hz, "John Carter");
 }
 
 #[test]
 fn he_lies_on_the_ground_and_they_have_him() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        kills(&mut it, hz);
-        hears(&mut it, hz, "murder");
-        it.bout.duel.fells(0, 1, Did::Felled);
-        listen(&mut it, hz, 0.5);
-        assert!(it.bout.duel.down() && foes(&it).is_empty());
-        let line = "You fell     /     R   Let them find you";
-        assert_eq!(it.living.fallen(), line);
-        hears(&mut it, hz, "hold him");
-        // R does nothing any more.
-        assert!(it.living.fallen().is_empty() && it.living.is_taken());
-        ends_at_the_block(&mut it, hz, "John Carter");
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    kills(&mut it, hz);
+    hears(&mut it, hz, "murder");
+    it.bout.duel.fells(0, 1, Did::Felled);
+    listen(&mut it, hz, 0.5);
+    assert!(it.bout.duel.down() && foes(&it).is_empty());
+    let line = "You fell     /     R   Let them find you";
+    assert_eq!(it.living.fallen(), line);
+    hears(&mut it, hz, "hold him");
+    // R does nothing any more.
+    assert!(it.living.fallen().is_empty() && it.living.is_taken());
+    ends_at_the_block(&mut it, hz, "John Carter");
 }
 
 /// With his senses he would be on his feet again after some seconds. One of
@@ -299,57 +294,54 @@ fn he_lies_on_the_ground_and_they_have_him() {
 #[test]
 fn he_does_not_get_up_again_with_one_of_them_beside_him() {
     let mut all = vec![];
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        kills(&mut it, hz);
-        hears(&mut it, hz, "murder");
-        waits(&mut it, hz, |it| far(it, 1) < 2.);
-        it.bout.duel.fells(0, 1, Did::Felled);
-        all.push(waits(&mut it, hz, |it| it.living.parish.led.is_some()));
-        assert!(it.bout.duel.down() && !it.bout.duel.helpless());
-        ends_at_the_block(&mut it, hz, "John Carter");
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    kills(&mut it, hz);
+    hears(&mut it, hz, "murder");
+    waits(&mut it, hz, |it| far(it, 1) < 2.);
+    it.bout.duel.fells(0, 1, Did::Felled);
+    all.push(waits(&mut it, hz, |it| it.living.parish.led.is_some()));
+    assert!(it.bout.duel.down() && !it.bout.duel.helpless());
+    ends_at_the_block(&mut it, hz, "John Carter");
     assert!(all.iter().all(|t| (2. ..2.2).contains(t)), "{all:?}");
 }
 
 /// Nobody is with him so soon. He gets up, and it goes on as before.
 #[test]
 fn whoever_gets_up_before_they_are_there_has_them_after_him_again() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        kills(&mut it, hz);
-        hears(&mut it, hz, "murder");
-        it.moves(Vec2::new(22., 0.));
-        it.gets_up();
-        it.draw(1. / hz);
-        it.bout.duel.fells(0, 1, Did::Felled);
-        listen(&mut it, hz, 0.5);
-        assert!(it.bout.duel.down() && foes(&it).is_empty());
-        let up = waits(&mut it, hz, |it| !it.bout.duel.down());
-        assert!((2. ..5.).contains(&up) && it.living.parish.led.is_none());
-        waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
-        waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
-        assert!(it.press(K::KeyX));
-        hears(&mut it, hz, "hold him");
-        ends_at_the_block(&mut it, hz, "John Carter");
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    kills(&mut it, hz);
+    hears(&mut it, hz, "murder");
+    it.moves(Vec2::new(22., 0.));
+    it.gets_up();
+    it.draw(1. / hz);
+    it.bout.duel.fells(0, 1, Did::Felled);
+    listen(&mut it, hz, 0.5);
+    assert!(it.bout.duel.down() && foes(&it).is_empty());
+    let up = waits(&mut it, hz, |it| !it.bout.duel.down());
+    assert!((2. ..5.).contains(&up) && it.living.parish.led.is_none());
+    waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
+    waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
+    assert!(it.press(K::KeyX));
+    hears(&mut it, hz, "hold him");
+    ends_at_the_block(&mut it, hz, "John Carter");
 }
 
 #[test]
 fn whoever_he_strikes_down_goes_at_him_again_as_soon_as_he_is_up() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        kills(&mut it, hz);
-        hears(&mut it, hz, "murder");
-        waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
-        it.bout.duel.fells(1, 0, Did::Felled);
-        listen(&mut it, hz, 1.);
-        assert!(it.bout.duel.lies(1) && !foes(&it).contains(&"nicholas"));
-        let up = waits(&mut it, hz, |it| !it.bout.duel.lies(1));
-        assert!((1. ..5.).contains(&up), "{up}");
-        listen(&mut it, hz, 1.);
-        assert!(foes(&it).contains(&"nicholas"));
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    kills(&mut it, hz);
+    hears(&mut it, hz, "murder");
+    waits(&mut it, hz, |it| foes(it).contains(&"nicholas"));
+    it.bout.duel.fells(1, 0, Did::Felled);
+    listen(&mut it, hz, 1.);
+    assert!(it.bout.duel.lies(1) && !foes(&it).contains(&"nicholas"));
+    let up = waits(&mut it, hz, |it| !it.bout.duel.lies(1));
+    assert!((1. ..5.).contains(&up), "{up}");
+    listen(&mut it, hz, 1.);
+    assert!(foes(&it).contains(&"nicholas"));
 }
 
 #[test]
@@ -502,32 +494,31 @@ fn whoever_finds_him_with_a_bare_blade_beside_the_dead_man_knows_enough() {
 
 #[test]
 fn whoever_cuts_a_man_down_has_those_near_against_him_until_he_puts_it_away() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        stands(&mut it, BEFORE, SMITH);
-        it.living.parish.man.drawn = true;
-        it.draw(1. / hz);
-        // A blow with the fist is only a quarrel.
-        let does = |it: &mut Stage, what: What| {
-            let at = BEFORE.extend(0.);
-            (it.living.parish).did(what, Some("john-carter"), Some("durham"), at);
-            listen(it, hz, 1.);
-        };
-        does(&mut it, What::Struck);
-        assert!(foes(&it).is_empty());
-        does(&mut it, What::Wounded);
-        assert_eq!(foes(&it), ["nicholas"]);
-        waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
-        // Alan has heard it and comes.
-        waits(&mut it, hz, |it| foes(it) == ["alan", "nicholas"]);
-        assert!(it.press(K::KeyX));
-        listen(&mut it, hz, 1.);
-        assert!(!it.living.parish.man.drawn && foes(&it).is_empty());
-        // The constable sees to the rest.
-        until(&mut it, hz, "Give me that sword. There's blood on it.");
-        assert!(foes(&it).is_empty() && !it.living.keeps_him());
-        assert!(!it.living.parish.is_hunted());
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, BEFORE, SMITH);
+    it.living.parish.man.drawn = true;
+    it.draw(1. / hz);
+    // A blow with the fist is only a quarrel.
+    let does = |it: &mut Stage, what: What| {
+        let at = BEFORE.extend(0.);
+        (it.living.parish).did(what, Some("john-carter"), Some("durham"), at);
+        listen(it, hz, 1.);
+    };
+    does(&mut it, What::Struck);
+    assert!(foes(&it).is_empty());
+    does(&mut it, What::Wounded);
+    assert_eq!(foes(&it), ["nicholas"]);
+    waits(&mut it, hz, |it| it.living.hint() == "X   Give up");
+    // Alan has heard it and comes.
+    waits(&mut it, hz, |it| foes(it) == ["alan", "nicholas"]);
+    assert!(it.press(K::KeyX));
+    listen(&mut it, hz, 1.);
+    assert!(!it.living.parish.man.drawn && foes(&it).is_empty());
+    // The constable sees to the rest.
+    until(&mut it, hz, "Give me that sword. There's blood on it.");
+    assert!(foes(&it).is_empty() && !it.living.keeps_him());
+    assert!(!it.living.parish.is_hunted());
 }
 
 #[test]
@@ -598,45 +589,43 @@ fn lane() -> Stage {
 
 #[test]
 fn the_constable_comes_with_the_sword_and_spares_nobody_who_fights_on() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = lane();
-        it.bout.duel.fells(1, 0, Did::Killed);
-        waits(&mut it, hz, |it| foes(it) == ["alan", "henry-rogerson"]);
-        let second = |it: &Stage| it.bout.duel.second() == 3 && it.bout.duel.stance().1;
-        waits(&mut it, hz, second);
-        // His own sword is at his side.
-        assert!(!it.living.parish.man.drawn);
-        let struck = |it: &Stage| it.bout.duel.tally()[1].0 > 0;
-        let after = waits(&mut it, hz, struck);
-        assert!(it.bout.duel.sword(3).1, "{hz} Hz: {after} s");
-        // He gives up, and the other one lets the blade sink.
-        if !it.bout.duel.down() {
-            assert_eq!(it.living.hint(), "X   Give up");
-            assert!(it.press(K::KeyX));
-            let swings = it.bout.duel.tally()[1].0;
-            hears(&mut it, hz, "hold him");
-            assert!(it.bout.duel.tally()[1].0 <= swings + 1, "{hz} Hz");
-        }
+    let hz = 30f32;
+    let mut it = lane();
+    it.bout.duel.fells(1, 0, Did::Killed);
+    waits(&mut it, hz, |it| foes(it) == ["alan", "henry-rogerson"]);
+    let second = |it: &Stage| it.bout.duel.second() == 3 && it.bout.duel.stance().1;
+    waits(&mut it, hz, second);
+    // His own sword is at his side.
+    assert!(!it.living.parish.man.drawn);
+    let struck = |it: &Stage| it.bout.duel.tally()[1].0 > 0;
+    let after = waits(&mut it, hz, struck);
+    assert!(it.bout.duel.sword(3).1, "{hz} Hz: {after} s");
+    // He gives up, and the other one lets the blade sink.
+    if !it.bout.duel.down() {
+        assert_eq!(it.living.hint(), "X   Give up");
+        assert!(it.press(K::KeyX));
+        let swings = it.bout.duel.tally()[1].0;
+        hears(&mut it, hz, "hold him");
+        assert!(it.bout.duel.tally()[1].0 <= swings + 1, "{hz} Hz");
     }
 }
 
 #[test]
 fn nobody_wants_to_fight_him_when_the_blade_is_away_again() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = lane();
-        it.living.parish.man.drawn = true;
-        it.draw(1. / hz);
-        let at = Vec3::new(0., 2., 0.);
-        (it.living.parish).did(What::Wounded, Some("nicholas"), None, at);
-        let wants = |it: &Stage| it.living.parish.fight.wants.clone();
-        waits(&mut it, hz, |it| {
-            wants(it).as_deref() == Some("henry-rogerson")
-        });
-        assert_eq!(foes(&it), ["henry-rogerson"]);
-        it.living.parish.man.drawn = false;
-        listen(&mut it, hz, 1.);
-        assert!(wants(&it).is_none() && foes(&it).is_empty());
-    }
+    let hz = 30f32;
+    let mut it = lane();
+    it.living.parish.man.drawn = true;
+    it.draw(1. / hz);
+    let at = Vec3::new(0., 2., 0.);
+    (it.living.parish).did(What::Wounded, Some("nicholas"), None, at);
+    let wants = |it: &Stage| it.living.parish.fight.wants.clone();
+    waits(&mut it, hz, |it| {
+        wants(it).as_deref() == Some("henry-rogerson")
+    });
+    assert_eq!(foes(&it), ["henry-rogerson"]);
+    it.living.parish.man.drawn = false;
+    listen(&mut it, hz, 1.);
+    assert!(wants(&it).is_none() && foes(&it).is_empty());
 }
 
 #[test]

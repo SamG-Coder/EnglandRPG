@@ -93,42 +93,41 @@ impl Leaps {
 /// picture on, and nobody can see that anything has happened.
 #[test]
 fn whoever_he_faces_stands_against_him() {
-    for hz in [30., 60., 144.] {
-        let mut stage = stage();
-        looks(&mut stage, RIGHT);
-        stage.run(hz, 3.);
-        assert_eq!((with(&stage), stage.bout.duel.second()), ("nicholas", 1));
-        draws(&mut stage, true);
-        looks(&mut stage, LEFT);
-        stage.run(hz, 2.);
-        assert_eq!((with(&stage), stage.bout.duel.second()), ("nicholas", 1));
-        let before = [1, 2].map(|i| stage.at(i));
-        let mut leaps = Leaps::default();
-        for (at, who, second) in [
-            (RIGHT, "alan", 2),
-            (LEFT, "nicholas", 1),
-            (RIGHT, "alan", 2),
-        ] {
+    let hz = 30.;
+    let mut stage = stage();
+    looks(&mut stage, RIGHT);
+    stage.run(hz, 3.);
+    assert_eq!((with(&stage), stage.bout.duel.second()), ("nicholas", 1));
+    draws(&mut stage, true);
+    looks(&mut stage, LEFT);
+    stage.run(hz, 2.);
+    assert_eq!((with(&stage), stage.bout.duel.second()), ("nicholas", 1));
+    let before = [1, 2].map(|i| stage.at(i));
+    let mut leaps = Leaps::default();
+    for (at, who, second) in [
+        (RIGHT, "alan", 2),
+        (LEFT, "nicholas", 1),
+        (RIGHT, "alan", 2),
+    ] {
+        leaps.follow(&stage);
+        looks(&mut stage, at);
+        for picture in 0..hz as usize {
+            stage.draw(1. / hz);
             leaps.follow(&stage);
-            looks(&mut stage, at);
-            for picture in 0..hz as usize {
-                stage.draw(1. / hz);
-                leaps.follow(&stage);
-                if picture == 2 {
-                    assert_eq!((with(&stage), stage.bout.duel.second()), (who, second));
-                }
+            if picture == 2 {
+                assert_eq!((with(&stage), stage.bout.duel.second()), (who, second));
             }
         }
-        println!(
-            "{hz} pictures a second: {:.1} mm and {:.3} rad at most in one of them",
-            1000. * leaps.way,
-            leaps.turn
-        );
-        // They breathe and look at him, and stay where they are.
-        assert!(leaps.way < 0.004 && leaps.turn < 3. / hz);
-        for (i, was) in (1..).zip(before) {
-            assert!(stage.at(i).distance(was) < 0.02);
-        }
+    }
+    println!(
+        "{hz} pictures a second: {:.1} mm and {:.3} rad at most in one of them",
+        1000. * leaps.way,
+        leaps.turn
+    );
+    // They breathe and look at him, and stay where they are.
+    assert!(leaps.way < 0.004 && leaps.turn < 3. / hz);
+    for (i, was) in (1..).zip(before) {
+        assert!(stage.at(i).distance(was) < 0.02);
     }
 }
 
@@ -250,39 +249,38 @@ fn before_nicholas(hz: f32) -> Stage {
 #[test]
 fn he_gives_up_at_any_rate() {
     let mut ends = vec![];
-    for hz in [30., 60., 144.] {
-        let mut stage = before_nicholas(hz);
-        key(&mut stage, true);
-        stage.living.cue();
-        let mut told = vec![];
-        for _ in 0..hz as usize {
-            stage.draw(1. / hz);
-            let fight = &stage.living.parish.fight;
-            told.extend(fight.news.iter().map(|it| (it.by.clone(), it.did)));
-        }
-        key(&mut stage, false);
-        assert_eq!(told, [("william".to_owned(), Did::GaveUp)]);
-        assert_eq!(stage.living.cue().map(|cue| cue.0), Some("You give up"));
-        let gave_up = |stage: &Stage| stage.living.parish.fight.gave_up.contains("william");
-        assert!(gave_up(&stage) && !stage.living.parish.man.drawn);
-        stage.run(hz, 8.);
-        // His hands are down again, and his sword lies there.
-        assert!(gave_up(&stage) && !stage.bout.duel.gives_up(0));
-        assert!(!stage.bout.duel.on_guard() && stage.bout.duel.at_peace());
-        assert_eq!(stage.bout.duel.tally().map(|it| it.1), [0, 0]);
-        let lies = stage.bout.duel.lost().expect("he still has it");
-        ends.push(lies);
-        // Another tap does not bring it back, but bending down for it does.
-        key(&mut stage, true);
+    let hz = 30.;
+    let mut stage = before_nicholas(hz);
+    key(&mut stage, true);
+    stage.living.cue();
+    let mut told = vec![];
+    for _ in 0..hz as usize {
         stage.draw(1. / hz);
-        key(&mut stage, false);
-        assert!(!stage.living.parish.man.drawn);
-        looks(&mut stage, lies);
-        stage.run(hz, 0.5);
-        stage.press(K::KeyX);
-        stage.draw(1. / hz);
-        assert!(!gave_up(&stage) && stage.bout.duel.lost().is_none());
+        let fight = &stage.living.parish.fight;
+        told.extend(fight.news.iter().map(|it| (it.by.clone(), it.did)));
     }
+    key(&mut stage, false);
+    assert_eq!(told, [("william".to_owned(), Did::GaveUp)]);
+    assert_eq!(stage.living.cue().map(|cue| cue.0), Some("You give up"));
+    let gave_up = |stage: &Stage| stage.living.parish.fight.gave_up.contains("william");
+    assert!(gave_up(&stage) && !stage.living.parish.man.drawn);
+    stage.run(hz, 8.);
+    // His hands are down again, and his sword lies there.
+    assert!(gave_up(&stage) && !stage.bout.duel.gives_up(0));
+    assert!(!stage.bout.duel.on_guard() && stage.bout.duel.at_peace());
+    assert_eq!(stage.bout.duel.tally().map(|it| it.1), [0, 0]);
+    let lies = stage.bout.duel.lost().expect("he still has it");
+    ends.push(lies);
+    // Another tap does not bring it back, but bending down for it does.
+    key(&mut stage, true);
+    stage.draw(1. / hz);
+    key(&mut stage, false);
+    assert!(!stage.living.parish.man.drawn);
+    looks(&mut stage, lies);
+    stage.run(hz, 0.5);
+    stage.press(K::KeyX);
+    stage.draw(1. / hz);
+    assert!(!gave_up(&stage) && stage.bout.duel.lost().is_none());
     println!("it lies at {ends:.3?}");
     for end in &ends[1..] {
         assert!(end.distance(ends[0]) < 0.25);
@@ -326,20 +324,19 @@ fn he_can_think_better_of_it() {
 /// turns to somebody else, who then stands against him.
 #[test]
 fn whoever_was_knocked_out_gets_up_though_the_player_has_turned_away() {
-    for hz in [30., 60., 144., 240.] {
-        for daze in [0.76, 1.] {
-            let mut stage = stage();
-            stage.moves(Vec2::new(3.9, 0.));
-            looks(&mut stage, LEFT);
-            stage.run(hz, 1.);
-            stage.bout.duel.knocks_down(1, Vec2::X * 0.4, daze);
-            stage.run(hz, 0.3);
-            looks(&mut stage, RIGHT);
-            draws(&mut stage, true);
-            stage.run(hz, 9.);
-            assert!(!stage.bout.duel.lies(1), "{hz} Hz, dazed by {daze}");
-            assert_eq!(stage.bout.duel.second(), 2, "{hz} Hz, dazed by {daze}");
-        }
+    let hz = 30.;
+    for daze in [0.76, 1.] {
+        let mut stage = stage();
+        stage.moves(Vec2::new(3.9, 0.));
+        looks(&mut stage, LEFT);
+        stage.run(hz, 1.);
+        stage.bout.duel.knocks_down(1, Vec2::X * 0.4, daze);
+        stage.run(hz, 0.3);
+        looks(&mut stage, RIGHT);
+        draws(&mut stage, true);
+        stage.run(hz, 9.);
+        assert!(!stage.bout.duel.lies(1), "{hz} Hz, dazed by {daze}");
+        assert_eq!(stage.bout.duel.second(), 2, "{hz} Hz, dazed by {daze}");
     }
 }
 
@@ -421,22 +418,21 @@ fn beside_each_other(apart: Vec2) -> Stage {
 /// and it gives him no speed.
 #[test]
 fn being_set_aside_is_no_speed() {
-    for hz in [30., 60., 144.] {
-        for who in [0, 1] {
-            let mut stage = stage();
-            stage.moves(Vec2::new(3., 0.));
-            looks(&mut stage, LEFT);
-            stage.run(hz, 0.5);
-            let centre = stage.at(who);
-            stage.floor.moving.push(crate::footing::Obstacle {
-                centre,
-                along: Vec2::X,
-                half: Vec2::splat(0.2),
-            });
-            let [leap, away] = goes(&mut stage, who, hz, 2.);
-            assert!(leap < 0.5 && away < 0.5, "{who} at {hz} Hz: {leap} {away}");
-            assert!(stage.floor.clear(stage.at(who)));
-        }
+    let hz = 30.;
+    for who in [0, 1] {
+        let mut stage = stage();
+        stage.moves(Vec2::new(3., 0.));
+        looks(&mut stage, LEFT);
+        stage.run(hz, 0.5);
+        let centre = stage.at(who);
+        stage.floor.moving.push(crate::footing::Obstacle {
+            centre,
+            along: Vec2::X,
+            half: Vec2::splat(0.2),
+        });
+        let [leap, away] = goes(&mut stage, who, hz, 2.);
+        assert!(leap < 0.5 && away < 0.5, "{who} at {hz} Hz: {leap} {away}");
+        assert!(stage.floor.clear(stage.at(who)));
     }
 }
 

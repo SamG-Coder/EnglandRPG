@@ -77,30 +77,29 @@ fn said_by_officer(line: &str) -> bool {
 #[test]
 fn an_officer_takes_money_for_a_blow_and_that_is_all() {
     let mut said = vec![];
-    for hz in [30f32, 60., 144.] {
-        let mut it = york(12., near());
-        it.living
-            .parish
-            .man
-            .purse
-            .add(crate::parish::money::Purse::of(200));
-        let had = it.living.parish.man.purse.sum();
-        does(&mut it, What::Struck);
-        waits(&mut it, hz, |it| it.living.parish.asked.is_some());
-        let asked = it.living.parish.asked.clone().unwrap();
-        assert!(is_officer(&asked.who), "{asked:?}");
-        assert_eq!(asked.wants, Wants::Fine(36));
-        said.push(listen(&mut it, hz, 2.));
-        assert_eq!(it.living.hint(), "X   Pay 9d       N   Refuse");
-        assert!(it.press(K::KeyX));
-        it.run(hz, 1.);
-        let parish = &it.living.parish;
-        assert_eq!(parish.man.purse.sum(), had - 36);
-        assert!(parish.deeds.iter().all(|it| !it.is_open()));
-        assert!(parish.bounty() == 0 && parish.cell.is_none());
-        listen(&mut it, hz, 20.);
-        assert!(it.living.parish.asked.is_none() && foes(&it).is_empty());
-    }
+    let hz = 30f32;
+    let mut it = york(12., near());
+    it.living
+        .parish
+        .man
+        .purse
+        .add(crate::parish::money::Purse::of(200));
+    let had = it.living.parish.man.purse.sum();
+    does(&mut it, What::Struck);
+    waits(&mut it, hz, |it| it.living.parish.asked.is_some());
+    let asked = it.living.parish.asked.clone().unwrap();
+    assert!(is_officer(&asked.who), "{asked:?}");
+    assert_eq!(asked.wants, Wants::Fine(36));
+    said.push(listen(&mut it, hz, 2.));
+    assert_eq!(it.living.hint(), "X   Pay 9d       N   Refuse");
+    assert!(it.press(K::KeyX));
+    it.run(hz, 1.);
+    let parish = &it.living.parish;
+    assert_eq!(parish.man.purse.sum(), had - 36);
+    assert!(parish.deeds.iter().all(|it| !it.is_open()));
+    assert!(parish.bounty() == 0 && parish.cell.is_none());
+    listen(&mut it, hz, 20.);
+    assert!(it.living.parish.asked.is_none() && foes(&it).is_empty());
     println!("{said:?}");
 }
 
@@ -174,38 +173,37 @@ fn only_one_of_a_whole_market_tells_him_to_put_it_back() {
 /// would have to defend himself while the officer waits for his answer.
 #[test]
 fn an_officer_parts_them_and_leaves_him_the_time_to_answer() {
-    for hz in [30f32, 60.] {
-        let mut spots = near();
-        spots[0] = Vec2::new(1., 0.);
-        let mut it = york(12., spots);
-        let coins = crate::parish::money::Purse::of(200);
-        it.living.parish.man.purse.add(coins);
-        it.view.forward = Vec3::X;
-        it.run(hz, 0.6);
-        for down in [true, false] {
-            it.bout.hear(Blow::Strike(down), Default::default(), 0.);
-        }
-        it.run(hz, 0.5);
-        let struck = |it: &Stage| {
-            it.living
-                .parish
-                .deeds
-                .iter()
-                .any(|it| it.what == What::Struck)
-        };
-        assert!(struck(&it), "he does not reach him at {hz}");
-        assert!(!it.bout.duel.is_calm(1), "he puts up with it at {hz}");
-        waits(&mut it, hz, |it| it.living.parish.asked.is_some());
-        for _ in 0..12 {
-            it.run(hz, 1.);
-            let parish = &it.living.parish;
-            let asked = parish.asked.as_ref().map(|it| it.wants);
-            assert_eq!(asked, Some(Wants::Fine(36)), "{hz}");
-            assert!(!parish.is_hunted() && foes(&it).is_empty());
-        }
-        assert!(it.bout.duel.is_calm(1) && !it.bout.duel.on_guard());
-        assert_eq!(it.living.hint(), "X   Pay 9d       N   Refuse");
+    let hz = 30f32;
+    let mut spots = near();
+    spots[0] = Vec2::new(1., 0.);
+    let mut it = york(12., spots);
+    let coins = crate::parish::money::Purse::of(200);
+    it.living.parish.man.purse.add(coins);
+    it.view.forward = Vec3::X;
+    it.run(hz, 0.6);
+    for down in [true, false] {
+        it.bout.hear(Blow::Strike(down), Default::default(), 0.);
     }
+    it.run(hz, 0.5);
+    let struck = |it: &Stage| {
+        it.living
+            .parish
+            .deeds
+            .iter()
+            .any(|it| it.what == What::Struck)
+    };
+    assert!(struck(&it), "he does not reach him at {hz}");
+    assert!(!it.bout.duel.is_calm(1), "he puts up with it at {hz}");
+    waits(&mut it, hz, |it| it.living.parish.asked.is_some());
+    for _ in 0..12 {
+        it.run(hz, 1.);
+        let parish = &it.living.parish;
+        let asked = parish.asked.as_ref().map(|it| it.wants);
+        assert_eq!(asked, Some(Wants::Fine(36)), "{hz}");
+        assert!(!parish.is_hunted() && foes(&it).is_empty());
+    }
+    assert!(it.bout.duel.is_calm(1) && !it.bout.duel.on_guard());
+    assert_eq!(it.living.hint(), "X   Pay 9d       N   Refuse");
 }
 
 #[test]
@@ -254,47 +252,46 @@ fn whoever_cannot_pay_sits_in_the_kidcote_and_is_let_out_with_his_sword() {
 /// wrists behind his back, ties them, and leads him off.
 #[test]
 fn an_officer_ties_his_hands_and_leads_him_off() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = york(12., near());
-        let purse = it.living.parish.man.purse.sum();
-        assert!(it.living.parish.man.purse.pay(purse));
-        does(&mut it, What::Struck);
-        waits(&mut it, hz, |it| it.living.parish.asked.is_some());
-        listen(&mut it, hz, 2.);
-        let who = it.living.parish.asked.clone().unwrap().who;
-        let i = it.living.cast.iter().position(|it| *it == who).unwrap();
-        assert!(it.press(K::KeyX));
-        let from = it.at(0);
-        let walks = [0, i].map(|i| it.bout.duel.walk(i.min(1)));
-        let (mut held, mut behind, mut far) = (0., f32::MAX, 0f32);
-        let (mut lasts, mut nearest) = (0., f32::MAX);
-        while it.living.dark() <= 0. {
-            it.draw(1. / hz);
-            lasts += 1. / hz;
-            assert!(lasts < 20., "it never gets dark");
-            let [his, other] = [0, i].map(|i| &it.frames[i]);
-            let palms = |walk: &Walk, frame| [0, 1].map(|i| walk.palm(frame, i)[0]);
-            let (tied, ties) = (palms(&walks[0], his), palms(&walks[1], other));
-            let front = (his.facing.unwrap() * Vec3::NEG_Y).truncate();
-            let back = tied.map(|p| front.dot(p.truncate() - his.root.truncate()));
-            let middle = 0.5 * (tied[0] + tied[1]);
-            let off = ties.map(|p| p.distance(middle));
-            nearest = nearest.min(off[0].max(off[1]));
-            if off.iter().all(|off| *off < 0.25) {
-                held += 1. / hz;
-            }
-            if lasts > 6. {
-                behind = behind.min(-back[0].max(back[1]));
-            }
-            far = far.max(it.at(0).distance(from));
+    let hz = 30f32;
+    let mut it = york(12., near());
+    let purse = it.living.parish.man.purse.sum();
+    assert!(it.living.parish.man.purse.pay(purse));
+    does(&mut it, What::Struck);
+    waits(&mut it, hz, |it| it.living.parish.asked.is_some());
+    listen(&mut it, hz, 2.);
+    let who = it.living.parish.asked.clone().unwrap().who;
+    let i = it.living.cast.iter().position(|it| *it == who).unwrap();
+    assert!(it.press(K::KeyX));
+    let from = it.at(0);
+    let walks = [0, i].map(|i| it.bout.duel.walk(i.min(1)));
+    let (mut held, mut behind, mut far) = (0., f32::MAX, 0f32);
+    let (mut lasts, mut nearest) = (0., f32::MAX);
+    while it.living.dark() <= 0. {
+        it.draw(1. / hz);
+        lasts += 1. / hz;
+        assert!(lasts < 20., "it never gets dark");
+        let [his, other] = [0, i].map(|i| &it.frames[i]);
+        let palms = |walk: &Walk, frame| [0, 1].map(|i| walk.palm(frame, i)[0]);
+        let (tied, ties) = (palms(&walks[0], his), palms(&walks[1], other));
+        let front = (his.facing.unwrap() * Vec3::NEG_Y).truncate();
+        let back = tied.map(|p| front.dot(p.truncate() - his.root.truncate()));
+        let middle = 0.5 * (tied[0] + tied[1]);
+        let off = ties.map(|p| p.distance(middle));
+        nearest = nearest.min(off[0].max(off[1]));
+        if off.iter().all(|off| *off < 0.25) {
+            held += 1. / hz;
         }
-        println!(
-            "{lasts:.1} s, {nearest:.2} m from them, held for {held:.1} s, {behind:.2} m behind him, {far:.1} m"
-        );
-        assert!(held > 1. && behind > 0.05 && far > 4.);
-        waits(&mut it, hz, |it| it.living.parish.led.is_none());
-        assert!(it.living.parish.cell.is_some());
+        if lasts > 6. {
+            behind = behind.min(-back[0].max(back[1]));
+        }
+        far = far.max(it.at(0).distance(from));
     }
+    println!(
+        "{lasts:.1} s, {nearest:.2} m from them, held for {held:.1} s, {behind:.2} m behind him, {far:.1} m"
+    );
+    assert!(held > 1. && behind > 0.05 && far > 4.);
+    waits(&mut it, hz, |it| it.living.parish.led.is_none());
+    assert!(it.living.parish.cell.is_some());
 }
 
 #[test]

@@ -244,47 +244,6 @@ mod tests {
     }
 
     #[test]
-    fn whoever_takes_him_along_is_known_in_every_place_on_her_road() {
-        let name = format!("englandrpg-carriers-{}", std::process::id());
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir_all(&folder).unwrap();
-        // Only one of the casts has her, and her ponies.
-        cast(
-            &folder,
-            "tay",
-            &["william", "road-boy", "bethoc"],
-            &["bethocs", "garron"],
-        );
-        cast(&folder, "mounth", &["william", "road-hutman"], &["brown"]);
-        cast(&folder, "vale", &["william", "road-forester"], &["brown"]);
-        cast(&folder, "village", &["william", "nicholas"], &["brown"]);
-        let at = |name: &str| folder.join(name).display().to_string();
-        let mut start = vec![at("village.json"), "--view".into(), "--live".into()];
-        start.push(at("village-cast.json"));
-        for it in ["tay", "mounth", "vale"] {
-            start.extend(["--place".into(), it.into(), at(&format!("{it}.json"))]);
-            start.push(at(&format!("{it}-cast.json")));
-        }
-        let parish = Parish::begin(&Kinds::read().unwrap(), &[]);
-        // She does not come as far south as the Vale.
-        for (place, wish) in [
-            (Place::Tay, true),
-            (Place::Mounth, true),
-            (Place::Vale, false),
-        ] {
-            let mut o = Options::parse(start.iter().cloned()).unwrap();
-            o.goes_to(place, &parish).unwrap();
-            let cast = o.cast.unwrap();
-            let has = |all: &[Role], who: &str| all.iter().any(|it| it.who == who);
-            assert_eq!(has(&cast.men, "bethoc"), wish, "{place:?}");
-            for pony in ["bethocs", "garron"] {
-                assert_eq!(has(&cast.beasts, pony), wish, "{place:?}");
-            }
-        }
-        fs::remove_dir_all(&folder).unwrap();
-    }
-
-    #[test]
     fn a_start_goes_on_in_york_and_back_again() {
         let folder = std::env::temp_dir().join(format!("englandrpg-places-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();

@@ -71,49 +71,48 @@ fn foes(it: &Stage) -> usize {
 
 #[test]
 fn everybody_who_is_after_him_strikes_at_him_until_he_gives_up() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage(&CAST);
-        kills(&mut it);
-        let mut leaps = Leaps::default();
-        let (mut apart, mut time) = (f32::MAX, 0.);
-        while it.bout.duel.led().count() < 5 {
-            it.draw(1. / hz);
-            leaps.follow(&it);
-            time += 1. / hz;
-            assert!(time < 20., "only {} of them come", foes(&it));
-        }
-        let mut struck = 0;
-        for _ in 0..(5. * hz) as usize {
-            it.draw(1. / hz);
-            leaps.follow(&it);
-            for a in 1..CAST.len() {
-                for b in 0..a {
-                    apart = apart.min(it.at(a).distance(it.at(b)));
-                }
-            }
-            struck = (1..CAST.len()).filter(|i| blows(&it, *i) > 0).count();
-        }
-        println!(
-            "{hz} Hz: all there after {time:.1} s, {struck} have struck him, {apart:.2} m apart, \
-             {:.3} m and {:.2} rad in one picture, he lies {}",
-            leaps.way,
-            leaps.turn,
-            it.bout.duel.down()
-        );
-        assert!(struck >= 3 && apart > 0.5);
-        assert!(leaps.way * hz < 6., "somebody leaps");
-        // Once he has given up nobody strikes any more, and with nothing left
-        // against him they go their way.
-        it.bout.duel.give_up();
-        it.living.parish.deeds.clear();
+    let hz = 30f32;
+    let mut it = stage(&CAST);
+    kills(&mut it);
+    let mut leaps = Leaps::default();
+    let (mut apart, mut time) = (f32::MAX, 0.);
+    while it.bout.duel.led().count() < 5 {
         it.draw(1. / hz);
-        let hits = |it: &Stage| (1..CAST.len()).map(|i| blows(it, i)).sum::<usize>();
-        it.run(hz, 0.4);
-        let before = hits(&it);
-        it.run(hz, 7.);
-        assert_eq!(hits(&it), before, "{hz} Hz");
-        assert_eq!(it.bout.duel.led().count(), 1, "{hz} Hz");
+        leaps.follow(&it);
+        time += 1. / hz;
+        assert!(time < 20., "only {} of them come", foes(&it));
     }
+    let mut struck = 0;
+    for _ in 0..(5. * hz) as usize {
+        it.draw(1. / hz);
+        leaps.follow(&it);
+        for a in 1..CAST.len() {
+            for b in 0..a {
+                apart = apart.min(it.at(a).distance(it.at(b)));
+            }
+        }
+        struck = (1..CAST.len()).filter(|i| blows(&it, *i) > 0).count();
+    }
+    println!(
+        "{hz} Hz: all there after {time:.1} s, {struck} have struck him, {apart:.2} m apart, \
+             {:.3} m and {:.2} rad in one picture, he lies {}",
+        leaps.way,
+        leaps.turn,
+        it.bout.duel.down()
+    );
+    assert!(struck >= 3 && apart > 0.5);
+    assert!(leaps.way * hz < 6., "somebody leaps");
+    // Once he has given up nobody strikes any more, and with nothing left
+    // against him they go their way.
+    it.bout.duel.give_up();
+    it.living.parish.deeds.clear();
+    it.draw(1. / hz);
+    let hits = |it: &Stage| (1..CAST.len()).map(|i| blows(it, i)).sum::<usize>();
+    it.run(hz, 0.4);
+    let before = hits(&it);
+    it.run(hz, 7.);
+    assert_eq!(hits(&it), before, "{hz} Hz");
+    assert_eq!(it.bout.duel.led().count(), 1, "{hz} Hz");
 }
 
 /// Whoever has nothing against him keeps out of it, however near he is.

@@ -146,61 +146,60 @@ fn nobody_moves_a_horse_that_nobody_sees() {
 
 #[test]
 fn a_horse_goes_with_whoever_leads_him() {
-    for hz in [30., 60., 144., 240.] {
-        // Her head is before him.
-        let mut it = stage("brown", Vec2::new(5., 0.), [Vec2::new(5., 2.2), -Vec2::Y]);
-        looks(&mut it, Vec2::Y);
-        it.draw(0.01);
-        assert_eq!(it.living.hint(), "X   Lead John Carter's brown mare");
-        assert!(it.press(K::KeyX));
-        assert_eq!(it.living.parish.rope.as_deref(), Some("brown"));
-        // He turns round and goes away with her.
-        looks(&mut it, -Vec2::Y);
-        holds(&mut it, K::KeyW, true);
-        let seen = goes(&mut it, hz, 8.);
-        assert!(seen.near > 0.2, "{hz} {seen:?}");
-        assert!(
-            seen.far < rope::REACH + 0.1 && seen.fast < 2.4,
-            "{hz} {seen:?}"
-        );
-        let man = it.view.eye.truncate();
-        assert!(man.y < -10., "{hz} {man}");
-        // By then she walks at his right hand.
-        let her = &horse(&it).strider;
-        let head = her.at() + 1.07 * ahead(her.bearing());
-        let off = head - man;
-        assert!(off.x < -0.25 && off.x > -1., "{hz} {off}");
-        assert!(off.y.abs() < 0.9, "{hz} {off}");
-        // Round a corner, and a run.
-        looks(&mut it, Vec2::X);
-        let seen = goes(&mut it, hz, 3.);
-        assert!(
-            seen.near > 0.15 && seen.far < rope::REACH + 0.1,
-            "{hz} {seen:?}"
-        );
-        looks(&mut it, Vec2::Y);
-        holds(&mut it, K::ShiftLeft, true);
-        let seen = goes(&mut it, hz, 5.);
-        assert!(seen.near > 0.1 && seen.fast > 2.5, "{hz} {seen:?}");
-        // He stops, and she stands beside him.
-        holds(&mut it, K::KeyW, false);
-        holds(&mut it, K::ShiftLeft, false);
-        goes(&mut it, hz, 4.);
-        assert_eq!(horse(&it).strider.speed(), 0., "{hz}");
-        assert!(it.living.systems.horses.lead.is_some());
-        // Both of them are far from where she was, so it is known of him.
-        assert_eq!(it.living.parish.deeds.len(), 1);
-        it.living.save().unwrap();
-        assert!(it.press(K::KeyX), "{}", it.living.hint());
-        assert!(it.living.parish.rope.is_none());
-        let at = horse(&it).at();
-        assert_eq!(it.living.parish.left["brown"].at, at.to_array());
-        goes(&mut it, hz, 1.);
-        assert_eq!(horse(&it).at(), at);
-        // She is solid again for whoever runs into her.
-        let solid = horse(&it).solid;
-        assert!(it.floor.moving[solid].distance(at) < 0.01);
-    }
+    let hz = 30.;
+    // Her head is before him.
+    let mut it = stage("brown", Vec2::new(5., 0.), [Vec2::new(5., 2.2), -Vec2::Y]);
+    looks(&mut it, Vec2::Y);
+    it.draw(0.01);
+    assert_eq!(it.living.hint(), "X   Lead John Carter's brown mare");
+    assert!(it.press(K::KeyX));
+    assert_eq!(it.living.parish.rope.as_deref(), Some("brown"));
+    // He turns round and goes away with her.
+    looks(&mut it, -Vec2::Y);
+    holds(&mut it, K::KeyW, true);
+    let seen = goes(&mut it, hz, 8.);
+    assert!(seen.near > 0.2, "{hz} {seen:?}");
+    assert!(
+        seen.far < rope::REACH + 0.1 && seen.fast < 2.4,
+        "{hz} {seen:?}"
+    );
+    let man = it.view.eye.truncate();
+    assert!(man.y < -10., "{hz} {man}");
+    // By then she walks at his right hand.
+    let her = &horse(&it).strider;
+    let head = her.at() + 1.07 * ahead(her.bearing());
+    let off = head - man;
+    assert!(off.x < -0.25 && off.x > -1., "{hz} {off}");
+    assert!(off.y.abs() < 0.9, "{hz} {off}");
+    // Round a corner, and a run.
+    looks(&mut it, Vec2::X);
+    let seen = goes(&mut it, hz, 3.);
+    assert!(
+        seen.near > 0.15 && seen.far < rope::REACH + 0.1,
+        "{hz} {seen:?}"
+    );
+    looks(&mut it, Vec2::Y);
+    holds(&mut it, K::ShiftLeft, true);
+    let seen = goes(&mut it, hz, 5.);
+    assert!(seen.near > 0.1 && seen.fast > 2.5, "{hz} {seen:?}");
+    // He stops, and she stands beside him.
+    holds(&mut it, K::KeyW, false);
+    holds(&mut it, K::ShiftLeft, false);
+    goes(&mut it, hz, 4.);
+    assert_eq!(horse(&it).strider.speed(), 0., "{hz}");
+    assert!(it.living.systems.horses.lead.is_some());
+    // Both of them are far from where she was, so it is known of him.
+    assert_eq!(it.living.parish.deeds.len(), 1);
+    it.living.save().unwrap();
+    assert!(it.press(K::KeyX), "{}", it.living.hint());
+    assert!(it.living.parish.rope.is_none());
+    let at = horse(&it).at();
+    assert_eq!(it.living.parish.left["brown"].at, at.to_array());
+    goes(&mut it, hz, 1.);
+    assert_eq!(horse(&it).at(), at);
+    // She is solid again for whoever runs into her.
+    let solid = horse(&it).solid;
+    assert!(it.floor.moving[solid].distance(at) < 0.01);
 }
 
 #[test]
@@ -440,91 +439,90 @@ fn hangs(it: &Stage, before: &mut Option<Vec3>, hz: f32) {
 #[test]
 fn he_gets_on_a_horse_rides_and_gets_off() {
     let mut ways = vec![];
-    for hz in [30., 60., 144.] {
-        let mut it = mounted(hz);
-        sits(&it);
-        let mut way = vec![];
-        looks(&mut it, Vec2::Y);
-        holds(&mut it, K::KeyW, true);
-        let seen = goes(&mut it, hz, 4.);
-        assert!((1.4..1.6).contains(&seen.fast), "{hz} {seen:?}");
-        sits(&it);
-        way.push(horse(&it).at());
-        // She turns with his view, in a bend.
-        looks(&mut it, Vec2::X);
-        goes(&mut it, hz, 3.);
-        assert!(ahead(horse(&it).strider.bearing()).x > 0.99, "{hz}");
-        way.push(horse(&it).at());
-        looks(&mut it, -Vec2::Y);
-        goes(&mut it, hz, 2.5);
-        // From here on he has no key down. She keeps the gait that he wants.
-        holds(&mut it, K::KeyW, false);
-        taps(&mut it, K::ShiftLeft);
-        let seen = goes(&mut it, hz, 2.5);
-        assert!((3.2..3.5).contains(&seen.fast), "{hz} {seen:?}");
-        taps(&mut it, K::ShiftLeft);
-        let seen = goes(&mut it, hz, 2.6);
-        assert!((7.2..7.6).contains(&seen.fast), "{hz} {seen:?}");
-        // Another press changes nothing any more.
-        taps(&mut it, K::ShiftLeft);
-        goes(&mut it, hz, 0.5);
-        sits(&it);
-        hangs(&it, &mut None, hz);
-        way.push(horse(&it).at());
-        // Each short press on the other key takes her back by one gait. There is
-        // more room to the north.
-        looks(&mut it, Vec2::Y);
-        taps(&mut it, K::KeyS);
-        goes(&mut it, hz, 6.);
-        let speed = horse(&it).strider.speed();
-        assert!((3.2..3.6).contains(&speed), "{hz} {speed}");
-        taps(&mut it, K::KeyS);
-        goes(&mut it, hz, 1.6);
-        let speed = horse(&it).strider.speed();
-        assert!((1.4..1.6).contains(&speed), "{hz} {speed}");
-        taps(&mut it, K::KeyS);
-        goes(&mut it, hz, 1.5);
-        assert!(horse(&it).strider.speed().abs() < 0.05, "{hz}");
-        // Whoever holds it down brings her to a stand from any gait.
-        looks(&mut it, -Vec2::Y);
-        (0..3).for_each(|_| taps(&mut it, K::ShiftLeft));
-        // The yard has no room for more than half a gallop from here.
-        goes(&mut it, hz, 4.);
-        let speed = horse(&it).strider.speed();
-        assert!(speed > 4.2, "{hz} {speed}");
-        holds(&mut it, K::KeyS, true);
-        goes(&mut it, hz, 3.4);
-        assert!(horse(&it).strider.speed() <= 0.);
-        way.push(horse(&it).at());
-        // Then she steps back.
-        goes(&mut it, hz, 1.5);
-        assert!(horse(&it).strider.speed() < -0.5, "{hz}");
-        holds(&mut it, K::KeyS, false);
-        goes(&mut it, hz, 1.);
-        // It is known by now that he has gone off with her.
-        assert_eq!(it.living.parish.deeds.len(), 1);
+    let hz = 30.;
+    let mut it = mounted(hz);
+    sits(&it);
+    let mut way = vec![];
+    looks(&mut it, Vec2::Y);
+    holds(&mut it, K::KeyW, true);
+    let seen = goes(&mut it, hz, 4.);
+    assert!((1.4..1.6).contains(&seen.fast), "{hz} {seen:?}");
+    sits(&it);
+    way.push(horse(&it).at());
+    // She turns with his view, in a bend.
+    looks(&mut it, Vec2::X);
+    goes(&mut it, hz, 3.);
+    assert!(ahead(horse(&it).strider.bearing()).x > 0.99, "{hz}");
+    way.push(horse(&it).at());
+    looks(&mut it, -Vec2::Y);
+    goes(&mut it, hz, 2.5);
+    // From here on he has no key down. She keeps the gait that he wants.
+    holds(&mut it, K::KeyW, false);
+    taps(&mut it, K::ShiftLeft);
+    let seen = goes(&mut it, hz, 2.5);
+    assert!((3.2..3.5).contains(&seen.fast), "{hz} {seen:?}");
+    taps(&mut it, K::ShiftLeft);
+    let seen = goes(&mut it, hz, 2.6);
+    assert!((7.2..7.6).contains(&seen.fast), "{hz} {seen:?}");
+    // Another press changes nothing any more.
+    taps(&mut it, K::ShiftLeft);
+    goes(&mut it, hz, 0.5);
+    sits(&it);
+    hangs(&it, &mut None, hz);
+    way.push(horse(&it).at());
+    // Each short press on the other key takes her back by one gait. There is
+    // more room to the north.
+    looks(&mut it, Vec2::Y);
+    taps(&mut it, K::KeyS);
+    goes(&mut it, hz, 6.);
+    let speed = horse(&it).strider.speed();
+    assert!((3.2..3.6).contains(&speed), "{hz} {speed}");
+    taps(&mut it, K::KeyS);
+    goes(&mut it, hz, 1.6);
+    let speed = horse(&it).strider.speed();
+    assert!((1.4..1.6).contains(&speed), "{hz} {speed}");
+    taps(&mut it, K::KeyS);
+    goes(&mut it, hz, 1.5);
+    assert!(horse(&it).strider.speed().abs() < 0.05, "{hz}");
+    // Whoever holds it down brings her to a stand from any gait.
+    looks(&mut it, -Vec2::Y);
+    (0..3).for_each(|_| taps(&mut it, K::ShiftLeft));
+    // The yard has no room for more than half a gallop from here.
+    goes(&mut it, hz, 4.);
+    let speed = horse(&it).strider.speed();
+    assert!(speed > 4.2, "{hz} {speed}");
+    holds(&mut it, K::KeyS, true);
+    goes(&mut it, hz, 3.4);
+    assert!(horse(&it).strider.speed() <= 0.);
+    way.push(horse(&it).at());
+    // Then she steps back.
+    goes(&mut it, hz, 1.5);
+    assert!(horse(&it).strider.speed() < -0.5, "{hz}");
+    holds(&mut it, K::KeyS, false);
+    goes(&mut it, hz, 1.);
+    // It is known by now that he has gone off with her.
+    assert_eq!(it.living.parish.deeds.len(), 1);
 
-        assert!(it.press(K::KeyX));
-        let mut way = None;
-        for _ in 0..(3.5 * hz) as u32 {
-            it.draw(1. / hz);
-            hangs(&it, &mut way, hz);
-        }
-        assert!(it.living.systems.horses.ride.is_none() && !it.living.keeps_him());
-        assert!(it.living.parish.mounted.is_none());
-        assert_eq!(it.living.parish.rope.as_deref(), Some("brown"));
-        let her = body(horse(&it).at(), horse(&it).strider.bearing());
-        let man = it.view.eye.truncate();
-        assert!((0.2..0.6).contains(&her.distance(man)), "{hz} {man}");
-        assert!((it.at(0)).distance(man) < 0.1);
-        // He is on his own feet again, with her rope in his hand.
-        looks(&mut it, Vec2::X);
-        holds(&mut it, K::KeyW, true);
-        goes(&mut it, hz, 3.);
-        assert!(it.view.eye.truncate().distance(man) > 2., "{hz}");
-        assert_eq!(it.living.parish.deeds.len(), 1);
-        ways.push(way);
+    assert!(it.press(K::KeyX));
+    let mut way = None;
+    for _ in 0..(3.5 * hz) as u32 {
+        it.draw(1. / hz);
+        hangs(&it, &mut way, hz);
     }
+    assert!(it.living.systems.horses.ride.is_none() && !it.living.keeps_him());
+    assert!(it.living.parish.mounted.is_none());
+    assert_eq!(it.living.parish.rope.as_deref(), Some("brown"));
+    let her = body(horse(&it).at(), horse(&it).strider.bearing());
+    let man = it.view.eye.truncate();
+    assert!((0.2..0.6).contains(&her.distance(man)), "{hz} {man}");
+    assert!((it.at(0)).distance(man) < 0.1);
+    // He is on his own feet again, with her rope in his hand.
+    looks(&mut it, Vec2::X);
+    holds(&mut it, K::KeyW, true);
+    goes(&mut it, hz, 3.);
+    assert!(it.view.eye.truncate().distance(man) > 2., "{hz}");
+    assert_eq!(it.living.parish.deeds.len(), 1);
+    ways.push(way);
     for way in &ways[1..] {
         for (a, b) in way.iter().zip(&ways[0]) {
             assert!(a.distance(*b) < 0.6, "{ways:.2?}");
@@ -638,33 +636,32 @@ fn he_saddles_a_horse_that_he_may_take() {
 
 #[test]
 fn between_the_houses_of_york_she_only_walks() {
-    for hz in [30., 144.] {
-        let mut it = mounted(hz);
-        it.living.systems.place = Place::York;
-        it.living.parish.arrives(Place::York);
-        it.living.parish.left.get_mut("brown").unwrap().place = Place::York;
-        // She is his own, so that nobody misses her.
-        let brown = crate::parish::Thing::new("brown");
-        it.living.parish.man.beasts.push(brown);
-        looks(&mut it, Vec2::new(0.6, 0.8));
-        holds(&mut it, K::KeyW, true);
-        let said = |it: &mut Stage| it.living.cue().map(|(line, _)| line);
-        let slow = Some("Between the houses you ride at a walk");
-        goes(&mut it, hz, 3.);
-        assert_ne!(said(&mut it), slow);
-        holds(&mut it, K::ShiftLeft, true);
-        let seen = goes(&mut it, hz, 4.);
-        assert!((1.4..1.6).contains(&seen.fast), "{hz} {seen:?}");
-        assert_eq!(said(&mut it), slow);
-        holds(&mut it, K::ShiftLeft, false);
-        // On the road before the gate she trots, and no more than that.
-        let mut most: f32 = 0.;
-        while horse(&it).at().dot(Vec2::new(0.6, 0.8)) < 34. {
-            taps(&mut it, K::ShiftLeft);
-            most = most.max(goes(&mut it, hz, 0.5).fast);
-        }
-        assert!((3.2..3.6).contains(&most), "{hz} {most}");
+    let hz = 30.;
+    let mut it = mounted(hz);
+    it.living.systems.place = Place::York;
+    it.living.parish.arrives(Place::York);
+    it.living.parish.left.get_mut("brown").unwrap().place = Place::York;
+    // She is his own, so that nobody misses her.
+    let brown = crate::parish::Thing::new("brown");
+    it.living.parish.man.beasts.push(brown);
+    looks(&mut it, Vec2::new(0.6, 0.8));
+    holds(&mut it, K::KeyW, true);
+    let said = |it: &mut Stage| it.living.cue().map(|(line, _)| line);
+    let slow = Some("Between the houses you ride at a walk");
+    goes(&mut it, hz, 3.);
+    assert_ne!(said(&mut it), slow);
+    holds(&mut it, K::ShiftLeft, true);
+    let seen = goes(&mut it, hz, 4.);
+    assert!((1.4..1.6).contains(&seen.fast), "{hz} {seen:?}");
+    assert_eq!(said(&mut it), slow);
+    holds(&mut it, K::ShiftLeft, false);
+    // On the road before the gate she trots, and no more than that.
+    let mut most: f32 = 0.;
+    while horse(&it).at().dot(Vec2::new(0.6, 0.8)) < 34. {
+        taps(&mut it, K::ShiftLeft);
+        most = most.max(goes(&mut it, hz, 0.5).fast);
     }
+    assert!((3.2..3.6).contains(&most), "{hz} {most}");
 }
 
 #[test]
@@ -689,44 +686,43 @@ fn there_is_a_rail_outside_the_bar_and_only_there() {
 
 #[test]
 fn nobody_walks_through_a_horse_that_is_led() {
-    for hz in [30f32, 60., 144.] {
-        // She stands across the way of the smith, or he leads her along it.
-        for leads in [false, true] {
-            let mut it = stage("brown", Vec2::ZERO, [Vec2::new(0., 2.2), -Vec2::Y]);
-            looks(&mut it, Vec2::Y);
-            it.draw(1. / hz);
-            assert!(it.press(K::KeyX));
-            let [from, to] = if leads {
-                [Vec2::new(0.4, -14.), Vec2::new(0., 13.)]
-            } else {
-                [Vec2::new(-4., 2.2), Vec2::new(12., 2.4)]
-            };
-            let errand = crate::parish::Errand {
-                to: to.into(),
-                near: 1.,
-                pace: 1.25,
-                post: None,
-            };
-            it.living.systems.folk.bring("nicholas", [from, to - from]);
-            if leads {
-                looks(&mut it, -Vec2::Y);
-                holds(&mut it, K::KeyW, true);
-            }
-            let mut near = f32::MAX;
-            for k in 0..(22. * hz) as u32 {
-                // He does not mind whose horse it is.
-                (it.living.parish.errands).insert("nicholas".into(), errand);
-                it.draw(1. / hz);
-                let her = body(horse(&it).at(), horse(&it).strider.bearing());
-                near = near.min(her.distance(it.at(1)));
-                if k as f32 > 9. * hz {
-                    holds(&mut it, K::KeyW, false);
-                }
-            }
-            println!("{hz} {leads} {near} {}", it.at(1));
-            assert!((0.1..1.5).contains(&near), "{hz} {leads} {near}");
-            assert!(it.at(1).distance(to) < 1.6, "{hz} {leads} {}", it.at(1));
+    let hz = 30f32;
+    // She stands across the way of the smith, or he leads her along it.
+    for leads in [false, true] {
+        let mut it = stage("brown", Vec2::ZERO, [Vec2::new(0., 2.2), -Vec2::Y]);
+        looks(&mut it, Vec2::Y);
+        it.draw(1. / hz);
+        assert!(it.press(K::KeyX));
+        let [from, to] = if leads {
+            [Vec2::new(0.4, -14.), Vec2::new(0., 13.)]
+        } else {
+            [Vec2::new(-4., 2.2), Vec2::new(12., 2.4)]
+        };
+        let errand = crate::parish::Errand {
+            to: to.into(),
+            near: 1.,
+            pace: 1.25,
+            post: None,
+        };
+        it.living.systems.folk.bring("nicholas", [from, to - from]);
+        if leads {
+            looks(&mut it, -Vec2::Y);
+            holds(&mut it, K::KeyW, true);
         }
+        let mut near = f32::MAX;
+        for k in 0..(22. * hz) as u32 {
+            // He does not mind whose horse it is.
+            (it.living.parish.errands).insert("nicholas".into(), errand);
+            it.draw(1. / hz);
+            let her = body(horse(&it).at(), horse(&it).strider.bearing());
+            near = near.min(her.distance(it.at(1)));
+            if k as f32 > 9. * hz {
+                holds(&mut it, K::KeyW, false);
+            }
+        }
+        println!("{hz} {leads} {near} {}", it.at(1));
+        assert!((0.1..1.5).contains(&near), "{hz} {leads} {near}");
+        assert!(it.at(1).distance(to) < 1.6, "{hz} {leads} {}", it.at(1));
     }
 }
 

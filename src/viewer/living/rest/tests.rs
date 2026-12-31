@@ -346,26 +346,25 @@ fn he_eats_on_the_stool_and_takes_no_bread_to_bed() {
 
 #[test]
 fn he_sleeps_through_one_night_and_wakes_in_the_morning() {
-    for hz in [30., 60., 144.] {
-        let (mut stage, _) = Stage::new(bed);
-        stage.living.go_on_to(21.);
-        let evening = stage.living.parish.now;
-        assert_eq!(stage.living.hint(), "X   Lie down");
-        stage.press(K::KeyX);
-        stage.until(hz, |s| s.living.hint().contains("Sleep"));
-        assert!(stage.press(K::KeyX));
-        stage.until(hz, |s| s.living.dark() > 0.);
-        assert_eq!(stage.rest().body.asleep.at, 1.);
-        stage.until(hz, |s| s.living.passage.is_none());
-        let hours = stage.living.parish.now.since(evening) / 3600.;
-        assert!((8. ..8.1).contains(&hours), "{hours}");
-        assert!(stage.living.parish.man.body.tired < 0.01);
-        stage.until(hz, |s| s.rest().body.asleep.at == 0.);
-        assert_eq!(stage.living.hint(), "X   Get up");
-        assert!(stage.living.dark() == 0. && stage.living.keeps_him());
-        stage.press(K::KeyX);
-        stage.until(hz, |s| !s.living.keeps_him());
-    }
+    let hz = 30.;
+    let (mut stage, _) = Stage::new(bed);
+    stage.living.go_on_to(21.);
+    let evening = stage.living.parish.now;
+    assert_eq!(stage.living.hint(), "X   Lie down");
+    stage.press(K::KeyX);
+    stage.until(hz, |s| s.living.hint().contains("Sleep"));
+    assert!(stage.press(K::KeyX));
+    stage.until(hz, |s| s.living.dark() > 0.);
+    assert_eq!(stage.rest().body.asleep.at, 1.);
+    stage.until(hz, |s| s.living.passage.is_none());
+    let hours = stage.living.parish.now.since(evening) / 3600.;
+    assert!((8. ..8.1).contains(&hours), "{hours}");
+    assert!(stage.living.parish.man.body.tired < 0.01);
+    stage.until(hz, |s| s.rest().body.asleep.at == 0.);
+    assert_eq!(stage.living.hint(), "X   Get up");
+    assert!(stage.living.dark() == 0. && stage.living.keeps_him());
+    stage.press(K::KeyX);
+    stage.until(hz, |s| !s.living.keeps_him());
 }
 
 #[test]

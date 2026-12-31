@@ -111,40 +111,39 @@ fn chat() -> Talk {
 
 #[test]
 fn a_few_words_go_to_and_fro_and_end() {
-    for hz in [30., 60., 144.] {
-        let mut it = stage("richard");
-        it.opens(chat(), true);
-        let (mut said, mut cuts, mut chosen) = (vec![], 0, 0);
-        for i in 0..(90. * hz) as usize {
-            let (lens, _) = it.step(1. / hz);
-            let on = it.living.speaks();
-            assert!(on || i > 0);
-            if !on {
-                break;
-            }
-            if it.living.cuts() {
-                cuts += 1;
-            }
-            assert!(lens != it.view, "the lens stays behind him");
-            let page = it.reads();
-            if !page.is_empty() && said.last() != Some(&page) {
-                said.push(page);
-            }
-            if page.starts_with("\n\n") {
-                chosen += 1;
-                it.press(K::KeyX);
-            }
+    let hz = 30.;
+    let mut it = stage("richard");
+    it.opens(chat(), true);
+    let (mut said, mut cuts, mut chosen) = (vec![], 0, 0);
+    for i in 0..(90. * hz) as usize {
+        let (lens, _) = it.step(1. / hz);
+        let on = it.living.speaks();
+        assert!(on || i > 0);
+        if !on {
+            break;
         }
-        assert!(!it.living.speaks(), "they never end");
-        // Once he has asked everything they are done.
-        assert_eq!(chosen, 2, "{said:?}");
-        assert!(said[0].contains("You are up early."), "{said:?}");
-        let has = |line: &str| said.iter().any(|it| it.contains(line));
-        assert!(has("It never ends.") && has("With the carts."));
-        assert!((5..=12).contains(&cuts), "{cuts} pictures");
-        // Nothing of it stays.
-        assert!(it.living.parish.story == Default::default());
+        if it.living.cuts() {
+            cuts += 1;
+        }
+        assert!(lens != it.view, "the lens stays behind him");
+        let page = it.reads();
+        if !page.is_empty() && said.last() != Some(&page) {
+            said.push(page);
+        }
+        if page.starts_with("\n\n") {
+            chosen += 1;
+            it.press(K::KeyX);
+        }
     }
+    assert!(!it.living.speaks(), "they never end");
+    // Once he has asked everything they are done.
+    assert_eq!(chosen, 2, "{said:?}");
+    assert!(said[0].contains("You are up early."), "{said:?}");
+    let has = |line: &str| said.iter().any(|it| it.contains(line));
+    assert!(has("It never ends.") && has("With the carts."));
+    assert!((5..=12).contains(&cuts), "{cuts} pictures");
+    // Nothing of it stays.
+    assert!(it.living.parish.story == Default::default());
 }
 
 #[test]

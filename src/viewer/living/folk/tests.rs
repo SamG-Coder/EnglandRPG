@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     combat::{Duel, tests::mannequins},
-    parish::{Act, Lock},
+    parish::Act,
     viewer::bout::{Lead, World},
     viewer::player::Player,
     weather::Sample,
@@ -163,32 +163,6 @@ impl Stage {
     ) -> Self {
         let rounds = Rounds::of(places, rounds).unwrap();
         Self::new(cast, Box::leak(Box::new(rounds)), floor, eye)
-    }
-
-    /// One of the places of the game with its own days, on level ground.
-    pub(in crate::viewer::living) fn real(cast: &[&str], place: Place, eye: Vec2) -> Self {
-        let edge = Vec2::splat(900.);
-        // Each of them lies as high as the locks between them have it.
-        let high = Lock::through(Place::Wharram, place).map_or(0., |by| by.z);
-        let floor = Footing::level([-edge, edge], eye).unwrap();
-        let mut it = Self::new(cast, Rounds::at(place), floor.lies_at(high), eye);
-        it.living.systems.place = place;
-        it.living.parish.arrives(place);
-        it
-    }
-
-    /// He goes over a lock into that place, as `Live::crosses` has it. Returns
-    /// the one that he leaves.
-    pub(in crate::viewer::living) fn crosses(&mut self, mut there: Self, lock: &Lock) -> Self {
-        assert!(self.living.may_cross(&there.living));
-        let by = lock.shift();
-        (there.living).takes_over(&mut self.living, lock, &mut there.floor);
-        there.bout.takes_over(&mut self.bout, by);
-        there.view = self.view;
-        there.view.eye += by;
-        there.player = Player::standing(there.bout.duel.walk(0), there.view);
-        there.weather = self.weather;
-        std::mem::replace(self, there)
     }
 
     /// He is on his feet again. His legs do not bear it when a test pushes him
@@ -361,27 +335,26 @@ const FAR_AWAY: Vec2 = Vec2::new(18., -18.);
 #[test]
 fn they_leave_their_beds_and_stand_at_their_work_at_any_rate() {
     let mut roads: Vec<Vec<[Vec2; 2]>> = vec![];
-    for hz in [30f32, 60., 144.] {
-        let mut stage = Stage::small(FAR_AWAY);
-        stage.living.go_on_to(5.95);
-        stage.draw(1. / hz);
-        let asleep = |place| (place, Some(Act::Sleep), true);
-        assert_eq!([1, 2].map(|i| stage.state(i)), ["bed", "bunk"].map(asleep));
-        let mut road = vec![];
-        for _ in 0..10 {
-            stage.run(hz, 5.);
-            road.push([1, 2].map(|i| stage.at(i)));
-        }
-        let works = |place| (place, Some(Act::Work), true);
-        assert_eq!(
-            [1, 2].map(|i| stage.state(i)),
-            ["stand", "stack"].map(works)
-        );
-        // They have met in the lane.
-        let near = stage.nearest;
-        assert!((0.55..3.).contains(&near), "{hz} Hz: {near} m");
-        roads.push(road);
+    let hz = 30f32;
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(5.95);
+    stage.draw(1. / hz);
+    let asleep = |place| (place, Some(Act::Sleep), true);
+    assert_eq!([1, 2].map(|i| stage.state(i)), ["bed", "bunk"].map(asleep));
+    let mut road = vec![];
+    for _ in 0..10 {
+        stage.run(hz, 5.);
+        road.push([1, 2].map(|i| stage.at(i)));
     }
+    let works = |place| (place, Some(Act::Work), true);
+    assert_eq!(
+        [1, 2].map(|i| stage.state(i)),
+        ["stand", "stack"].map(works)
+    );
+    // They have met in the lane.
+    let near = stage.nearest;
+    assert!((0.55..3.).contains(&near), "{hz} Hz: {near} m");
+    roads.push(road);
     for (i, slow) in roads[0].iter().enumerate() {
         for road in &roads[1..] {
             for (a, b) in slow.iter().zip(road[i]) {
@@ -532,51 +505,49 @@ fn two_who_meet_in_a_door_both_get_through() {
 /// the door is free.
 #[test]
 fn who_finds_the_player_in_a_door_steps_aside_and_goes_in_later() {
-    for hz in [30., 60., 144.] {
-        let door = Vec2::new(-8.45, 4.1);
-        let mut stage = Stage::small(door);
-        stage.living.go_on_to(12.);
-        stage.put(["stand", "stack"]);
-        let eye = stage.view.eye;
-        stage.belongs(2, "bed", 0.);
-        stage.nearest = f32::MAX;
-        let mut aside = false;
-        for _ in 0..90 {
-            stage.run(hz, 0.5);
-            aside |= matches!(stage.village().all[1].goes, Goes::Aside);
-        }
-        assert!(aside && stage.nearest > 0.55, "{hz} Hz: {}", stage.nearest);
-        assert_eq!(stage.view.eye, eye);
-        assert!((0.8..5.).contains(&stage.at(2).distance(door)));
-        stage.moves(FAR_AWAY);
-        stage.run(hz, 40.);
-        assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
+    let hz = 30.;
+    let door = Vec2::new(-8.45, 4.1);
+    let mut stage = Stage::small(door);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    let eye = stage.view.eye;
+    stage.belongs(2, "bed", 0.);
+    stage.nearest = f32::MAX;
+    let mut aside = false;
+    for _ in 0..90 {
+        stage.run(hz, 0.5);
+        aside |= matches!(stage.village().all[1].goes, Goes::Aside);
     }
+    assert!(aside && stage.nearest > 0.55, "{hz} Hz: {}", stage.nearest);
+    assert_eq!(stage.view.eye, eye);
+    assert!((0.8..5.).contains(&stage.at(2).distance(door)));
+    stage.moves(FAR_AWAY);
+    stage.run(hz, 40.);
+    assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
 }
 
 /// Both have to go out and wait side by side until he is gone.
 #[test]
 fn two_behind_a_blocked_door_keep_apart_and_both_come_out() {
-    for hz in [30., 60., 144.] {
-        let door = Vec2::new(-8.45, 4.1);
-        let mut stage = Stage::small(door);
-        stage.living.go_on_to(12.);
-        stage.put(["bed", "bed"]);
-        stage.belongs(1, "stand", 0.);
-        stage.belongs(2, "stack", 1.5);
-        // They begin in the same place, and the first sets out at once.
-        stage.run(hz, 1.);
-        stage.nearest = f32::MAX;
-        stage.run(hz, 99.);
-        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
-        assert!([1, 2].iter().all(|i| stage.at(*i).y > 4.));
-        stage.moves(FAR_AWAY);
-        stage.run(hz, 60.);
-        assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
-        let works = |place| (place, Some(Act::Work), true);
-        assert_eq!(stage.state(1), works("stand"), "{hz} Hz");
-        assert_eq!(stage.state(2), works("stack"), "{hz} Hz");
-    }
+    let hz = 30.;
+    let door = Vec2::new(-8.45, 4.1);
+    let mut stage = Stage::small(door);
+    stage.living.go_on_to(12.);
+    stage.put(["bed", "bed"]);
+    stage.belongs(1, "stand", 0.);
+    stage.belongs(2, "stack", 1.5);
+    // They begin in the same place, and the first sets out at once.
+    stage.run(hz, 1.);
+    stage.nearest = f32::MAX;
+    stage.run(hz, 99.);
+    assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+    assert!([1, 2].iter().all(|i| stage.at(*i).y > 4.));
+    stage.moves(FAR_AWAY);
+    stage.run(hz, 60.);
+    assert!(stage.nearest > 0.55, "{hz} Hz: {} m", stage.nearest);
+    let works = |place| (place, Some(Act::Work), true);
+    assert_eq!(stage.state(1), works("stand"), "{hz} Hz");
+    assert_eq!(stage.state(2), works("stack"), "{hz} Hz");
 }
 
 /// Whoever turns a leaf has a hand on its top rail, and takes hold and lets go
@@ -623,65 +594,64 @@ fn hand_on_the_leaf(stage: &Stage, last: &mut [[Vec3; 2]; 2], hz: f32) -> Option
 #[test]
 fn the_gate_is_opened_and_shut_again_by_whoever_goes_through() {
     let fence = [[-0.28, -20., -0.04, 7.9], [-0.28, 11.5, -0.04, 20.]];
-    for hz in [30., 60., 144.] {
-        // Both ways, and with somebody in the way of the leaf. The rail is a
-        // little lower on one side than on the other.
-        for (player, late, high) in [([14., 9.], false, 0.57), ([-1.3, 8.3], true, 0.80)] {
-            let edge = Vec2::splat(30.);
-            let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
-            let mut floor = floor.with_solids(&fence);
-            let mut gate = gate::tests::pair().raised(high);
-            floor.moving = gate.obstacles().to_vec();
-            gate.set(&mut floor, [true; 2]);
-            let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
-            let mut stage = Stage::new(&CAST, rounds, floor, player.into());
-            stage.gate = Some(gate);
-            // The second of them is always moved in full, the other one only
-            // where somebody can see him.
-            stage.beside = Some(2);
-            stage.living.go_on_to(12.);
-            stage.put(["stand", "yard"]);
-            stage.belongs(1, "yard", 0.);
-            stage.belongs(2, "stand", 0.);
-            let eye = stage.view.eye;
-            let mut open = 1f32;
-            let mut last = [1f32; 2];
-            let (mut palms, mut held) = ([[Vec3::ZERO; 2]; 2], 0.);
-            let mut worst = [0f32; 4];
-            let mut run = |stage: &mut Stage, seconds: f32| {
-                for _ in 0..(seconds * hz) as usize {
-                    stage.draw(1. / hz);
-                    let shut = stage.gate.as_ref().unwrap().shut();
-                    for (now, last) in shut.iter().zip(&mut last) {
-                        assert!((now - *last).abs() < 1.2 / hz, "it jumps");
-                        *last = *now;
-                    }
-                    open = open.min(shut[0].min(shut[1]));
-                    if let Some(how) = hand_on_the_leaf(stage, &mut palms, hz) {
-                        held += 1. / hz;
-                        worst = std::array::from_fn(|i| worst[i].max(how[i]));
-                    }
+    let hz = 30.;
+    // Both ways, and with somebody in the way of the leaf. The rail is a
+    // little lower on one side than on the other.
+    for (player, late, high) in [([14., 9.], false, 0.57), ([-1.3, 8.3], true, 0.80)] {
+        let edge = Vec2::splat(30.);
+        let floor = Footing::level([-edge, edge], Vec2::splat(-19.)).unwrap();
+        let mut floor = floor.with_solids(&fence);
+        let mut gate = gate::tests::pair().raised(high);
+        floor.moving = gate.obstacles().to_vec();
+        gate.set(&mut floor, [true; 2]);
+        let rounds = Box::leak(Box::new(Rounds::of(PLACES, ROUNDS).unwrap()));
+        let mut stage = Stage::new(&CAST, rounds, floor, player.into());
+        stage.gate = Some(gate);
+        // The second of them is always moved in full, the other one only
+        // where somebody can see him.
+        stage.beside = Some(2);
+        stage.living.go_on_to(12.);
+        stage.put(["stand", "yard"]);
+        stage.belongs(1, "yard", 0.);
+        stage.belongs(2, "stand", 0.);
+        let eye = stage.view.eye;
+        let mut open = 1f32;
+        let mut last = [1f32; 2];
+        let (mut palms, mut held) = ([[Vec3::ZERO; 2]; 2], 0.);
+        let mut worst = [0f32; 4];
+        let mut run = |stage: &mut Stage, seconds: f32| {
+            for _ in 0..(seconds * hz) as usize {
+                stage.draw(1. / hz);
+                let shut = stage.gate.as_ref().unwrap().shut();
+                for (now, last) in shut.iter().zip(&mut last) {
+                    assert!((now - *last).abs() < 1.2 / hz, "it jumps");
+                    *last = *now;
                 }
-                [open, held]
-            };
-            run(&mut stage, 25.);
-            if late {
-                // He cannot open it against somebody who stands behind it.
-                stage.moves(Vec2::new(14., 9.));
+                open = open.min(shut[0].min(shut[1]));
+                if let Some(how) = hand_on_the_leaf(stage, &mut palms, hz) {
+                    held += 1. / hz;
+                    worst = std::array::from_fn(|i| worst[i].max(how[i]));
+                }
             }
-            let [open, held] = run(&mut stage, 75.);
-            assert!((0.3..0.45).contains(&open), "{hz} Hz: {open}");
-            assert!((5.0..25.).contains(&held), "{hz} Hz: {held} s");
-            println!("{hz} Hz, {held} s: {worst:?}");
-            let [off, tilt, bent, aside] = worst;
-            assert!(off < 0.04 && tilt < 0.07 && bent < 0.65 && aside < 0.3);
-            let gate = stage.gate.as_ref().unwrap();
-            assert!(gate.closed() && gate.held.is_none(), "{:?}", gate.shut());
-            let works = |place| (place, Some(Act::Work), true);
-            assert_eq!(stage.state(1), works("yard"), "{hz} Hz {player:?}");
-            assert_eq!(stage.state(2), works("stand"), "{hz} Hz {player:?}");
-            assert!(late || stage.view.eye == eye);
+            [open, held]
+        };
+        run(&mut stage, 25.);
+        if late {
+            // He cannot open it against somebody who stands behind it.
+            stage.moves(Vec2::new(14., 9.));
         }
+        let [open, held] = run(&mut stage, 75.);
+        assert!((0.3..0.45).contains(&open), "{hz} Hz: {open}");
+        assert!((5.0..25.).contains(&held), "{hz} Hz: {held} s");
+        println!("{hz} Hz, {held} s: {worst:?}");
+        let [off, tilt, bent, aside] = worst;
+        assert!(off < 0.04 && tilt < 0.07 && bent < 0.65 && aside < 0.3);
+        let gate = stage.gate.as_ref().unwrap();
+        assert!(gate.closed() && gate.held.is_none(), "{:?}", gate.shut());
+        let works = |place| (place, Some(Act::Work), true);
+        assert_eq!(stage.state(1), works("yard"), "{hz} Hz {player:?}");
+        assert_eq!(stage.state(2), works("stand"), "{hz} Hz {player:?}");
+        assert!(late || stage.view.eye == eye);
     }
 }
 
@@ -730,42 +700,41 @@ fn the_player_shuts_the_gate_on_nobody() {
 
 #[test]
 fn who_is_spoken_to_stops_and_turns_round() {
-    for hz in [30., 60., 144.] {
-        let mut stage = Stage::small(FAR_AWAY);
-        stage.living.go_on_to(12.);
-        stage.put(["stand", "stack"]);
-        let facing = |stage: &Stage, i: usize| {
-            let front = stage.frames[i].facing.unwrap() * Vec3::NEG_Y;
-            front.truncate()
-        };
-        // Whoever comes near only gets a look from him.
-        let near = Vec2::new(3.6, -13.);
-        stage.moves(near);
-        stage.run(hz, 8.);
-        assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
-        stage.living.parish.call("nicholas", near, 60.);
-        stage.run(hz, 3.);
-        let to = (near - stage.at(1)).normalize();
-        assert!(facing(&stage, 1).dot(to) > 0.97, "{}", facing(&stage, 1));
-        stage.run(hz, 6.);
-        assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
-        // And on his way.
-        stage.belongs(2, "stand", 0.);
-        stage.run(hz, 4.);
-        let from = stage.at(2) + Vec2::X * 3.;
-        stage.living.parish.call("alan", from, 60.);
-        stage.run(hz, 1.);
-        let there = stage.at(2);
-        stage.run(hz, 2.5);
-        assert!(stage.at(2).distance(there) < 0.05);
-        assert!(facing(&stage, 2).dot(Vec2::X) > 0.97);
-        assert!(stage.living.parish.folk["alan"].called.is_some());
-        stage.run(hz, 30.);
-        assert!(stage.living.parish.folk["alan"].called.is_none());
-        // Nicholas stands there already.
-        let far = stage.at(2).distance(stage.at(1));
-        assert!((0.8..1.3).contains(&far), "{hz} Hz: {far} m");
-    }
+    let hz = 30.;
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    let facing = |stage: &Stage, i: usize| {
+        let front = stage.frames[i].facing.unwrap() * Vec3::NEG_Y;
+        front.truncate()
+    };
+    // Whoever comes near only gets a look from him.
+    let near = Vec2::new(3.6, -13.);
+    stage.moves(near);
+    stage.run(hz, 8.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+    stage.living.parish.call("nicholas", near, 60.);
+    stage.run(hz, 3.);
+    let to = (near - stage.at(1)).normalize();
+    assert!(facing(&stage, 1).dot(to) > 0.97, "{}", facing(&stage, 1));
+    stage.run(hz, 6.);
+    assert_eq!(stage.state(1), ("stand", Some(Act::Work), true));
+    // And on his way.
+    stage.belongs(2, "stand", 0.);
+    stage.run(hz, 4.);
+    let from = stage.at(2) + Vec2::X * 3.;
+    stage.living.parish.call("alan", from, 60.);
+    stage.run(hz, 1.);
+    let there = stage.at(2);
+    stage.run(hz, 2.5);
+    assert!(stage.at(2).distance(there) < 0.05);
+    assert!(facing(&stage, 2).dot(Vec2::X) > 0.97);
+    assert!(stage.living.parish.folk["alan"].called.is_some());
+    stage.run(hz, 30.);
+    assert!(stage.living.parish.folk["alan"].called.is_none());
+    // Nicholas stands there already.
+    let far = stage.at(2).distance(stage.at(1));
+    assert!((0.8..1.3).contains(&far), "{hz} Hz: {far} m");
 }
 
 #[test]

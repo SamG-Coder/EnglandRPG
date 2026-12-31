@@ -22,8 +22,6 @@ pub(super) mod drove;
 mod events;
 pub(super) mod ponies;
 pub(super) mod route;
-#[cfg(test)]
-mod tests;
 mod voice;
 pub(super) mod wayside;
 

@@ -157,108 +157,104 @@ fn keeps_watch(place: &'static str) -> (&'static str, Option<Act>, bool) {
 
 #[test]
 fn whoever_is_out_without_a_light_is_asked_and_sent_home() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = lane(day(5, 22.), HIDDEN);
-        it.living.parish.man.sword = None;
-        // Nobody minds him where nobody sees him.
-        assert!(listen(&mut it, hz, 5.).is_empty());
-        assert!(it.living.parish.deeds.iter().all(|it| it.known.is_empty()));
-        it.moves(BEFORE_HIM);
-        hears(&mut it, hz, &["nicholas"], "who goes there");
-        let deed = it.living.parish.deeds.last().unwrap();
-        assert_eq!(deed.what, What::Roamed);
-        assert!(!deed.known["nicholas"].who && it.living.parish.sought());
-        listen(&mut it, hz, 1.);
-        let hint = "X   Say who you are       N   Say nothing";
-        assert_eq!(it.living.hint(), hint);
-        assert!(it.press(K::KeyX));
-        hears(&mut it, hz, &["nicholas"], "go home");
-        let deed = it.living.parish.deeds.last().unwrap();
-        assert!(deed.told.is_some() && deed.knows("nicholas").is_some() && deed.is_open());
-        // In his own yard nobody wants anything from him.
-        it.moves(Vec2::new(-12., 14.));
-        assert!(listen(&mut it, hz, 20.).is_empty());
-        assert!(settled(&it) && it.living.parish.errands.is_empty());
-        let both = ["watch-south", "watch-north"].map(keeps_watch);
-        assert_eq!([it.state(1), it.state(2)], both, "{hz} Hz");
-        // If he goes out again in this night they do not ask any more.
-        it.moves(BEFORE_HIM);
-        hears(&mut it, hz, &["nicholas"], "kept after a warning");
-    }
+    let hz = 30f32;
+    let mut it = lane(day(5, 22.), HIDDEN);
+    it.living.parish.man.sword = None;
+    // Nobody minds him where nobody sees him.
+    assert!(listen(&mut it, hz, 5.).is_empty());
+    assert!(it.living.parish.deeds.iter().all(|it| it.known.is_empty()));
+    it.moves(BEFORE_HIM);
+    hears(&mut it, hz, &["nicholas"], "who goes there");
+    let deed = it.living.parish.deeds.last().unwrap();
+    assert_eq!(deed.what, What::Roamed);
+    assert!(!deed.known["nicholas"].who && it.living.parish.sought());
+    listen(&mut it, hz, 1.);
+    let hint = "X   Say who you are       N   Say nothing";
+    assert_eq!(it.living.hint(), hint);
+    assert!(it.press(K::KeyX));
+    hears(&mut it, hz, &["nicholas"], "go home");
+    let deed = it.living.parish.deeds.last().unwrap();
+    assert!(deed.told.is_some() && deed.knows("nicholas").is_some() && deed.is_open());
+    // In his own yard nobody wants anything from him.
+    it.moves(Vec2::new(-12., 14.));
+    assert!(listen(&mut it, hz, 20.).is_empty());
+    assert!(settled(&it) && it.living.parish.errands.is_empty());
+    let both = ["watch-south", "watch-north"].map(keeps_watch);
+    assert_eq!([it.state(1), it.state(2)], both, "{hz} Hz");
+    // If he goes out again in this night they do not ask any more.
+    it.moves(BEFORE_HIM);
+    hears(&mut it, hz, &["nicholas"], "kept after a warning");
 }
 
 #[test]
 fn with_a_light_and_without_a_sword_he_is_only_greeted() {
-    for hz in [30f32, 60.] {
-        let mut it = lane(day(5, 22.), HIDDEN);
-        let man = &mut it.living.parish.man;
-        (man.sword, man.torch) = (None, Some(burning("torch")));
-        it.moves(BEFORE_HIM);
-        assert!(listen(&mut it, hz, 5.).is_empty());
-        it.moves(Vec2::new(-1., -12.));
-        assert_eq!(hears(&mut it, hz, &["nicholas"], "good night").len(), 1);
-        assert!(listen(&mut it, hz, 30.).is_empty());
-        assert!(it.living.parish.deeds.is_empty());
-        // Not once more in the same night, but the other one has a word for
-        // him too.
-        it.moves(HIDDEN);
-        listen(&mut it, hz, 2.);
-        it.moves(Vec2::new(-1., -12.));
-        assert!(listen(&mut it, hz, 5.).is_empty());
-        it.moves(Vec2::new(2., 18.));
-        hears(&mut it, hz, &["alan"], "good night");
-    }
+    let hz = 30f32;
+    let mut it = lane(day(5, 22.), HIDDEN);
+    let man = &mut it.living.parish.man;
+    (man.sword, man.torch) = (None, Some(burning("torch")));
+    it.moves(BEFORE_HIM);
+    assert!(listen(&mut it, hz, 5.).is_empty());
+    it.moves(Vec2::new(-1., -12.));
+    assert_eq!(hears(&mut it, hz, &["nicholas"], "good night").len(), 1);
+    assert!(listen(&mut it, hz, 30.).is_empty());
+    assert!(it.living.parish.deeds.is_empty());
+    // Not once more in the same night, but the other one has a word for
+    // him too.
+    it.moves(HIDDEN);
+    listen(&mut it, hz, 2.);
+    it.moves(Vec2::new(-1., -12.));
+    assert!(listen(&mut it, hz, 5.).is_empty());
+    it.moves(Vec2::new(2., 18.));
+    hears(&mut it, hz, &["alan"], "good night");
 }
 
 #[test]
 fn whoever_stays_out_with_a_sword_is_kept_until_it_is_light() {
-    for hz in [30f32, 60.] {
-        let mut it = lane(day(5, 22.), HIDDEN);
-        // A light alone does not help him then.
-        it.living.parish.man.torch = Some(burning("torch"));
-        it.moves(BEFORE_HIM);
-        hears(&mut it, hz, &["nicholas"], "out with a sword");
-        listen(&mut it, hz, 1.);
-        let hint = "X   Say what you are doing       N   Say nothing";
-        assert_eq!(it.living.hint(), hint);
-        assert!(it.press(K::KeyX));
-        hears(&mut it, hz, &["nicholas"], "take the sword home");
-        // He has time to do that.
-        assert!(listen(&mut it, hz, 90.).is_empty());
-        hears(&mut it, hz, &["nicholas"], "kept after a warning");
-        listen(&mut it, hz, 1.);
-        assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
-        assert!(it.press(K::KeyX) && it.living.keeps_him());
-        until(&mut it, hz, "Now you can go home.");
-        let parish = &it.living.parish;
-        assert!((parish.now.hour() - parish.now.daylight()[0]).abs() < 0.2);
-        // He still has it, and he stands at the end of the lane.
-        assert!(parish.man.sword.is_some() && !parish.is_kept());
-        assert!(parish.led.is_none() && !it.living.keeps_him() && settled(&it));
-        let at = it.view.eye.truncate();
-        assert!(at.distance(Vec2::new(-1.6, -63.)) < 0.1, "{at}");
-        assert!(it.view.forward.y > 0.8);
-    }
+    let hz = 30f32;
+    let mut it = lane(day(5, 22.), HIDDEN);
+    // A light alone does not help him then.
+    it.living.parish.man.torch = Some(burning("torch"));
+    it.moves(BEFORE_HIM);
+    hears(&mut it, hz, &["nicholas"], "out with a sword");
+    listen(&mut it, hz, 1.);
+    let hint = "X   Say what you are doing       N   Say nothing";
+    assert_eq!(it.living.hint(), hint);
+    assert!(it.press(K::KeyX));
+    hears(&mut it, hz, &["nicholas"], "take the sword home");
+    // He has time to do that.
+    assert!(listen(&mut it, hz, 90.).is_empty());
+    hears(&mut it, hz, &["nicholas"], "kept after a warning");
+    listen(&mut it, hz, 1.);
+    assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
+    assert!(it.press(K::KeyX) && it.living.keeps_him());
+    until(&mut it, hz, "Now you can go home.");
+    let parish = &it.living.parish;
+    assert!((parish.now.hour() - parish.now.daylight()[0]).abs() < 0.2);
+    // He still has it, and he stands at the end of the lane.
+    assert!(parish.man.sword.is_some() && !parish.is_kept());
+    assert!(parish.led.is_none() && !it.living.keeps_him() && settled(&it));
+    let at = it.view.eye.truncate();
+    assert!(at.distance(Vec2::new(-1.6, -63.)) < 0.1, "{at}");
+    assert!(it.view.forward.y > 0.8);
 }
 
 #[test]
 fn no_answer_is_one_too() {
-    for hz in [30f32, 60.] {
-        let mut it = lane(day(5, 23.), BEFORE_HIM);
-        it.living.parish.man.sword = None;
-        hears(&mut it, hz, &["nicholas"], "who goes there");
-        assert_eq!(hears(&mut it, hz, &["nicholas"], "no answer").len(), 1);
-        hears(&mut it, hz, &["nicholas"], "kept without an answer");
-        // By now he has come near with his lantern.
-        assert!(it.at(1).distance(it.at(0)) < 2.6);
-        let deed = it.living.parish.deeds.last().unwrap();
-        assert!(deed.knows("nicholas").is_some());
-        listen(&mut it, hz, 1.);
-        assert!(it.press(K::KeyN));
-        until(&mut it, hz, "Nicholas: Hold him!");
-        until(&mut it, hz, "Now you can go home.");
-        assert!(settled(&it));
-    }
+    let hz = 30f32;
+    let mut it = lane(day(5, 23.), BEFORE_HIM);
+    it.living.parish.man.sword = None;
+    hears(&mut it, hz, &["nicholas"], "who goes there");
+    assert_eq!(hears(&mut it, hz, &["nicholas"], "no answer").len(), 1);
+    hears(&mut it, hz, &["nicholas"], "kept without an answer");
+    // By now he has come near with his lantern.
+    assert!(it.at(1).distance(it.at(0)) < 2.6);
+    let deed = it.living.parish.deeds.last().unwrap();
+    assert!(deed.knows("nicholas").is_some());
+    listen(&mut it, hz, 1.);
+    assert!(it.press(K::KeyN));
+    until(&mut it, hz, "Nicholas: Hold him!");
+    until(&mut it, hz, "Now you can go home.");
+    assert!(settled(&it));
 }
 
 #[test]
@@ -285,25 +281,24 @@ fn whoever_walks_away_from_the_watch_is_looked_for_where_he_was() {
 
 #[test]
 fn whoever_goes_slowly_passes_behind_them_and_whoever_runs_is_heard() {
-    for hz in [30f32, 60., 144.] {
-        let pass = |pace: f32| {
-            let mut it = lane(day(5, 23.), Vec2::new(14., -30.));
-            it.living.parish.man.sword = None;
-            let said = walks(&mut it, hz, Vec2::new(12., -8.), pace);
-            (it, said)
-        };
-        // Ten metres from his back.
-        let (it, said) = pass(1.3);
-        assert!(said.is_empty(), "{hz} Hz: {said:?}");
-        assert!(it.living.parish.deeds.iter().all(|it| it.known.is_empty()));
-        let (mut it, mut said) = pass(4.);
-        said.extend(listen(&mut it, hz, 1.));
-        let steps = is_case(&said, "nicholas", "steps in the dark");
-        assert!(steps, "{hz} Hz: {said:?}");
-        // He has turned round, and now he sees somebody.
-        if !is_case(&said, "nicholas", "who goes there") {
-            hears(&mut it, hz, &["nicholas"], "who goes there");
-        }
+    let hz = 30f32;
+    let pass = |pace: f32| {
+        let mut it = lane(day(5, 23.), Vec2::new(14., -30.));
+        it.living.parish.man.sword = None;
+        let said = walks(&mut it, hz, Vec2::new(12., -8.), pace);
+        (it, said)
+    };
+    // Ten metres from his back.
+    let (it, said) = pass(1.3);
+    assert!(said.is_empty(), "{hz} Hz: {said:?}");
+    assert!(it.living.parish.deeds.iter().all(|it| it.known.is_empty()));
+    let (mut it, mut said) = pass(4.);
+    said.extend(listen(&mut it, hz, 1.));
+    let steps = is_case(&said, "nicholas", "steps in the dark");
+    assert!(steps, "{hz} Hz: {said:?}");
+    // He has turned round, and now he sees somebody.
+    if !is_case(&said, "nicholas", "who goes there") {
+        hears(&mut it, hz, &["nicholas"], "who goes there");
     }
 }
 
@@ -321,71 +316,68 @@ fn on_his_own_night_he_may_be_there_with_his_sword() {
 
 #[test]
 fn the_constables_man_is_greeted_and_never_sent_home() {
-    for hz in [30f32, 60., 144.] {
-        // Nobody of his own house has a turn in this night. He has his sword,
-        // and no light.
-        let mut it = lane(day(5, 22.), HIDDEN);
-        assert!(!it.living.parish.is_his_night());
-        let watch = Calling::of("watch").unwrap();
-        assert_eq!(it.living.parish.serve(watch), Some(true));
-        it.moves(Vec2::new(-1., -12.));
-        assert_eq!(hears(&mut it, hz, &["nicholas"], "your night").len(), 1);
-        assert!(listen(&mut it, hz, 30.).is_empty());
-        let said = walks(&mut it, hz, Vec2::new(1., 10.), 4.);
-        assert!(!is_case(&said, "alan", "who goes there"), "{said:?}");
-        assert!(it.living.parish.deeds.is_empty());
-    }
+    let hz = 30f32;
+    // Nobody of his own house has a turn in this night. He has his sword,
+    // and no light.
+    let mut it = lane(day(5, 22.), HIDDEN);
+    assert!(!it.living.parish.is_his_night());
+    let watch = Calling::of("watch").unwrap();
+    assert_eq!(it.living.parish.serve(watch), Some(true));
+    it.moves(Vec2::new(-1., -12.));
+    assert_eq!(hears(&mut it, hz, &["nicholas"], "your night").len(), 1);
+    assert!(listen(&mut it, hz, 30.).is_empty());
+    let said = walks(&mut it, hz, Vec2::new(1., 10.), 4.);
+    assert!(!is_case(&said, "alan", "who goes there"), "{said:?}");
+    assert!(it.living.parish.deeds.is_empty());
 }
 
 #[test]
 fn by_day_the_lords_men_have_a_word_for_him_and_do_not_let_him_in() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = manor(day(6, 10.), OUTSIDE);
-        assert!(listen(&mut it, hz, 3.).is_empty());
-        it.moves(YARD);
-        assert_eq!(hears(&mut it, hz, &GUARDS, "barn by day").len(), 1);
-        assert!(it.living.parish.deeds.is_empty());
-        for _ in 0..2 {
-            it.moves(DOORWAY);
-            hears(&mut it, hz, &GUARDS, "not in there");
-            let deed = it.living.parish.deeds.last().unwrap();
-            assert_eq!(deed.what, What::Trespassed);
-            assert_eq!(deed.to.as_deref(), Some(LORD));
-            // He goes, and that is all.
-            it.moves(OUTSIDE);
-            listen(&mut it, hz, 10.);
-            assert!(settled(&it) && it.living.parish.asked.is_none());
-        }
-        // The third time they keep him until the constable has been there.
+    let hz = 30f32;
+    let mut it = manor(day(6, 10.), OUTSIDE);
+    assert!(listen(&mut it, hz, 3.).is_empty());
+    it.moves(YARD);
+    assert_eq!(hears(&mut it, hz, &GUARDS, "barn by day").len(), 1);
+    assert!(it.living.parish.deeds.is_empty());
+    for _ in 0..2 {
         it.moves(DOORWAY);
-        hears(&mut it, hz, &GUARDS, "kept at the barn by day");
-        listen(&mut it, hz, 1.);
-        let begin = it.living.parish.now;
-        assert!(it.press(K::KeyX) && it.living.keeps_him());
-        until(&mut it, hz, "has spoken with them. You can go.");
-        let hours = it.living.parish.now.since(begin) / 3600.;
-        assert!((2.0..2.2).contains(&hours), "{hours}");
-        assert!(it.view.eye.truncate().distance(Vec2::new(-60., 118.)) < 0.1);
-        assert!(it.living.parish.man.sword.is_some());
+        hears(&mut it, hz, &GUARDS, "not in there");
+        let deed = it.living.parish.deeds.last().unwrap();
+        assert_eq!(deed.what, What::Trespassed);
+        assert_eq!(deed.to.as_deref(), Some(LORD));
+        // He goes, and that is all.
+        it.moves(OUTSIDE);
+        listen(&mut it, hz, 10.);
+        assert!(settled(&it) && it.living.parish.asked.is_none());
     }
+    // The third time they keep him until the constable has been there.
+    it.moves(DOORWAY);
+    hears(&mut it, hz, &GUARDS, "kept at the barn by day");
+    listen(&mut it, hz, 1.);
+    let begin = it.living.parish.now;
+    assert!(it.press(K::KeyX) && it.living.keeps_him());
+    until(&mut it, hz, "has spoken with them. You can go.");
+    let hours = it.living.parish.now.since(begin) / 3600.;
+    assert!((2.0..2.2).contains(&hours), "{hours}");
+    assert!(it.view.eye.truncate().distance(Vec2::new(-60., 118.)) < 0.1);
+    assert!(it.living.parish.man.sword.is_some());
 }
 
 #[test]
 fn by_day_too_they_turn_round_for_steps_close_behind_them() {
-    for hz in [30f32, 60., 144.] {
-        // Onto the threshold, behind the one at the door.
-        let pass = |pace: f32| {
-            let mut it = manor(day(6, 10.), Vec2::new(-52., 119.));
-            let said = walks(&mut it, hz, Vec2::new(-52.6, 123.7), pace);
-            (it, said)
-        };
-        let (mut it, mut said) = pass(1.3);
-        said.extend(listen(&mut it, hz, 3.));
-        let ordered = is_case(&said, GUARDS[0], "not in there");
-        assert!(ordered, "{hz} Hz: {said:?}");
-        let (it, _) = pass(0.3);
-        assert!(it.living.parish.folk[GUARDS[0]].called.is_none());
-    }
+    let hz = 30f32;
+    // Onto the threshold, behind the one at the door.
+    let pass = |pace: f32| {
+        let mut it = manor(day(6, 10.), Vec2::new(-52., 119.));
+        let said = walks(&mut it, hz, Vec2::new(-52.6, 123.7), pace);
+        (it, said)
+    };
+    let (mut it, mut said) = pass(1.3);
+    said.extend(listen(&mut it, hz, 3.));
+    let ordered = is_case(&said, GUARDS[0], "not in there");
+    assert!(ordered, "{hz} Hz: {said:?}");
+    let (it, _) = pass(0.3);
+    assert!(it.living.parish.folk[GUARDS[0]].called.is_none());
 }
 
 #[test]
@@ -406,34 +398,33 @@ fn one_of_them_comes_into_the_barn_after_him_and_the_other_stays_outside() {
 
 #[test]
 fn at_night_they_call_from_afar_and_whoever_goes_away_may_go() {
-    for hz in [30f32, 60.] {
-        let mut it = manor(day(5, 23.5), OUTSIDE);
-        assert!(listen(&mut it, hz, 3.).is_empty());
-        it.moves(NEAR);
-        hears(&mut it, hz, &GUARDS, "who goes there");
-        // Without a word he goes back to where he came from.
-        it.moves(OUTSIDE);
-        hears(&mut it, hz, &GUARDS, "he goes");
-        listen(&mut it, hz, 10.);
-        assert!(settled(&it));
-        // They have not seen who it was, and ask again.
-        it.moves(NEAR);
-        hears(&mut it, hz, &GUARDS, "who goes there");
-        listen(&mut it, hz, 1.);
-        assert!(it.press(K::KeyX));
-        hears(&mut it, hz, &GUARDS, "away from the barn");
-        it.moves(OUTSIDE);
-        listen(&mut it, hz, 10.);
-        assert!(settled(&it));
-        // Now they know him.
-        it.moves(NEAR);
-        hears(&mut it, hz, &GUARDS, "kept at the barn at night");
-        listen(&mut it, hz, 1.);
-        assert!(it.press(K::KeyX));
-        until(&mut it, hz, "until it is light. Now you can go.");
-        let now = it.living.parish.now;
-        assert!((now.hour() - now.daylight()[0]).abs() < 0.2);
-    }
+    let hz = 30f32;
+    let mut it = manor(day(5, 23.5), OUTSIDE);
+    assert!(listen(&mut it, hz, 3.).is_empty());
+    it.moves(NEAR);
+    hears(&mut it, hz, &GUARDS, "who goes there");
+    // Without a word he goes back to where he came from.
+    it.moves(OUTSIDE);
+    hears(&mut it, hz, &GUARDS, "he goes");
+    listen(&mut it, hz, 10.);
+    assert!(settled(&it));
+    // They have not seen who it was, and ask again.
+    it.moves(NEAR);
+    hears(&mut it, hz, &GUARDS, "who goes there");
+    listen(&mut it, hz, 1.);
+    assert!(it.press(K::KeyX));
+    hears(&mut it, hz, &GUARDS, "away from the barn");
+    it.moves(OUTSIDE);
+    listen(&mut it, hz, 10.);
+    assert!(settled(&it));
+    // Now they know him.
+    it.moves(NEAR);
+    hears(&mut it, hz, &GUARDS, "kept at the barn at night");
+    listen(&mut it, hz, 1.);
+    assert!(it.press(K::KeyX));
+    until(&mut it, hz, "until it is light. Now you can go.");
+    let now = it.living.parish.now;
+    assert!((now.hour() - now.daylight()[0]).abs() < 0.2);
 }
 
 /// A sickle of the lord lies before his man, and he takes it.

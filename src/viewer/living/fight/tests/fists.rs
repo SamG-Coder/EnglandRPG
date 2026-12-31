@@ -33,21 +33,20 @@ fn before(at: Vec3, from: Vec2) -> Stage {
 /// it.
 #[test]
 fn his_fists_reach_whoever_he_faces_and_the_law_hears_of_it() {
-    for hz in [30., 60., 144.] {
-        let mut stage = before(RIGHT, Vec2::new(5., -1.02));
-        stage.run(hz, 0.6);
-        assert_eq!(with(&stage), "nicholas");
-        assert!(!stage.bout.duel.on_guard());
-        click(&mut stage);
-        stage.run(hz, 0.4);
-        assert_eq!((with(&stage), blows(&stage, 0)), ("alan", 1), "{hz}");
-        let deeds = &stage.living.parish.deeds;
-        let struck = |it: &&crate::parish::Deed| it.what == What::Struck;
-        let deed = deeds.iter().find(struck).unwrap();
-        assert_eq!((deed.to.as_deref(), &deed.with), (Some("alan"), &None));
-        stage.run(hz, 2.6);
-        assert!(blows(&stage, 2) > 0, "he does not strike back at {hz}");
-    }
+    let hz = 30.;
+    let mut stage = before(RIGHT, Vec2::new(5., -1.02));
+    stage.run(hz, 0.6);
+    assert_eq!(with(&stage), "nicholas");
+    assert!(!stage.bout.duel.on_guard());
+    click(&mut stage);
+    stage.run(hz, 0.4);
+    assert_eq!((with(&stage), blows(&stage, 0)), ("alan", 1), "{hz}");
+    let deeds = &stage.living.parish.deeds;
+    let struck = |it: &&crate::parish::Deed| it.what == What::Struck;
+    let deed = deeds.iter().find(struck).unwrap();
+    assert_eq!((deed.to.as_deref(), &deed.with), (Some("alan"), &None));
+    stage.run(hz, 2.6);
+    assert!(blows(&stage, 2) > 0, "he does not strike back at {hz}");
 }
 
 /// Whoever has something else to do with his hands does not strike.

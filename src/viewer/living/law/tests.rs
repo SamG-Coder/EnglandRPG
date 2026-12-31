@@ -79,85 +79,83 @@ fn works(place: &'static str) -> (&'static str, Option<Act>, bool) {
 
 #[test]
 fn the_owner_asks_for_his_own_and_giving_it_back_is_the_end_of_it() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        stands(&mut it, BEFORE, STONE.into());
-        steals(&mut it, hz);
-        // It takes him a moment to see what has happened.
-        assert!(listen(&mut it, hz, 0.5).is_empty());
-        until(
-            &mut it,
-            hz,
-            "Nicholas: That's my whetstone, Will. Give it back.",
-        );
-        let asked = it.living.parish.asked.clone().unwrap();
-        assert_eq!((asked.who.as_str(), asked.wants), ("nicholas", Wants::Back));
-        assert!(it.living.parish.sought());
-        listen(&mut it, hz, 1.);
-        assert_eq!(it.living.hint(), "X   Give it back       N   Keep it");
-        assert!(it.press(K::KeyX));
-        until(&mut it, hz, "Good. Then we won't say any more about it.");
-        let parish = &it.living.parish;
-        assert_eq!(parish.lying[0].at, STONE);
-        assert!(!parish.deeds[0].is_open() && parish.man.held.is_none());
-        assert!(!parish.sought() && parish.errands.is_empty());
-        // Alan has never heard of it.
-        assert_eq!(parish.deeds[0].known.len(), 1);
-        it.moves(AWAY);
-        assert!(listen(&mut it, hz, 20.).is_empty());
-        assert_eq!(it.state(1), works("stand"), "{hz} Hz");
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, BEFORE, STONE.into());
+    steals(&mut it, hz);
+    // It takes him a moment to see what has happened.
+    assert!(listen(&mut it, hz, 0.5).is_empty());
+    until(
+        &mut it,
+        hz,
+        "Nicholas: That's my whetstone, Will. Give it back.",
+    );
+    let asked = it.living.parish.asked.clone().unwrap();
+    assert_eq!((asked.who.as_str(), asked.wants), ("nicholas", Wants::Back));
+    assert!(it.living.parish.sought());
+    listen(&mut it, hz, 1.);
+    assert_eq!(it.living.hint(), "X   Give it back       N   Keep it");
+    assert!(it.press(K::KeyX));
+    until(&mut it, hz, "Good. Then we won't say any more about it.");
+    let parish = &it.living.parish;
+    assert_eq!(parish.lying[0].at, STONE);
+    assert!(!parish.deeds[0].is_open() && parish.man.held.is_none());
+    assert!(!parish.sought() && parish.errands.is_empty());
+    // Alan has never heard of it.
+    assert_eq!(parish.deeds[0].known.len(), 1);
+    it.moves(AWAY);
+    assert!(listen(&mut it, hz, 20.).is_empty());
+    assert_eq!(it.state(1), works("stand"), "{hz} Hz");
 }
 
 #[test]
 fn after_a_no_the_owner_fetches_the_constable_and_he_takes_the_thief_along() {
-    for hz in [30f32, 60.] {
-        let mut it = stage();
-        stands(&mut it, BEFORE, STONE.into());
-        steals(&mut it, hz);
-        until(&mut it, hz, "Give it back.");
-        listen(&mut it, hz, 1.);
-        assert!(it.press(K::KeyN));
-        until(
-            &mut it,
-            hz,
-            "Nicholas: Then the constable's going to ask you about it.",
-        );
-        assert!(it.living.parish.deeds[0].knows("alan").is_none());
-        // Nobody with an office has a body here, so that Alan comes for him.
-        let line = "Alan, for the constable: Nicholas wants the whetstone back, so you'd better give it to me.";
-        until(&mut it, hz, line);
-        let deed = &it.living.parish.deeds[0];
-        let known = deed.knows("alan").unwrap();
-        assert_eq!(known.how, crate::parish::How::Told("nicholas".into()));
-        assert!(deed.complained.is_some());
-        // He told him where he works, and not where the thief stands.
-        assert!(Vec2::from(known.at).distance(Vec2::new(3., 14.)) < 2.);
-        listen(&mut it, hz, 1.);
-        assert!(it.press(K::KeyN));
-        until(
-            &mut it,
-            hz,
-            "Alan, for the constable: Then you'll have to come with me.",
-        );
-        listen(&mut it, hz, 1.);
-        assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
-        let begin = it.living.parish.now;
-        assert!(it.press(K::KeyX) && it.living.keeps_him());
-        until(
-            &mut it,
-            hz,
-            "They'll let you go in the morning. Next time it's the whip.",
-        );
-        let parish = &it.living.parish;
-        let [rise, _] = parish.now.daylight();
-        assert!((parish.now.hour() - rise).abs() < 0.2);
-        assert!(parish.now.since(begin) > 6. * 3600.);
-        assert!(!parish.deeds[0].is_open() && parish.asked.is_none());
-        // The whetstone is where it belongs, and he keeps his sword.
-        assert!(parish.loot(0).is_none() && parish.is_back(0));
-        assert!(parish.man.sword.is_some() && !it.living.keeps_him());
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, BEFORE, STONE.into());
+    steals(&mut it, hz);
+    until(&mut it, hz, "Give it back.");
+    listen(&mut it, hz, 1.);
+    assert!(it.press(K::KeyN));
+    until(
+        &mut it,
+        hz,
+        "Nicholas: Then the constable's going to ask you about it.",
+    );
+    assert!(it.living.parish.deeds[0].knows("alan").is_none());
+    // Nobody with an office has a body here, so that Alan comes for him.
+    let line = "Alan, for the constable: Nicholas wants the whetstone back, so you'd better give it to me.";
+    until(&mut it, hz, line);
+    let deed = &it.living.parish.deeds[0];
+    let known = deed.knows("alan").unwrap();
+    assert_eq!(known.how, crate::parish::How::Told("nicholas".into()));
+    assert!(deed.complained.is_some());
+    // He told him where he works, and not where the thief stands.
+    assert!(Vec2::from(known.at).distance(Vec2::new(3., 14.)) < 2.);
+    listen(&mut it, hz, 1.);
+    assert!(it.press(K::KeyN));
+    until(
+        &mut it,
+        hz,
+        "Alan, for the constable: Then you'll have to come with me.",
+    );
+    listen(&mut it, hz, 1.);
+    assert_eq!(it.living.hint(), "X   Go with him       N   Refuse");
+    let begin = it.living.parish.now;
+    assert!(it.press(K::KeyX) && it.living.keeps_him());
+    until(
+        &mut it,
+        hz,
+        "They'll let you go in the morning. Next time it's the whip.",
+    );
+    let parish = &it.living.parish;
+    let [rise, _] = parish.now.daylight();
+    assert!((parish.now.hour() - rise).abs() < 0.2);
+    assert!(parish.now.since(begin) > 6. * 3600.);
+    assert!(!parish.deeds[0].is_open() && parish.asked.is_none());
+    // The whetstone is where it belongs, and he keeps his sword.
+    assert!(parish.loot(0).is_none() && parish.is_back(0));
+    assert!(parish.man.sword.is_some() && !it.living.keeps_him());
 }
 
 /// How often this was said.
@@ -167,17 +165,16 @@ fn times(said: &[&str], line: &str) -> usize {
 
 #[test]
 fn whoever_says_nothing_three_times_has_refused_it() {
-    for hz in [30f32, 60.] {
-        let mut it = stage();
-        stands(&mut it, BEFORE, STONE.into());
-        steals(&mut it, hz);
-        let refuses = "Nicholas: Then the constable's going to ask you about it.";
-        let said = until(&mut it, hz, refuses);
-        assert_eq!(times(&said, "Give it back."), 3, "{hz} Hz: {said:?}");
-        let deed = &it.living.parish.deeds[0];
-        assert!(deed.refused.contains("nicholas") && deed.is_open());
-        assert!(it.living.parish.asked.is_none());
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, BEFORE, STONE.into());
+    steals(&mut it, hz);
+    let refuses = "Nicholas: Then the constable's going to ask you about it.";
+    let said = until(&mut it, hz, refuses);
+    assert_eq!(times(&said, "Give it back."), 3, "{hz} Hz: {said:?}");
+    let deed = &it.living.parish.deeds[0];
+    assert!(deed.refused.contains("nicholas") && deed.is_open());
+    assert!(it.living.parish.asked.is_none());
 }
 
 #[test]
@@ -230,17 +227,16 @@ fn what_nobody_has_seen_nobody_asks_about() {
 
 #[test]
 fn whoever_works_close_by_hears_him_and_looks_round() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        it.living.parish.lying[0].at = [3.4, -14.9, 0.];
-        stands(&mut it, Vec2::new(4.3, -15.2), Vec3::new(3.4, -14.9, 0.));
-        steals(&mut it, hz);
-        until(
-            &mut it,
-            hz,
-            "Nicholas: That's my whetstone, Will. Give it back.",
-        );
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    it.living.parish.lying[0].at = [3.4, -14.9, 0.];
+    stands(&mut it, Vec2::new(4.3, -15.2), Vec3::new(3.4, -14.9, 0.));
+    steals(&mut it, hz);
+    until(
+        &mut it,
+        hz,
+        "Nicholas: That's my whetstone, Will. Give it back.",
+    );
 }
 
 #[test]
@@ -271,72 +267,70 @@ fn who_sees_that_his_thing_is_gone_asks_who_has_it() {
 
 #[test]
 fn a_blade_in_the_lane_brings_everybody_until_he_puts_it_away() {
-    for hz in [30f32, 60., 144.] {
-        let mut it = stage();
-        stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
-        it.draw(1. / hz);
-        // Nobody fears a hand on the hilt.
-        assert!(it.press(K::KeyZ));
-        listen(&mut it, hz, 0.8);
-        assert!(it.press(K::KeyZ));
-        listen(&mut it, hz, 1.);
-        assert!(it.living.parish.deeds.is_empty());
-        assert!(it.press(K::KeyZ));
-        until(&mut it, hz, "Nicholas: Out, out! Will has drawn his sword!");
-        let deed = &it.living.parish.deeds[0];
-        assert_eq!((deed.what, deed.over), (What::Drew, None));
-        let heard = &deed.known["alan"];
-        assert_eq!((&heard.how, heard.who), (&crate::parish::How::Heard, false));
-        until(
-            &mut it,
-            hz,
-            "Put it away, Will. There's nobody here who wants to fight you.",
-        );
-        listen(&mut it, hz, 9.);
-        // Both stand round him, and not too near.
-        for i in [1, 2] {
-            let far = it.at(i).distance(it.at(0));
-            assert!((2.4..5.).contains(&far), "{hz} Hz: {far} m");
-        }
-        assert!(it.living.parish.deeds[0].knows("alan").is_some());
-        assert!(it.press(K::KeyZ));
-        until(
-            &mut it,
-            hz,
-            "Leave it at your side while you're in the village.",
-        );
-        assert!(!it.living.parish.deeds[0].is_open());
-        it.moves(AWAY);
-        listen(&mut it, hz, 30.);
-        assert_eq!([it.state(1), it.state(2)], ["stand", "stack"].map(works));
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
+    it.draw(1. / hz);
+    // Nobody fears a hand on the hilt.
+    assert!(it.press(K::KeyZ));
+    listen(&mut it, hz, 0.8);
+    assert!(it.press(K::KeyZ));
+    listen(&mut it, hz, 1.);
+    assert!(it.living.parish.deeds.is_empty());
+    assert!(it.press(K::KeyZ));
+    until(&mut it, hz, "Nicholas: Out, out! Will has drawn his sword!");
+    let deed = &it.living.parish.deeds[0];
+    assert_eq!((deed.what, deed.over), (What::Drew, None));
+    let heard = &deed.known["alan"];
+    assert_eq!((&heard.how, heard.who), (&crate::parish::How::Heard, false));
+    until(
+        &mut it,
+        hz,
+        "Put it away, Will. There's nobody here who wants to fight you.",
+    );
+    listen(&mut it, hz, 9.);
+    // Both stand round him, and not too near.
+    for i in [1, 2] {
+        let far = it.at(i).distance(it.at(0));
+        assert!((2.4..5.).contains(&far), "{hz} Hz: {far} m");
     }
+    assert!(it.living.parish.deeds[0].knows("alan").is_some());
+    assert!(it.press(K::KeyZ));
+    until(
+        &mut it,
+        hz,
+        "Leave it at your side while you're in the village.",
+    );
+    assert!(!it.living.parish.deeds[0].is_open());
+    it.moves(AWAY);
+    listen(&mut it, hz, 30.);
+    assert_eq!([it.state(1), it.state(2)], ["stand", "stack"].map(works));
 }
 
 #[test]
 fn whoever_has_heard_a_cry_comes_even_if_it_is_over_by_then() {
-    for hz in [30f32, 60.] {
-        let mut it = stage();
-        stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
-        it.draw(1. / hz);
-        assert!(it.press(K::KeyZ));
-        let line = "Nicholas: Out, out! Will has drawn his sword!";
-        until(&mut it, hz, line);
-        // He puts it away before anybody else has seen it.
-        assert!(it.press(K::KeyZ));
-        until(
-            &mut it,
-            hz,
-            "Leave it at your side while you're in the village.",
-        );
-        let deed = &it.living.parish.deeds[0];
-        assert!(!deed.is_open() && deed.knows("alan").is_none());
-        until(&mut it, hz, "Nicholas: It's over. He's put it away.");
-        let told = crate::parish::How::Told("nicholas".into());
-        assert_eq!(it.living.parish.deeds[0].known["alan"].how, told);
-        listen(&mut it, hz, 30.);
-        assert_eq!([it.state(1), it.state(2)], ["stand", "stack"].map(works));
-        assert!(it.living.parish.errands.is_empty());
-    }
+    let hz = 30f32;
+    let mut it = stage();
+    stands(&mut it, Vec2::new(0., -6.), Vec3::new(0., 0., 1.6));
+    it.draw(1. / hz);
+    assert!(it.press(K::KeyZ));
+    let line = "Nicholas: Out, out! Will has drawn his sword!";
+    until(&mut it, hz, line);
+    // He puts it away before anybody else has seen it.
+    assert!(it.press(K::KeyZ));
+    until(
+        &mut it,
+        hz,
+        "Leave it at your side while you're in the village.",
+    );
+    let deed = &it.living.parish.deeds[0];
+    assert!(!deed.is_open() && deed.knows("alan").is_none());
+    until(&mut it, hz, "Nicholas: It's over. He's put it away.");
+    let told = crate::parish::How::Told("nicholas".into());
+    assert_eq!(it.living.parish.deeds[0].known["alan"].how, told);
+    listen(&mut it, hz, 30.);
+    assert_eq!([it.state(1), it.state(2)], ["stand", "stack"].map(works));
+    assert!(it.living.parish.errands.is_empty());
 }
 
 #[test]

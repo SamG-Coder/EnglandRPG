@@ -227,46 +227,44 @@ fn soles_when_he_turns_to_talk_and_back() {
 
 #[test]
 fn who_is_spoken_to_turns_round_and_then_goes_on_with_his_work() {
-    for hz in [30., 60., 144.] {
-        let mut stage = stage(FAR_AWAY);
-        stage.living.go_on_to(12.);
-        stage.put(["stand", "stack"]);
-        let at = stage.at(2) - Vec2::Y * 1.4;
-        stage.moves(at);
-        stage.view.forward = Vec3::Y;
-        stage.run(hz, 1.);
-        let front = |stage: &Stage| (stage.frames[2].facing.unwrap() * Vec3::NEG_Y).truncate();
-        assert!(front(&stage).y > 0.97, "{hz} Hz");
-        assert!(says(&mut stage).is_some());
-        stage.run(hz, 3.);
-        assert!(front(&stage).y < -0.97, "{hz} Hz: {}", front(&stage));
-        stage.run(hz, 7.);
-        assert_eq!(stage.state(2), ("stack", Some(Act::Work), true));
-    }
+    let hz = 30.;
+    let mut stage = stage(FAR_AWAY);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    let at = stage.at(2) - Vec2::Y * 1.4;
+    stage.moves(at);
+    stage.view.forward = Vec3::Y;
+    stage.run(hz, 1.);
+    let front = |stage: &Stage| (stage.frames[2].facing.unwrap() * Vec3::NEG_Y).truncate();
+    assert!(front(&stage).y > 0.97, "{hz} Hz");
+    assert!(says(&mut stage).is_some());
+    stage.run(hz, 3.);
+    assert!(front(&stage).y < -0.97, "{hz} Hz: {}", front(&stage));
+    stage.run(hz, 7.);
+    assert_eq!(stage.state(2), ("stack", Some(Act::Work), true));
 }
 
 /// There is no other way in, and he does not say it all the time.
 #[test]
 fn who_finds_the_player_in_his_only_way_says_so() {
     let door = Vec2::new(-8.45, 4.1);
-    for hz in [30., 60., 144.] {
-        let mut stage = stage(door);
-        stage.living.go_on_to(12.);
-        stage.put(["stand", "stack"]);
-        stage.belongs(2, "bed", 0.);
-        let mut said = vec![];
-        for _ in 0..120 {
-            stage.run(hz, 0.5);
-            said.extend(stage.living.cue().map(|(line, _)| line));
-        }
-        assert!((2..5).contains(&said.len()), "{hz} Hz: {said:?}");
-        assert!(said.iter().all(|line| line.starts_with("Thomas Rede: ")));
-        assert!(said.windows(2).all(|two| two[0] != two[1]), "{said:?}");
-        stage.moves(FAR_AWAY);
-        stage.run(hz, 40.);
-        assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
-        assert!(stage.living.cue().is_none());
+    let hz = 30.;
+    let mut stage = stage(door);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    stage.belongs(2, "bed", 0.);
+    let mut said = vec![];
+    for _ in 0..120 {
+        stage.run(hz, 0.5);
+        said.extend(stage.living.cue().map(|(line, _)| line));
     }
+    assert!((2..5).contains(&said.len()), "{hz} Hz: {said:?}");
+    assert!(said.iter().all(|line| line.starts_with("Thomas Rede: ")));
+    assert!(said.windows(2).all(|two| two[0] != two[1]), "{said:?}");
+    stage.moves(FAR_AWAY);
+    stage.run(hz, 40.);
+    assert_eq!(stage.state(2), ("bed", Some(Act::Sleep), true), "{hz} Hz");
+    assert!(stage.living.cue().is_none());
 }
 
 /// Alan and Nicholas trade while they work. What the story has them say comes

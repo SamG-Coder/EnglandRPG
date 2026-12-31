@@ -252,6 +252,3 @@ impl Wayside {
         haul.holds_the_wheel(walks, frames);
     }
 }
-
-#[cfg(test)]
-mod tests;

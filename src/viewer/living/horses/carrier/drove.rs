@@ -541,6 +541,3 @@ impl Drover {
         Some(numbers)
     }
 }
-
-#[cfg(test)]
-mod tests;

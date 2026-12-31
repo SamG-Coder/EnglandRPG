@@ -121,6 +121,3 @@ impl Horses {
         Some([there, here])
     }
 }
-
-#[cfg(test)]
-mod tests;

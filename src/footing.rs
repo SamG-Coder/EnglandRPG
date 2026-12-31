@@ -330,13 +330,6 @@ impl Footing {
         self
     }
 
-    /// The same level floor so high.
-    #[cfg(test)]
-    pub(crate) fn lies_at(mut self, high: f32) -> Self {
-        self.floor.heights.fill(high);
-        self
-    }
-
     /// The same level floor on a slope that rises by so much each metre.
     #[cfg(test)]
     pub(crate) fn rising(mut self, grade: Vec2) -> Self {

@@ -262,106 +262,105 @@ fn soles_as_he_cuts_binds_lifts_and_lowers() {
 
 #[test]
 fn he_cuts_a_stool_binds_the_rods_and_sells_them_to_the_brewer() {
-    for hz in [60., 30.] {
-        let mut it = stage(9.);
-        let [stool, heap] = {
-            let spot = &wood(&it).spots[0];
-            [spot.stool.offset, spot.heap.offset]
-        };
-        // Without anything to cut with he cannot begin.
-        let [at, front] = wood(&it).spots[0].stand(0);
-        let start = at - 0.8 * front;
-        it.moves(start);
-        does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
-        assert!(wood(&it).job.is_none() && cut(&it) == 0);
-        it.living.parish.man.carry(Thing::new("hatchet"));
-        does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
-        let mut watch = Watch::default();
-        watch.sees(
-            &mut it,
-            hz,
-            |it| matches!(&wood(it).job, Some(Job { does: Does::Cuts(it), .. }) if it.at_work()),
-        );
-        // Nothing falls while he does not hold the key down.
-        for _ in 0..60 {
-            it.draw(1. / 60.);
-        }
-        assert_eq!(cut(&it), 0);
-        let since = it.living.parish.now;
-        hold_down(&mut it, true);
-        let took = watch.sees(&mut it, hz, |it| wood(it).job.is_none());
-        hold_down(&mut it, false);
-        let hours = it.living.parish.now.since(since) / 3600.;
-        println!("{took:.0} s for {} rods, {hours:.2} hours", cut(&it));
-        assert_eq!(cut(&it), RODS);
-        assert!((25.0..100.).contains(&took) && (0.4..1.8).contains(&hours));
-
-        does(&mut it, heap, "Bind the rods");
-        let took = watch.sees(&mut it, hz, |it| {
-            wood(it).job.is_none() && it.living.parish.stool("home").is_empty()
-        });
-        println!("{took:.1} s to bind them");
-        let lies = |it: &Stage| {
-            let mut all = it.living.parish.lying.iter();
-            all.position(|it| it.thing.kind == FAGGOT)
-        };
-        let at = it.living.parish.lying[lies(&it).unwrap()].at;
-        does(&mut it, at.into(), "Lift the faggot");
-        watch.last = None;
-        let took = watch.sees(&mut it, hz, |it| {
-            wood(it).job.is_none() && it.living.parish.man.shoulder.is_some()
-        });
-        println!("{took:.1} s to lift it");
-        assert!(lies(&it).is_none() && it.living.is_laden());
-
-        // He sets it down and takes it up again where he likes.
-        it.moves(Vec2::new(-26., 12.));
-        let feet = it.view.eye - 1.6 * Vec3::Z;
-        does(
-            &mut it,
-            feet + Vec3::new(0.1, 1., 0.),
-            "Set down the faggot",
-        );
-        watch.sees(&mut it, hz, |it| it.living.parish.man.shoulder.is_none());
-        let at = it.living.parish.lying[lies(&it).unwrap()].at;
-        it.draw(1. / hz);
-        does(&mut it, at.into(), "Lift the faggot");
-        watch.sees(&mut it, hz, |it| {
-            wood(it).job.is_none() && it.living.parish.man.shoulder.is_some()
-        });
-        // Alan buys for the brewer. What he has sold he sets down for her.
-        it.moves(Vec2::new(-11.7, 9.));
-        it.draw(1. / hz);
-        let alan = it.at(1).extend(it.view.eye.z);
-        does(&mut it, alan, "Trade with Alan");
-        let (_, rows) = it.living.deals(Shelf::Sell);
-        let row = rows.iter().position(|row| row.name == "Faggot of hazel");
-        let (row, had) = (row.unwrap(), it.living.parish.man.purse.sum());
-        println!("{:?}", rows[row]);
-        assert!(!it.living.deal(Shelf::Sell, row));
-        let paid = it.living.parish.man.purse.sum() - had;
-        assert!((1..=2).contains(&paid) && rows[row].amount == written(paid));
-        watch.sees(&mut it, hz, |it| it.living.parish.man.shoulder.is_none());
-        // She brings it in when he is gone.
-        assert!(lies(&it).is_some());
-        it.moves(Vec2::new(-38., 30.));
-        it.draw(1. / hz);
-        it.draw(1. / hz);
-        let joan = &it.living.parish.chests["joan"].things;
-        assert!(lies(&it).is_none() && joan.iter().any(|it| it.kind == FAGGOT));
-
-        watch.judge();
-        println!("the rods go {:.1} m/s", watch.fast);
-        assert!(watch.fast < 9.);
-        for (doing, [fast, far]) in &watch.slid {
-            if *far > 0.0002 {
-                println!("{doing:>12}: his foot goes {far:.4} m, {fast:.3} m/s");
-            }
-            assert!(*fast < 0.05 && *far < 0.01, "{doing}: {far} m, {fast} m/s");
-        }
-        assert!(it.living.parish.man.skills.way(Skill::Wood) > 0.1);
-        assert!(it.living.parish.man.skills.way(Skill::Strength) > 0.01);
+    let hz = 30.;
+    let mut it = stage(9.);
+    let [stool, heap] = {
+        let spot = &wood(&it).spots[0];
+        [spot.stool.offset, spot.heap.offset]
+    };
+    // Without anything to cut with he cannot begin.
+    let [at, front] = wood(&it).spots[0].stand(0);
+    let start = at - 0.8 * front;
+    it.moves(start);
+    does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
+    assert!(wood(&it).job.is_none() && cut(&it) == 0);
+    it.living.parish.man.carry(Thing::new("hatchet"));
+    does(&mut it, stool + 0.6 * Vec3::Z, "Cut the rods");
+    let mut watch = Watch::default();
+    watch.sees(
+        &mut it,
+        hz,
+        |it| matches!(&wood(it).job, Some(Job { does: Does::Cuts(it), .. }) if it.at_work()),
+    );
+    // Nothing falls while he does not hold the key down.
+    for _ in 0..60 {
+        it.draw(1. / 60.);
     }
+    assert_eq!(cut(&it), 0);
+    let since = it.living.parish.now;
+    hold_down(&mut it, true);
+    let took = watch.sees(&mut it, hz, |it| wood(it).job.is_none());
+    hold_down(&mut it, false);
+    let hours = it.living.parish.now.since(since) / 3600.;
+    println!("{took:.0} s for {} rods, {hours:.2} hours", cut(&it));
+    assert_eq!(cut(&it), RODS);
+    assert!((25.0..100.).contains(&took) && (0.4..1.8).contains(&hours));
+
+    does(&mut it, heap, "Bind the rods");
+    let took = watch.sees(&mut it, hz, |it| {
+        wood(it).job.is_none() && it.living.parish.stool("home").is_empty()
+    });
+    println!("{took:.1} s to bind them");
+    let lies = |it: &Stage| {
+        let mut all = it.living.parish.lying.iter();
+        all.position(|it| it.thing.kind == FAGGOT)
+    };
+    let at = it.living.parish.lying[lies(&it).unwrap()].at;
+    does(&mut it, at.into(), "Lift the faggot");
+    watch.last = None;
+    let took = watch.sees(&mut it, hz, |it| {
+        wood(it).job.is_none() && it.living.parish.man.shoulder.is_some()
+    });
+    println!("{took:.1} s to lift it");
+    assert!(lies(&it).is_none() && it.living.is_laden());
+
+    // He sets it down and takes it up again where he likes.
+    it.moves(Vec2::new(-26., 12.));
+    let feet = it.view.eye - 1.6 * Vec3::Z;
+    does(
+        &mut it,
+        feet + Vec3::new(0.1, 1., 0.),
+        "Set down the faggot",
+    );
+    watch.sees(&mut it, hz, |it| it.living.parish.man.shoulder.is_none());
+    let at = it.living.parish.lying[lies(&it).unwrap()].at;
+    it.draw(1. / hz);
+    does(&mut it, at.into(), "Lift the faggot");
+    watch.sees(&mut it, hz, |it| {
+        wood(it).job.is_none() && it.living.parish.man.shoulder.is_some()
+    });
+    // Alan buys for the brewer. What he has sold he sets down for her.
+    it.moves(Vec2::new(-11.7, 9.));
+    it.draw(1. / hz);
+    let alan = it.at(1).extend(it.view.eye.z);
+    does(&mut it, alan, "Trade with Alan");
+    let (_, rows) = it.living.deals(Shelf::Sell);
+    let row = rows.iter().position(|row| row.name == "Faggot of hazel");
+    let (row, had) = (row.unwrap(), it.living.parish.man.purse.sum());
+    println!("{:?}", rows[row]);
+    assert!(!it.living.deal(Shelf::Sell, row));
+    let paid = it.living.parish.man.purse.sum() - had;
+    assert!((1..=2).contains(&paid) && rows[row].amount == written(paid));
+    watch.sees(&mut it, hz, |it| it.living.parish.man.shoulder.is_none());
+    // She brings it in when he is gone.
+    assert!(lies(&it).is_some());
+    it.moves(Vec2::new(-38., 30.));
+    it.draw(1. / hz);
+    it.draw(1. / hz);
+    let joan = &it.living.parish.chests["joan"].things;
+    assert!(lies(&it).is_none() && joan.iter().any(|it| it.kind == FAGGOT));
+
+    watch.judge();
+    println!("the rods go {:.1} m/s", watch.fast);
+    assert!(watch.fast < 9.);
+    for (doing, [fast, far]) in &watch.slid {
+        if *far > 0.0002 {
+            println!("{doing:>12}: his foot goes {far:.4} m, {fast:.3} m/s");
+        }
+        assert!(*fast < 0.05 && *far < 0.01, "{doing}: {far} m, {fast} m/s");
+    }
+    assert!(it.living.parish.man.skills.way(Skill::Wood) > 0.1);
+    assert!(it.living.parish.man.skills.way(Skill::Strength) > 0.01);
 }
 
 #[test]

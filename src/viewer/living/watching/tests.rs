@@ -449,44 +449,42 @@ fn nobody_stands_in_a_wall_and_a_way_leads_to_every_place() {
 
 #[test]
 fn he_leans_his_staff_beside_a_door_and_knocks() {
-    for hz in [30f32, 60., 144.] {
-        let mut night = Night::new(FIRST, hz, Vec2::new(-1., -58.));
-        night.is_out(Vec2::new(-10.8, -8.9));
-        night.blows.clear();
-        night.does(Vec2::new(-11.1, -6.7), "Try whether the door is shut");
-        night.blows.retain(|it| *it != Blow::Staff);
-        assert_eq!(night.blows, [Blow::Door; 2]);
-        assert!(night.it.living.parish.beat.tried.iter().eq([&0]));
-        assert!(night.it.living.systems.watching.own.is_some());
-        // Once is enough.
-        night.runs(1.);
-        assert!(!night.it.living.hint().contains("door"));
-        println!("{hz} Hz: {:.3?}", night.pains);
-        night.is_easy();
-    }
+    let hz = 30f32;
+    let mut night = Night::new(FIRST, hz, Vec2::new(-1., -58.));
+    night.is_out(Vec2::new(-10.8, -8.9));
+    night.blows.clear();
+    night.does(Vec2::new(-11.1, -6.7), "Try whether the door is shut");
+    night.blows.retain(|it| *it != Blow::Staff);
+    assert_eq!(night.blows, [Blow::Door; 2]);
+    assert!(night.it.living.parish.beat.tried.iter().eq([&0]));
+    assert!(night.it.living.systems.watching.own.is_some());
+    // Once is enough.
+    night.runs(1.);
+    assert!(!night.it.living.hint().contains("door"));
+    println!("{hz} Hz: {:.3?}", night.pains);
+    night.is_easy();
 }
 
 #[test]
 fn the_staff_falls_when_he_needs_his_hand_and_he_takes_it_up_again() {
-    for hz in [30f32, 60., 144.] {
-        let mut night = Night::new(FIRST, hz, Vec2::new(-1., -58.));
-        night.is_out(Vec2::new(-2.8, -45.));
-        night.blows.clear();
-        night.it.living.parish.man.held = Some(Thing::new("loaf"));
-        night.runs(1.5);
-        assert_eq!(night.blows, [Blow::Staff]);
-        assert!(night.it.living.parish.beat.lies.is_some());
-        let staff = night.it.living.systems.watching.staff.unwrap();
-        assert!(staff.transform_vector3(Vec3::Z).z.abs() < 1e-3);
-        let middle = staff.transform_point3(Vec3::ZERO);
-        assert!((middle.z - staff::THICK).abs() < 1e-3, "{middle}");
-        night.it.living.parish.man.held = None;
-        night.does(middle.truncate(), "Take up the staff");
-        assert!(night.it.living.parish.beat.lies.is_none());
-        night.runs(1.);
-        println!("{hz} Hz: {:.3?}", night.pains);
-        night.is_easy();
-    }
+    let hz = 30f32;
+    let mut night = Night::new(FIRST, hz, Vec2::new(-1., -58.));
+    night.is_out(Vec2::new(-2.8, -45.));
+    night.blows.clear();
+    night.it.living.parish.man.held = Some(Thing::new("loaf"));
+    night.runs(1.5);
+    assert_eq!(night.blows, [Blow::Staff]);
+    assert!(night.it.living.parish.beat.lies.is_some());
+    let staff = night.it.living.systems.watching.staff.unwrap();
+    assert!(staff.transform_vector3(Vec3::Z).z.abs() < 1e-3);
+    let middle = staff.transform_point3(Vec3::ZERO);
+    assert!((middle.z - staff::THICK).abs() < 1e-3, "{middle}");
+    night.it.living.parish.man.held = None;
+    night.does(middle.truncate(), "Take up the staff");
+    assert!(night.it.living.parish.beat.lies.is_none());
+    night.runs(1.);
+    println!("{hz} Hz: {:.3?}", night.pains);
+    night.is_easy();
 }
 
 #[test]

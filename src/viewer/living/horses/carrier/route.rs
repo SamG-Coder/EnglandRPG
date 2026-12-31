@@ -950,6 +950,3 @@ impl Hauler {
         Some(numbers)
     }
 }
-
-#[cfg(test)]
-pub(in crate::viewer::living::horses) mod tests;

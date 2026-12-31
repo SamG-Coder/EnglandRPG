@@ -398,7 +398,7 @@ fn change(state: &mut Value, by: &Value) {
 
 impl Living {
     /// He sits beside a carrier who has gone on so far at once.
-    pub(super) fn rides_on(&mut self, gone: f32) -> Result<()> {
+    fn rides_on(&mut self, gone: f32) -> Result<()> {
         let there = self.parish.rides_to(gone, false);
         let (then, _) = there.context("he rides with nobody, or is farther already")?;
         ensure!(
