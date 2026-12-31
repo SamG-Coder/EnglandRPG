@@ -23,6 +23,7 @@ import sys
 import numpy as np
 
 import objects
+from objects import closed
 
 THROAT, LENGTH, RADIUS = 51.0, 925.0, 25.5
 POMMEL = -150.5 - RADIUS
@@ -47,11 +48,6 @@ RUST = [66, 45, 33]
 
 def shell(name, rings, uv, rough=1.0, tint=1.0):
     return objects.shell(name, np.asarray(rings) * 0.001, np.asarray(uv), rough, tint)
-
-
-def closed(points):
-    """The map runs along the shape and ends where it began."""
-    return np.concatenate([points, points[:, :1]], axis=1)
 
 
 def spot(column, row):

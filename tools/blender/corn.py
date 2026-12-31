@@ -14,6 +14,7 @@ import numpy as np
 
 import hewn
 import objects
+from hewn import ease, mix, unit
 
 TAU = 2 * np.pi
 WIDE, HIGH = 1024, 512  # texels of the chart
@@ -30,20 +31,6 @@ GRAIN = (640, 384, 64, 32, 2, 2)
 END = (640, 448, 32, 32, 4, 1)
 LEAF = (768, 384, 256, 16, 1, 8)
 BUTT_PITCH, KERNEL_PITCH = 0.00055, 0.00045
-
-
-def ease(a, b, x):
-    t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def mix(a, b, t):
-    a = np.asarray(a, dtype=float)
-    return a + (np.asarray(b, dtype=float) - a) * np.asarray(t, dtype=float)[..., None]
-
-
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
 
 # The chart

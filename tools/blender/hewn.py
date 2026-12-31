@@ -33,6 +33,10 @@ def mix(a, b, t):
     return a + (np.asarray(b, dtype=float) - a) * np.asarray(t, dtype=float)[..., None]
 
 
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+
+
 def lines(*spans):
     """Places on one axis: each span is (from, to, about this far apart)."""
     parts = [np.linspace(a, b, max(1, round((b - a) / step)) + 1) for a, b, step in spans]

@@ -11,7 +11,7 @@ import numpy as np
 
 import hewn
 import objects
-from hewn import ease, mix
+from hewn import ease, mix, unit
 from holding_build_maps import Field
 from holding_wood import hardwood
 
@@ -213,8 +213,8 @@ def back(x, half):
 # Shapes
 
 
-def unit(v):
-    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+def rows(a, b, step):
+    return np.linspace(a, b, max(2, int(round((b - a) / step)) + 1))
 
 
 def skin(rings, uv, rough=1.0, tint=1.0, ends=(True, True), closed=True, end_uv=None):
@@ -391,14 +391,6 @@ def stud(place, out, radius, high, field, at=(0.0, 0.0), around=8, tint=1.0):
         [on(field, at[0] + 0.2 * radius * np.cos(q), at[1] + 0.2 * radius * np.sin(q)), on(field, at[0], at[1])[None]]
     )
     return skin(rings, uv, 1.0, tint, (False, True), end_uv=lid)
-
-
-def lace(path, radius, field=LEATHER, at=(0.0, 0.0), up=(0, 0, 1), around=6, tint=1.0, ends=(True, True)):
-    """A thong or a cord along a path."""
-    path = np.asarray(path, dtype=float)
-    return strip(
-        path, up, 2 * np.asarray(radius), 2 * np.asarray(radius) * 0.8, field, at, tint, 1.0, 1.0, ends, around
-    )
 
 
 def palms(z, *places):

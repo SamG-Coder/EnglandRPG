@@ -236,7 +236,7 @@ MODELS = {"hay-armful": hay_armful, "wisp": wisp}
 def main():
     folder = Path(sys.argv[-1])
     chart = corn.atlas()
-    for name in [name for name in MODELS if name in sys.argv] or MODELS:
+    for name in objects.wanted(MODELS):
         shells = MODELS[name]()
         print(f"{name}: {corn.count(shells)} triangles")
         objects.write(folder / f"{name}.bin", [("straw", chart, [corn.packed(*shell) for shell in shells])])

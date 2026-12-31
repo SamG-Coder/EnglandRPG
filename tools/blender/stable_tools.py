@@ -25,7 +25,7 @@ import numpy as np
 
 import farm_wood as wood
 import objects
-from farm_wood import CORD, GRIME, HAZEL, IRON, SPLIT, TAU, TWIGS, back, unit
+from farm_wood import CORD, GRIME, HAZEL, IRON, SPLIT, TAU, TWIGS, back, rows, unit
 from hewn import ease
 
 # The hay fork.
@@ -46,10 +46,6 @@ COMB_Z, COMB_X = 0.152, 0.018  # the middle of the blade and its back
 BLADE, ROUND, DEEP = 0.143, 0.027, 0.023  # its width, the radius of its bow and the depth of it
 TOOTH = (0.0051, 0.0036)  # from one to the next, and how long they are
 GRIP = (-0.060, 0.058)
-
-
-def rows(a, b, step):
-    return np.linspace(a, b, max(2, int(round((b - a) / step)) + 1))
 
 
 def binding(low, turns, radius, thick, seed, squash=1.0, up=(0, 0, 1), field=CORD, wide=None, tint=1.0):
@@ -601,7 +597,7 @@ MODELS = {"hay-fork": hay_fork, "dung-fork": dung_fork, "rake": rake, "broom": b
 def main():
     folder = Path(sys.argv[-1])
     chart = wood.atlas()
-    for name in [name for name in MODELS if name in sys.argv] or MODELS:
+    for name in objects.wanted(MODELS):
         shells = MODELS[name]()
         print(f"{name}: {wood.count(shells)} triangles")
         objects.write(folder / f"{name}.bin", [("wood", chart, wood.packed(shells))])

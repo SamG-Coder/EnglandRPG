@@ -218,8 +218,6 @@ def main():
     patches.update(straw.rows)
     patches.update(growth(land, village, np.random.default_rng(99)))
     leaves.append(stable_yard.gate(land))
-    if args.places:
-        stable_places.write(args.places, land, leaves, shafts)
     mark('yard')
     raw = path.with_name('raw.json')
     data = dict(version=1, maps=True)
@@ -233,6 +231,9 @@ def main():
     holding_materials.pack(raw, data, dict(holding_buildings.MATERIALS))
     mark('maps')
     write(path, raw, args.village, land, boxes, patches, leaves)
+    # The game has these built in. They change only with a yard that is done.
+    if args.places:
+        stable_places.write(args.places, land, leaves, shafts)
     for kind in ('.json', '.bin', '.maps', '.surfaces.json'):
         raw.with_suffix(kind).unlink()
     mark('done')

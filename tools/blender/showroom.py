@@ -132,15 +132,18 @@ def build(path):
     doc = dict(version=1, eye=[0, -.88, 1.6], aim=[0, 1.1, 1.53], fov=64,
                light=KEY, fill=FILL, vertices=len(data), triangles=len(faces),
                parts=parts, maps=True)
-    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
     with path.with_suffix(".bin").open("wb") as file:
         file.write(np.array(data, "<f4").tobytes())
         file.write(np.array(faces, "<u4").tobytes())
     with path.with_suffix(".maps").open("wb") as file:
         relief(file, False)
         relief(file, True)
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("Showroom", len(data), "vertices", len(faces), "triangles")
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[-1]))
+    target = Path(sys.argv[-1])
+    if target.suffix != ".json":
+        raise SystemExit(__doc__)
+    build(target)

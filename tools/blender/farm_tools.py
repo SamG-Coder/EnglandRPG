@@ -26,7 +26,7 @@ import numpy as np
 
 import farm_wood as wood
 import objects
-from farm_wood import HORN, IRON, LEATHER, TAU
+from farm_wood import HORN, IRON, LEATHER, TAU, rows
 from hewn import ease
 
 # The flail.
@@ -40,10 +40,6 @@ STRAP = 0.0035  # how thick the leather is
 # The staff of the watch.
 WATCH_FOOT, WATCH_TOP = -1.10, 0.75
 WATCH_R = (0.0168, 0.0162, 0.0148)  # at the foot, in the hand and at the top
-
-
-def rows(a, b, step):
-    return np.linspace(a, b, max(2, int(round((b - a) / step)) + 1))
 
 
 def bow(z, low, high, x, y, waves=()):
@@ -245,7 +241,7 @@ MODELS = {
 def main():
     folder = Path(sys.argv[-1])
     chart = wood.atlas()
-    for name in [name for name in MODELS if name in sys.argv] or MODELS:
+    for name in objects.wanted(MODELS):
         make(folder, name, MODELS[name](), chart)
 
 

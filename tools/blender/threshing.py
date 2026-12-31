@@ -686,7 +686,7 @@ MODELS = {
 def main():
     folder = Path(sys.argv[-1])
     chart = corn.atlas()
-    for name in [name for name in MODELS if name in sys.argv] or MODELS:
+    for name in objects.wanted(MODELS):
         make(folder, name, MODELS[name](), chart)
 
 

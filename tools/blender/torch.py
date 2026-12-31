@@ -17,6 +17,7 @@ import sys
 import numpy as np
 
 import objects
+from hewn import ease
 
 TAU = 2 * np.pi
 BUTT, HEM, CROWN = -0.155, 0.407, 0.557
@@ -30,11 +31,6 @@ NEW, SPENT = STATE == "new", STATE == "spent"
 if SPENT:
     CROWN, END = 0.488, 0.474
 TALL = (CROWN - HEM) / 0.150  # of the cloth, against a used one
-
-
-def ease(a, b, x):
-    t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
 
 
 def bow(z):

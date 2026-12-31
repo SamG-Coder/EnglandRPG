@@ -24,6 +24,7 @@ import sys
 import numpy as np
 
 import objects
+from objects import closed
 
 THROAT, LENGTH, RADIUS = 51.0, 598.5, 22.0
 POMMEL = -50.3 - RADIUS
@@ -39,11 +40,6 @@ PITCH, TURNS = 2.05, 8
 
 def shell(name, rings, uv, rough=1.0, tint=1.0):
     return objects.shell(name, np.asarray(rings) * 0.001, uv, rough, tint)
-
-
-def closed(points):
-    """The map runs along the shape and ends where it began."""
-    return np.concatenate([points, points[:, :1]], axis=1)
 
 
 def place(across, along):

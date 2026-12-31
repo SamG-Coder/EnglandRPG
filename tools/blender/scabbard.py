@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 import objects
+from hewn import ease
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "combat"))
@@ -36,11 +37,6 @@ BELT = 100.0  # the belt crosses here, as in src/combat/hang.rs
 W, H = 256, 1024
 PITCH = 0.36  # of the leather along the blade, for each texel
 WOOD, LEATHER, IRON = 620, 900, 7800  # kilograms in a cubic metre
-
-
-def ease(a, b, x):
-    t = np.clip((np.asarray(x, dtype=float) - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
 
 
 class Fit:
