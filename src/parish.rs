@@ -436,6 +436,7 @@ impl Parish {
                 && self.herbs.is_sound()
                 && self.horses_are_sound(kinds)
                 && self.hauls_are_sound()
+                && self.travels.is_none_or(Travels::is_sound)
                 && self.wood_is_sound()
                 && self.wounds_are_sound()
                 && self.law_is_sound(kinds),
@@ -522,5 +523,22 @@ mod tests {
         assert_eq!(newer.man.sword, it.man.sword);
         assert_eq!(newer.man.worn, it.man.worn);
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_leg_that_this_build_does_not_have_is_no_sound_village() {
+        let kinds = Kinds::read().unwrap();
+        let mut it = Parish::begin(&kinds, &[]);
+        for (leg, sound) in [
+            (0, true),
+            (JOURNEY.legs.len() - 1, true),
+            (JOURNEY.legs.len(), false),
+        ] {
+            it.travels = Some(Travels {
+                leg,
+                ..Default::default()
+            });
+            assert_eq!(it.check(&kinds).is_ok(), sound, "leg {leg}");
+        }
     }
 }

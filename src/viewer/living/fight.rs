@@ -207,7 +207,11 @@ impl Fight {
         self.warded = warded;
         let fight = &mut now.parish.fight;
         for ([by, to], did) in news {
-            let [by, to] = [by, to].map(|i| now.cast[i].clone());
+            // Whoever has come from another place can have a number without a name.
+            let (Some(by), Some(to)) = (now.cast.get(by).cloned(), now.cast.get(to).cloned())
+            else {
+                continue;
+            };
             if did == Did::GaveUp {
                 fight.gave_up.insert(by.clone());
             }
