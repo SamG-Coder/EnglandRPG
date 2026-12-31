@@ -538,7 +538,7 @@ impl Parish {
             let who = known(&it.who);
             let (what, picture) = match favour.steps.get(it.step) {
                 Some(Step::Bring(bring)) => {
-                    let left = bring.count - it.done;
+                    let left = bring.count.saturating_sub(it.done);
                     let name = bring.bring.replace('-', " ");
                     let what = match left {
                         1 => format!("Bring {who} a {name}"),
