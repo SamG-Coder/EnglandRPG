@@ -1,4 +1,4 @@
-//! NVIDIA Super Resolution and Ray Reconstruction for displayed frames.
+//! NVIDIA Super Resolution and Ray Reconstruction for displayed frames. The
 //! reference integrator and numerical exports retain raw film coordinates.
 use crate::gpu::{Gpu, Queue};
 use crate::nvidia::{Reconstruction, ScaleMode};

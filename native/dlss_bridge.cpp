@@ -117,7 +117,7 @@ bool er_dlss_supports_rr() {
         NVSDK_NGX_Parameter_SuperSamplingDenoising_Available, &available)) && available;
 }
 
-// Order is shared with nvidia::Quality. The model hint is scoped to
+// Order is shared with nvidia::ScaleMode. The model hint is scoped to
 // the active input ratio. A driver profile can override a requested model.
 struct ErProfile {
     NVSDK_NGX_PerfQuality_Value quality;

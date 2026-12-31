@@ -956,20 +956,8 @@ impl Gpu {
         Ok(i as u32)
     }
     #[cfg(ngx)]
-    pub(crate) fn ngx_parts(
-        &self,
-    ) -> (
-        &ash::Entry,
-        &ash::Instance,
-        vk::PhysicalDevice,
-        &vk::PhysicalDeviceMemoryProperties,
-    ) {
-        (
-            &self.instance._entry,
-            &self.instance.raw,
-            self.physical,
-            &self.memory,
-        )
+    pub(crate) fn ngx_parts(&self) -> (&ash::Entry, &ash::Instance, vk::PhysicalDevice) {
+        (&self.instance._entry, &self.instance.raw, self.physical)
     }
 
     pub fn presentation(

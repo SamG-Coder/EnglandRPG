@@ -1,6 +1,8 @@
-//! A persistent BLAS per part. Rigid poses edit only TLAS instances.
-//! Wind changes only the foliage BLASes and the TLAS bounds. The renderer
-//! owns submission and retires the previous frame before recording again.
+//! The ray structures of a place. What never moves shares some, everything
+//! else has one for each part while it shows. Rigid poses edit only instances
+//! of the scene structure. Wind changes only the foliage and the bounds of the
+//! scene. The renderer owns submission and retires the previous frame before
+//! recording again.
 mod articulate;
 mod away;
 mod bodies;

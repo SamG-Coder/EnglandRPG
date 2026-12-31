@@ -1,7 +1,7 @@
 //! The waves and the foam that somebody makes in the pond. The slopes of the
 //! surface lie in mapped storage that the shaders read through its address
-//! (`waterSlopes` in visibility.glsl, `waterFoam` in foam.glsl). Nobody has them outside the living
-//! village, or while the water is still.
+//! (`waterSlopes` in visibility.glsl, `waterFoam` in foam.glsl). Nobody has
+//! them outside the living village, or while the water is still.
 use super::*;
 use std::sync::Arc;
 

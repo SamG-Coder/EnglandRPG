@@ -1,5 +1,6 @@
-//! Deform the original covered mesh, including every fibre, in-place.
-//! Keep bind data resident. Only one small joint palette crosses the bus.
+//! Move everybody's skin, clothes and hair with his joints. What a corner had
+//! before anything moved stays on the card. Only one small list of joints and
+//! the corrections of his clothes cross the bus.
 use super::{
     Queue, Staging, World,
     bodies::{Bodies, Bound},
