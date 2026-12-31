@@ -58,7 +58,7 @@ The lord's men let him into the barn as long as that holds.
   "sets": { "sacks": "counted" }, "gives": { "tally": 1, "wool": -1 }, "pence": 0, "passes": 0.25 }
 ```
 
-`line` is what the small key shows. `gives` counts things of `assets/life/things`, with a minus he hands them over, and without them he cannot do it. `passes` are hours that go by in the dark. With `"to": [[1.6, 27.2], [0, 28]]` he stands at the first of these points afterwards and looks at the second. With a `name` the compass leads there.
+`line` is what the small key shows. `gives` counts things of `assets/life/things`, with a minus he hands them over, and without them he cannot do it. `passes` are hours that go by in the dark. With `"wakes": 5.3` he sleeps until this hour instead. With `"to": [[1.6, 27.2], [0, 28]]` he stands at the first of these points afterwards and looks at the second. With a `name` the compass leads there.
 
 In `sets` a value with a sign counts: `"voices": "+1"` is one more than before, from nothing. The program sets `debt` to `paid` by itself, once nothing is left of what Margaret owes.
 

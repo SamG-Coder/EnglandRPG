@@ -12,9 +12,15 @@
  "over": ["camp-cart"],
  "missed": {"sets": {"cart_said": "coming"}},
  "stands": [
-  {"place": "camp", "days": ["1367-07-29", "1367-07-29"], "before": ["lie-down"],
+  {"place": "camp", "days": ["1367-07-29", "1367-07-29"], "before": ["camp-after"],
    "sits": ["stephen", "john-dune"], "who": {
     "adam": [[0.4, 3.6], [0.4, 0.4]],
+    "stephen": [[-3.06, 1.40], [0.4, 1.9]],
+    "john-dune": [[-3.10, 2.24], [0.4, 1.9]]
+   }},
+  {"place": "camp", "days": ["1367-07-29", "1367-07-29"], "after": ["camp-after"], "before": ["lie-down"],
+   "sits": ["adam", "stephen", "john-dune"], "who": {
+    "adam": [[-2.70, -20.02], [0.4, -20.1]],
     "stephen": [[-3.06, 1.40], [0.4, 1.9]],
     "john-dune": [[-3.10, 2.24], [0.4, 1.9]]
    }},
@@ -45,7 +51,7 @@
   {"id": "lie-down", "place": "camp", "at": [-2.45, -18.3], "high": 0.4, "reach": 1.8,
    "after": ["camp-after", "take-pay"], "days": ["1367-07-29", "1367-07-29"],
    "line": "Lie down beside Adam", "name": "The straw where you sleep",
-   "says": "He talks in the night, and once he laughs. You're too tired to listen.", "passes": 9},
+   "says": "He talks in the night, and once he laughs. You're too tired to listen.", "wakes": 5.3},
   {"id": "look-shoe", "place": "camp", "at": [-2.2, -21.4], "high": 0.3, "reach": 1.6,
    "after": ["camp-morning"], "before": ["lift-adam"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Look for the shoe", "name": "Adam's other shoe",
@@ -53,7 +59,7 @@
   {"id": "fetch-water", "place": "camp", "at": [7.1, 16.6], "high": 0.9, "reach": 2.0,
    "after": ["camp-morning"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Fill your water bottle", "name": "The well",
-   "says": "Forty men are standing there. When it's your turn, the bucket comes up half full of mud.", "gives": {"water-bottle": 1}, "passes": 0.3},
+   "says": "Everybody has been here before you. The bucket comes up half full of mud.", "gives": {"water-bottle": 1}, "passes": 0.3},
   {"id": "lift-adam", "place": "camp", "at": [-2.8, -20.0], "high": 0.7, "reach": 1.8,
    "after": ["fetch-water"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Lift him", "name": "Adam",

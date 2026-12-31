@@ -148,6 +148,9 @@ pub struct Does {
     /// Hours that go by with it.
     #[serde(default)]
     pub passes: f64,
+    /// Instead of them he sleeps until this hour.
+    #[serde(default)]
+    pub wakes: Option<f64>,
     /// Where he is when they have gone by, and what he looks at.
     #[serde(default)]
     pub to: Option<[[f32; 2]; 2]>,
