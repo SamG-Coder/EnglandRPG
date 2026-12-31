@@ -503,6 +503,20 @@ impl Scene {
         objects: &[objects::Model],
         stable: Stable<'_>,
     ) -> Result<Self> {
+        // Several places are read, and some of them beside a game.
+        Self::assemble(path, input, plants, residents, neighbours, objects, stable)
+            .with_context(|| format!("loading {}", path.display()))
+    }
+
+    fn assemble(
+        path: &Path,
+        input: mesh_merge::Input<'_>,
+        plants: Option<&Path>,
+        residents: &[&Path],
+        neighbours: &[&Path],
+        objects: &[objects::Model],
+        stable: Stable<'_>,
+    ) -> Result<Self> {
         ensure!(
             cfg!(target_endian = "little"),
             "little endian data required"
@@ -552,7 +566,7 @@ impl Scene {
         } = stable;
         let book = (crowd.map(|file| crate::crowd::Book::open(file).map(std::sync::Arc::new)))
             .transpose()?;
-        let mut added = (added.iter())
+        let mut annexes = (added.iter())
             .map(|file| annex::Annex::open(file, &path, &mut capacity))
             .collect::<Result<Vec<_>>>()?;
         ensure!(residents.len() <= FIGHTERS, "too many residents");
@@ -585,7 +599,10 @@ impl Scene {
             "too many horses, or nobody who looks after them"
         );
         let herd = (beasts.iter())
-            .map(|file| beast::Beast::open(file, &mut capacity))
+            .map(|file| {
+                let opening = || format!("opening {}", file.display());
+                beast::Beast::open(file, &mut capacity).with_context(opening)
+            })
             .collect::<Result<Vec<_>>>()?;
         let shelf = objects::Shelf::open(objects, &mut capacity)?;
         let wet = change || desc.site.as_ref().is_some_and(|site| site.open);
@@ -675,10 +692,7 @@ impl Scene {
                 .map(|region| region.load(&path))
                 .transpose()?,
             actors: Vec::new(),
-            layers: layer_index::Index::read(&path, &maps).unwrap_or_else(|err| {
-                eprintln!("Surface layers unavailable for {}: {err}", path.display());
-                Default::default()
-            }),
+            layers: layer_index::Index::read(&path, &maps).context("its list of surfaces")?,
             maps,
             objects: Vec::new(),
             rooms: Vec::new(),
@@ -704,9 +718,12 @@ impl Scene {
                 capacity,
             )?,
         }
+        // Whatever changes the ground of a site goes from face to corner.
+        scene.check_faces()?;
         if let Some(mut site) = scene.site.take() {
-            for annex in &mut added {
-                annex.clear(&mut site)?;
+            let adding = |file: &Path| format!("adding {}", file.display());
+            for (annex, file) in annexes.iter_mut().zip(added) {
+                annex.clear(&mut site).with_context(|| adding(file))?;
             }
             crate::pond::Basin::check(&site.waters)?;
             if change && site.place == crate::parish::Place::Wharram {
@@ -721,8 +738,8 @@ impl Scene {
             site.barriers.extend(deep);
             site.place(&mut scene, &path)?;
             let leaves = if added.is_empty() { &[][..] } else { &LEAVES };
-            for annex in added {
-                annex.append(&mut scene, &mut site)?;
+            for (annex, file) in annexes.into_iter().zip(added) {
+                (annex.append(&mut scene, &mut site)).with_context(|| adding(file))?;
             }
             for part in &mut scene.parts {
                 if leaves.contains(&part.name.as_str()) {
@@ -746,8 +763,9 @@ impl Scene {
             outfit.append(&mut scene, manner as u32, able)?;
             crate::load_mark(format_args!("man {k}"));
         }
-        for (k, beast) in herd.into_iter().enumerate() {
-            beast.append(&mut scene)?;
+        for (k, (beast, file)) in herd.into_iter().zip(beasts).enumerate() {
+            let adding = || format!("adding {}", file.display());
+            beast.append(&mut scene).with_context(adding)?;
             crate::load_mark(format_args!("beast {k}"));
         }
         // Room for opened bodies belongs at the end.
@@ -822,6 +840,17 @@ impl Scene {
         self.site.as_ref().map_or(&self.fires, |site| &site.fires)
     }
 
+    /// Every face has its corners.
+    fn check_faces(&self) -> Result<()> {
+        bulk::check(&self.indices, |_, piece| {
+            ensure!(
+                (piece.iter()).all(|&i| (i as usize) < self.vertices.len()),
+                "index outside vertex buffer"
+            );
+            Ok(())
+        })
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.site.is_none() || self.fires.is_empty(),
@@ -856,13 +885,7 @@ impl Scene {
             self.indices.len().is_multiple_of(3) && !self.indices.is_empty(),
             "incomplete triangles"
         );
-        bulk::check(&self.indices, |_, piece| {
-            ensure!(
-                (piece.iter()).all(|&i| (i as usize) < self.vertices.len()),
-                "index outside vertex buffer"
-            );
-            Ok(())
-        })?;
+        self.check_faces()?;
         ensure!(
             self.wind.is_empty() || self.wind.len() == self.vertices.len(),
             "wind vertex count"

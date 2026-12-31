@@ -116,6 +116,13 @@ const SIDE: usize = 8192;
 const NOTHING: i32 = -300_000;
 
 impl Field {
+    /// It has a height for each of its points, and at least one of them.
+    fn is_whole(&self) -> bool {
+        self.shape.iter().all(|n| (1..=SIDE).contains(n))
+            && (1..=16).contains(&self.step)
+            && self.height_mm.len() == self.shape[0] * self.shape[1]
+    }
+
     /// How many points of the village's field it covers.
     fn reach(&self) -> [usize; 2] {
         self.shape.map(|n| n.saturating_sub(1) * self.step + 1)
@@ -207,9 +214,13 @@ impl Annex {
             indices.iter().all(|&i| (i as usize) < vertices),
             "index outside {name}"
         );
+        ensure!(
+            (std::iter::once(&header.ground).chain(&header.fields)).all(Field::is_whole),
+            "heights that do not fit their field in {name}"
+        );
         let surfaces = village.with_extension("surfaces.json");
-        let known: Surfaces = serde_json::from_slice(&fs::read(&surfaces)?)
-            .with_context(|| format!("reading {}", surfaces.display()))?;
+        let read = || -> Result<Surfaces> { Ok(serde_json::from_slice(&fs::read(&surfaces)?)?) };
+        let known = read().with_context(|| format!("reading {}", surfaces.display()))?;
         let maps = (header.maps.iter())
             .map(|(map, digest)| {
                 let record = (known.maps.get(map)).filter(|r| r.sha256 == *digest);
@@ -514,9 +525,7 @@ fn raise(site: &mut Site, field: &Field, sunk: &Outlines) -> Result<()> {
         at.min_element() >= 0.
             && at.abs_diff_eq(at.round(), 1e-3)
             && x + w <= site.shape[0]
-            && y + h <= site.shape[1]
-            && (1..=16).contains(&field.step)
-            && field.height_mm.len() == field.shape[0] * field.shape[1],
+            && y + h <= site.shape[1],
         "the added ground does not fit the village's field of heights"
     );
     for row in 0..h {
@@ -643,6 +652,8 @@ mod tests {
         let refused = [
             ("/maps/0/1", json!("cd")),
             ("/triangles", json!(2)),
+            ("/ground/shape", json!([0, 0])),
+            ("/ground/height_mm", json!([100, -50, 70])),
             ("/version", json!(2)),
             ("/seats/0/sort", json!("throne")),
         ];
@@ -656,6 +667,65 @@ mod tests {
             yard["patches"] = json!({});
         });
         assert!(annex.unwrap().clear(&mut site).is_err());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn ground_with_a_corner_that_is_not_there_is_an_error_that_names_the_file() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-harm-{}", std::process::id()));
+        let _ = files(&folder, |yard| {
+            yard["maps"] = json!([]);
+            yard["patches"] = json!({});
+            yard["fires"] = json!([]);
+            yard["sunk"] = json!([[[-9, -9], [9, -9], [9, 9], [-9, 9]]]);
+        });
+        let maps = json!({"maps": {}, "parts": {}});
+        fs::write(folder.join("village.surfaces.json"), maps.to_string()).unwrap();
+        // The slab of the yard has no map.
+        let yard = folder.join("yard.bin");
+        let mut slab = fs::read(&yard).unwrap();
+        for corner in 0..3 {
+            let map = 64 * corner + 56;
+            slab[map..map + 4].copy_from_slice(&(-1f32).to_le_bytes());
+        }
+        fs::write(&yard, slab).unwrap();
+        let room = Path::new("fixtures/room/room.json");
+        let mut village: serde_json::Value =
+            serde_json::from_slice(&fs::read(room).unwrap()).unwrap();
+        village["parts"][0]["name"] = json!("Ground | floor");
+        village["site"] = json!({"lower": [-1, -2], "pitch": 1, "shape": [6, 5],
+            "height_mm": vec![0; 30], "barriers": []});
+        fs::write(folder.join("village.json"), village.to_string()).unwrap();
+        let whole = fs::read(room.with_extension("bin")).unwrap();
+        let load = |mesh: &[u8]| {
+            fs::write(folder.join("village.bin"), mesh).unwrap();
+            let stable = crate::scene::Stable {
+                added: &[&folder.join("yard.json")],
+                ..Default::default()
+            };
+            Scene::load_with_stable(
+                &folder.join("village.json"),
+                None,
+                None,
+                &[],
+                &[],
+                &[],
+                stable,
+            )
+        };
+        load(&whole).unwrap();
+        let mut harmed = whole.clone();
+        let first = 72 * size_of::<Vertex>();
+        harmed[first..first + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        let told = format!("{:#}", load(&harmed).err().unwrap());
+        assert!(
+            told.contains("village.json") && told.contains("index"),
+            "{told}"
+        );
+        // A list of surfaces from another build is no better than a broken one.
+        let maps = json!({"maps": {"oak": {"address": 0, "texels": [4, 4]}}, "parts": {}});
+        fs::write(folder.join("village.surfaces.json"), maps.to_string()).unwrap();
+        assert!(load(&whole).is_err());
         fs::remove_dir_all(&folder).unwrap();
     }
 
