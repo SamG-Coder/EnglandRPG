@@ -631,7 +631,9 @@ mod tests {
                                 c.needs.is_empty() && c.pence >= 0 && gives
                             };
                             assert!(it.ask.iter().any(|c| free(&c)), "{}", talk.id);
-                            assert!((2..=5).contains(&it.ask.len()));
+                            // Some of them never stand there together.
+                            let always = it.ask.iter().filter(|c| c.needs.is_empty());
+                            assert!(always.count() <= 5 && (2..=8).contains(&it.ask.len()));
                             for choice in &it.ask {
                                 assert!(choice.say.len() < 90, "{}", choice.say);
                                 choice.then.as_deref().into_iter().for_each(&mut goes);
