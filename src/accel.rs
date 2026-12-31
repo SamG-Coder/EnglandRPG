@@ -61,6 +61,10 @@ const COMPUTE: Stage = Stage::COMPUTE_SHADER;
 const AS_READ: Access = Access::ACCELERATION_STRUCTURE_READ_KHR;
 const AS_WRITE: Access = Access::ACCELERATION_STRUCTURE_WRITE_KHR;
 
+/// An instance keeps two things in one word: which rays meet it, in the bits
+/// of `RAYS`, and the first face of its part, in those of `FIRST`.
+const RAYS: u32 = 0xff00_0000;
+const FIRST: u32 = 0x00ff_ffff;
 /// Rays that look only for what never moves carry this bit alone.
 const FIXED: u32 = 0x4000_0000;
 /// People, and what is carried or put somewhere. A footstep probe must reach
@@ -69,6 +73,16 @@ const LOOSE: u32 = 0x8000_0000;
 /// The same for somebody past whom the lens looks. Its rays leave this bit out
 /// (`trace.comp`), and all others meet him as before.
 const UNSEEN: u32 = 0x2000_0000;
+
+/// Whose part it is. Whatever stands in the scene counts as the player's, and
+/// so does a drop of blood, whose number says only which of the drops it is.
+fn owner(part: &Part) -> usize {
+    if part.kind == Kind::Droplet {
+        0
+    } else {
+        part.actor
+    }
+}
 
 fn triangles<'a>(scene: &'a Scene, part: &Part) -> &'a [u32] {
     scene.corners(part)
@@ -371,6 +385,12 @@ impl Structure {
 
     fn shrunk(&self) -> bool {
         self.scratch_bytes == 0
+    }
+
+    /// Whatever looks for people and loose things meets it here from now on.
+    fn shows(&self, pose: &mut Instance) {
+        pose.blas = self.address();
+        pose.triangle_and_mask |= LOOSE;
     }
 
     fn address(&self) -> u64 {
@@ -917,7 +937,7 @@ impl World {
         s.drops_faces(people);
         crate::load_mark("land and trees sent");
         let (deform, history) = trees.unzip();
-        let owners = s.parts.iter().map(|p| p.actor).collect();
+        let owners = s.parts.iter().map(owner).collect();
         let bare = s.actors.iter().map(|a| articulate::bare(a.pieces.iter()));
         let mut bare: Vec<_> = bare.collect();
         let skinned = |p: &Part| p.kind == Kind::Skinned;
@@ -998,15 +1018,15 @@ impl World {
                 ) {
                     LOOSE
                 } else if part.kind == Kind::Static {
-                    0xff00_0000
+                    RAYS
                 } else {
-                    0xff00_0000 & !FIXED
+                    RAYS & !FIXED
                 };
                 poses.push(Instance {
                     rows: rows(part.placement),
                     // Reserve the last custom index for full-width offsets
                     // stored with the instance transform (visibility.glsl).
-                    triangle_and_mask: part.first.min(0x00ff_ffff) | visible,
+                    triangle_and_mask: part.first.min(FIRST) | visible,
                     sbt_and_flags: 0,
                     blas: 0,
                 });
@@ -1014,7 +1034,7 @@ impl World {
             // The first part places the structure. The others keep their
             // slot without one, and each finds its own triangles there.
             if group > 1 {
-                poses[at].triangle_and_mask |= 0x00ff_ffff;
+                poses[at].triangle_and_mask |= FIRST;
             }
             bottom.resize_with(poses.len(), || None);
             idle.resize_with(poses.len(), Vec::new);
@@ -1047,7 +1067,7 @@ impl World {
         // Room for opened bodies has no structure before a wound needs it.
         poses.extend(s.parts[ordinary..].iter().map(|part| Instance {
             rows: rows(part.placement),
-            triangle_and_mask: part.first.min(0x00ff_ffff),
+            triangle_and_mask: part.first.min(FIRST),
             sbt_and_flags: 0,
             blas: 0,
         }));
@@ -1064,14 +1084,14 @@ impl World {
                 // geometry once but never let a ray see this storage pose.
                 // A tree's first placement is a real, visible wind frame.
                 if part.kind == Kind::Static && poses[id].triangle_and_mask >> 24 != 0 {
-                    poses[id].triangle_and_mask &= 0x00ff_ffff;
+                    poses[id].triangle_and_mask &= FIRST;
                     placed_triangles -= u64::from(part.count);
                     hidden += 1;
                 }
                 placed_triangles += u64::from(part.count);
                 poses.push(Instance {
                     rows: rows(placement.matrix),
-                    triangle_and_mask: part.first.min(0x00ff_ffff) | (0xff00_0000 & !FIXED),
+                    triangle_and_mask: part.first.min(FIRST) | (RAYS & !FIXED),
                     sbt_and_flags: 0,
                     blas: poses[id].blas,
                 });

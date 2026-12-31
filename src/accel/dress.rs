@@ -29,7 +29,7 @@ impl First {
     }
 
     pub fn shows(&self, part: &Part) -> bool {
-        let dress = self.0.get(part.actor);
+        let dress = self.0.get(owner(part));
         part.wear.shows(dress.copied().unwrap_or(0))
     }
 
@@ -55,7 +55,7 @@ impl Instance {
     /// No ray meets it any more.
     fn leave(&mut self) {
         self.blas = 0;
-        self.triangle_and_mask &= 0x00ff_ffff;
+        self.triangle_and_mask &= FIRST;
     }
 }
 
@@ -91,7 +91,6 @@ impl World {
     /// The lens looks past these people. Whatever comes back to them meanwhile
     /// follows in the next picture. Returns whether anything has changed.
     pub(super) fn veil(&mut self, unseen: &[usize]) -> bool {
-        const RAYS: u32 = 0xff00_0000;
         const BOTH: u32 = LOOSE | UNSEEN;
         let mut changed = false;
         for (pose, owner) in self.poses.iter_mut().zip(&self.owners) {
@@ -110,7 +109,6 @@ impl World {
     /// Copies whose place something else has taken, such as a door that turns.
     /// Returns whether anything has changed.
     pub(super) fn hide(&mut self, hidden: &[usize]) -> Result<bool> {
-        const RAYS: u32 = 0xff00_0000;
         if self.hidden == hidden {
             return Ok(false);
         }
@@ -188,11 +186,7 @@ impl World {
                 if self.kinds[i].deforms() {
                     self.vanish(i);
                 }
-                for slot in self.bottom.len()..self.kinds.len() {
-                    if self.owners[slot] == self.owners[i] {
-                        self.poses[slot].leave();
-                    }
-                }
+                self.shows_wounds(self.owners[i], false);
                 Ok(true)
             }
             Some(known) if here => {
@@ -203,9 +197,22 @@ impl World {
                     self.appear(i)?;
                     sort.push(i);
                 }
+                self.shows_wounds(self.owners[i], true);
                 Ok(true)
             }
             _ => Ok(false),
+        }
+    }
+
+    /// The new surfaces of his wounds are there while he is.
+    fn shows_wounds(&mut self, actor: usize, here: bool) {
+        let base = self.bottom.len();
+        for slot in (base..self.kinds.len()).filter(|&slot| self.owners[slot] == actor) {
+            let pose = &mut self.poses[slot];
+            match self.openings.built(slot - base).filter(|_| here) {
+                Some(surface) => surface.shows(pose),
+                None => pose.leave(),
+            }
         }
     }
 }
