@@ -50,11 +50,14 @@ INN = [-70.6, -109.6, 2.2]
 
 
 def york():
-    street = {name: line_ for name, _, _, line_ in town.STREETS if name}
+    # A street can stand there in several pieces.
+    street = {}
+    for name, _, _, piece in town.STREETS:
+        street.setdefault(name, []).append(piece)
     great = [p for q in plan.streets()[:2] for p in line(q, 15., 1.5)]
     for name in ('Petergate', 'Coney Street', 'Ousegate', 'Micklegate', 'Walmgate', 'Fossgate'):
-        if name in street:
-            great += line(street[name], 15., 1.5)
+        for piece in street.get(name, ()):
+            great += line(piece, 15., 1.5)
     market = line([(-203., -323.), (-242., -359.)], 9., 1.5)
     towers = [[*at, high] for _, at, _, _, _, high in town.CHURCHES if high]
     trees = [[*at, 16.] for _, at, *_ in town.CHURCHES]
@@ -63,7 +66,7 @@ def york():
             dict(file='street', level=.34, hours=[5.5, 20.5], rain=.45),
             town_night(.42),
             dict(file='market', level=1.05, near=15., hours=[6.5, 18.5], rain=.35, **{'from': market}),
-            dict(file='market', level=.85, near=12., hours=[6.5, 18.], rain=.35, **{'from': line(street['Pavement'], 12., 1.5)}),
+            dict(file='market', level=.85, near=12., hours=[6.5, 18.], rain=.35, **{'from': [p for piece in street['Pavement'] for p in line(piece, 12., 1.5)]}),
             dict(file='river', level=.85, near=16., **{'from': line(town.OUSE, 40., town.OUSE_WATER)}),
             dict(file='river', level=.50, near=14., **{'from': line(town.FOSS, 40., town.POOL_WATER)}),
             # An organ at terce and at vespers, and a dance in the inn.
