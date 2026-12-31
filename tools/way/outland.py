@@ -584,8 +584,8 @@ class Outland:
         return count
 
     def fold(self, at, along, long=11, wide=7):
-        """A fold of hurdles on the fallow, moved every few days, so that the sheep dung the
-        whole strip in time. One of its sides stands open by day."""
+        """A fold of hurdles on the fallow, moved every few days, so that the flock dungs the
+        whole strip in time. It is empty, and one of its sides stands open by day."""
         import street
         along = np.array(along)/np.hypot(*along)
         side, piece = np.array([-along[1], along[0]]), 1.85
@@ -604,28 +604,6 @@ class Outland:
                 self.set(f'Hurdle {h+1}', lambda: street.hurdle(self.scene.own('hurdle', h)), p, side, 1., .9, -.02)
                 self.stop(p, side, .5*piece, .09)
         return along, side
-
-    def flock(self, at, wide, deep, many, seed, turn=None, room=1.05):
-        """Sheep that graze, look up or lie, each with some room round it."""
-        rng = dice(17, seed)
-        turn = rng.uniform(0., 6.28) if turn is None else turn
-        stood = []
-        for _ in range(12*many):
-            q = rng.normal(0., 1., 2)*[wide, deep]
-            if np.hypot(*(q/[wide, deep])) > 2.1:
-                continue
-            p = np.array(at)+[q[0]*np.cos(turn)-q[1]*np.sin(turn), q[0]*np.sin(turn)+q[1]*np.cos(turn)]
-            if (p < LOWER+3.).any() or (p > UPPER-3.).any() or self.at(self.out, [p[0]], [p[1]])[0] < 3. or any(np.hypot(*(p-s)) < room for s in stood):
-                continue
-            stood.append(p)
-            k = int(rng.choice(4, p=[.44, .27, .14, .15]))
-            name = ('Ewe grazes 1', 'Ewe grazes 2', 'Ewe looks', 'Ewe lies')[k]
-            way = turn+rng.normal(0., 1.1)
-            self.stop(p, (np.cos(way), np.sin(way)), .42, .16)
-            self.set(name, lambda: hem.ewe(self.scene.own('ewe', k), ('grazes', 'grazes', 'looks', 'lies')[k]), p, (np.cos(way), np.sin(way)), rng.uniform(.86, 1.06))
-            if len(stood) == many:
-                break
-        return len(stood)
 
     def tree(self, kind, p, scale, rng):
         thick = (.26 if kind in ('elm', 'oak', 'willow') else .16)*scale
@@ -686,19 +664,13 @@ class Outland:
         return dict(thorns=thorns, wood_and_water=wood, kept=kept)
 
     def dressed(self):
-        """Folds, flocks, ricks, dung on the fallow, and loose chalk in the ways and pits."""
+        """Folds, ricks, dung on the fallow, and loose chalk in the ways and pits."""
         import commons
         import garden
         count = {}
         spots = [((-60., 262.), (.1, 1.))]
-        sheep = 0
-        for n, (at, along) in enumerate(spots):
-            a, s = self.fold(at, along)
-            sheep += self.flock(at, 4.6, 2.6, 38, 50+n, float(np.arctan2(a[1], a[0])), .85)
-        for n, (at, wide, deep, many) in enumerate((((-300., -196.), 17., 9., 46), ((-20., 226.), 19., 8., 40), ((222., 20.), 13., 9., 22), ((242., 180.), 11., 16., 24), ((150., -196.), 15., 6., 20), ((-60., -372.), 14., 7., 16), ((86., -330.), 18., 9., 38),
-                                                    ((210., 330.), 14., 10., 26), ((-140., 356.), 18., 10., 34), ((-420., -120.), 20., 12., 40), ((330., -20.), 15., 9., 24), ((-250., -404.), 16., 5., 18))):
-            sheep += self.flock(at, wide, deep, many, n)
-        count['sheep'] = sheep
+        for at, along in spots:
+            self.fold(at, along)
         for at, way in (((26., 170.), 0.), ((33.5, 172.5), 1.), ((-205., -12.), 2.), ((-206.5, -20.), .4), ((64., -286.), .8)):
             self.stop(at, (np.cos(way), np.sin(way)), 1.5, 1.5)
             self.set('Rick', lambda: garden.stack(dice(19)), at, (np.cos(way), np.sin(way)), dice(20, int(10*way)).uniform(.95, 1.15), .3)

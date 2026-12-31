@@ -128,14 +128,6 @@ class Hem(unittest.TestCase):
             corners = t.there(np.array([(0., 0.), (t.wide, 0.), (t.wide, t.deep), (0., t.deep)]))
             self.assertTrue(hem.inside(np.array(wharram.RING), *corners.T).all(), t.name)
 
-    def test_a_ewe_stands_on_her_feet(self):
-        for how, high in (('grazes', .8), ('looks', .95), ('lies', .7)):
-            v, f = hem.ewe(np.random.default_rng(5), how).arrays()
-            self.assertLess(abs(v[:, 2].min()), .08)
-            self.assertLess(v[:, 2].max(), high+.05)
-            a, b, c = (v[f[:, k], :3] for k in range(3))
-            self.assertGreater((np.cross(b-a, c-a)*v[f].mean(1)[:, 3:6]).sum(1).mean(), 0.)
-
 
 if __name__ == '__main__':
     unittest.main()

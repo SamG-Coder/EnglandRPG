@@ -641,7 +641,7 @@ class Wharram(city_build.City):
         self.patches.setdefault(name, []).append([float(v) for v in row])
 
     def country(self):
-        """Hedges on the far fields, trees, flocks, and houses with smoke."""
+        """Hedges on the far fields, trees, and houses with smoke."""
         rng = self.own('country')
         far = np.array([p['root'][:2] for p in json.loads((self.village.path.with_suffix('.plants.json')).read_text())])
         near = far[np.hypot(*far.T) < 1500.]
@@ -820,7 +820,7 @@ class Wharram(city_build.City):
 
 
 INSTEAD = {'limestone': 'chalk', 'render': 'plaster', 'loam': 'earth', 'litter': 'straw', 'open-chalk': 'chalk'}
-# Beyond the hedge: bounds of furlongs, small woods, flocks, and other people's houses.
+# Beyond the hedge: bounds of furlongs, small woods, and other people's houses.
 FAR_HEDGES = (((-215., -120.), (-520., -160.)), ((-212., 180.), (-250., 420.)), ((-250., 420.), (40., 470.)), ((60., 190.), (110., 480.)), ((-205., -300.), (-430., -340.)),
               ((-420., -330.), (-520., -160.)), ((-330., -560.), (-120., -500.)), ((-120., -500.), (60., -560.)), ((215., -250.), (420., -190.)), ((420., -190.), (520., 40.)),
               ((230., 40.), (330., 260.)), ((330., 260.), (560., 330.)), ((250., -420.), (470., -480.)), ((-560., 230.), (-420., 470.)), ((130., -420.), (250., -420.)))
