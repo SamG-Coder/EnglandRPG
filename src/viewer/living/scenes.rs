@@ -42,6 +42,8 @@ pub(super) struct Scenes {
     lies: Vec<(&'static str, Mat4)>,
     /// The doors of the barn that somebody has shut.
     shut: Vec<Shut>,
+    /// Where he is when it gets light again.
+    comes: Option<[Vec2; 2]>,
     round: Option<Round>,
 }
 
@@ -247,6 +249,7 @@ impl System for Scenes {
         }
         if it.passes > 0. {
             now.let_pass(3600. * it.passes, false);
+            self.comes = it.to.map(|to| to.map(Vec2::from));
         }
         self.since = LOOKS;
         Ok(())
@@ -259,6 +262,11 @@ impl System for Scenes {
         }
         if now.parish.place == parish::Place::Wharram {
             now.floor.doors.clone_from(&self.shut);
+        }
+        if now.is_dark()
+            && let Some(to) = self.comes.take()
+        {
+            *now.moved = Some(to);
         }
         self.since += now.dt;
         let time = now.parish.now;

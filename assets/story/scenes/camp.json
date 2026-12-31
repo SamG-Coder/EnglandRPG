@@ -57,7 +57,7 @@
   {"id": "lift-adam", "place": "camp", "at": [-2.8, -20.0], "high": 0.7, "reach": 1.8,
    "after": ["fetch-water"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Lift him", "name": "Adam",
-   "says": "He's heavy, and he's very hot. You get him as far as the last house, and there your knees give way.", "passes": 0.1},
+   "says": "He's heavy, and he's very hot. You get him as far as the last house, and there your knees give way.", "passes": 0.1, "to": [[1.6, 27.2], [0.0, 28.0]]},
   {"id": "take-purse", "place": "camp", "at": [0.0, 28.0], "high": 0.7, "reach": 1.6,
    "after": ["camp-stephen"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Take the purse from his belt", "name": "Adam's purse",

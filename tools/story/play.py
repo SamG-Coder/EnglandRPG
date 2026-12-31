@@ -34,8 +34,8 @@ OBJECTS = set(
 SCENE = set("id arc basis by name when until where after before if over missed opens stands acts props news".split())
 KEYS = {
     "opens": set("what days hours after before if".split()),
-    "stands": set("place days hours after before if who".split()),
-    "acts": set("id place at high reach line name says sets gives pence passes begins after before if days hours".split()),
+    "stands": set("place days hours after before if sits who".split()),
+    "acts": set("id place at high reach line name says sets gives pence passes to begins after before if days hours".split()),
     "props": set("object place at turn after before if days hours".split()),
     "news": set("id who after before if days hours ask say".split()),
 }

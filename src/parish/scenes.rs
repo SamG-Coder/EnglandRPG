@@ -148,6 +148,9 @@ pub struct Does {
     /// Hours that go by with it.
     #[serde(default)]
     pub passes: f64,
+    /// Where he is when they have gone by, and what he looks at.
+    #[serde(default)]
+    pub to: Option<[[f32; 2]; 2]>,
     /// With it the story goes on at another beginning (`beginnings.json`).
     #[serde(default)]
     begins: Option<String>,
