@@ -19,6 +19,8 @@ const TRIES: f32 = 1.2;
 /// enough, and how much more a stubborn one takes. C
 const ENOUGH: f32 = 0.36;
 const STUBBORN: f32 = 0.18;
+/// He bears only so much of that where it is sport. C
+const SPORT: f32 = 0.85;
 /// Each time that a fist has felled him he bears only so much of that. C
 const WISER: f32 = 0.5;
 
@@ -28,10 +30,12 @@ fn stubborn(walk: &Walk) -> f32 {
     (own >> 16) as f32 / 65535.
 }
 
-/// He has taken more from the other man's fists than he likes.
+/// He has taken more from the other man's fists than he likes, or from a blade
+/// of wood.
 pub(super) fn has_enough(man: &Fighter) -> bool {
     let most = (ENOUGH + STUBBORN * stubborn(&man.walk)) * WISER.powi(man.fists.felled);
-    man.fists.taken > 0 && man.response.pain() > most
+    let most = most * if man.waster.is_some() { SPORT } else { 1. };
+    (man.fists.taken > 0 || man.waster.is_some()) && man.response.pain() > most
 }
 
 impl Opponent {
@@ -108,6 +112,7 @@ impl Opponent {
             } else {
                 0.95 + 1.2 * self.chance() + 1.4 * (1. - strength)
             };
+            self.wait += self.spares_him(super::EASY[0]);
         }
         let near = strikes || self.wait < COMES;
         // He keeps farther off from hands that are just coming at him.

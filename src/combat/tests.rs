@@ -16,6 +16,7 @@ pub(crate) mod record;
 mod ring;
 mod rise;
 mod strokes;
+mod waster;
 use super::*;
 use crate::{footing::EYE, people::Locomotion};
 use std::{env, fs::File, path::PathBuf};
@@ -59,6 +60,7 @@ fn crowd(men: Vec<Fighter>) -> (Duel, Footing) {
         early: None,
         truce: None,
         wood: None,
+        lying: vec![],
     };
     (duel, floor)
 }

@@ -426,6 +426,7 @@ impl Duel {
         self.rival.halts();
         self.fighters[1].stroke.cancel_input();
         let mut last = std::mem::replace(&mut self.fighters[1], next);
+        last.has_his_own_again();
         self.parts(&mut last);
         std::mem::swap(&mut self.rival, &mut self.ring.men[k].mind);
         self.bench[self.who[1]] = Some(last);
