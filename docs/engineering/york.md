@@ -11,7 +11,7 @@ python tools/city/whole.py out/york out/holding/village
 .\out\EnglandRPG.exe --york --live out/people/york.json
 ~~~
 
-The first line needs numpy, scipy, a prepared village and about five minutes. It writes `york.json`, `york.bin`, `york.maps`, `york.heights`, `york.surfaces.json` and a folder `trees`. `build.py` in its place makes only the first quarter, from the road outside Monk Bar to the Thursday Market, in about a minute. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
+The first line needs numpy, scipy, a prepared village and about five minutes. It writes `york.json`, `york.bin`, `york.maps`, `york.heights`, `york.surfaces.json` and a folder `trees`. `build.py` in its place made only the first quarter, from the road outside Monk Bar to the Thursday Market. It stops now as long as `york-places.json` knows the people of the whole city. The cast is a file as in [the living village](../running.md#the-living-village), with two men at least and without `yard` and `beasts`. William is the first. The second stands inside the bar as its porter.
 
 | File | What it makes |
 | --- | --- |

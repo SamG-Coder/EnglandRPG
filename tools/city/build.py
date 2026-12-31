@@ -1,4 +1,5 @@
-"""Build York for the game: out/york/york.json with its payload and maps.
+"""Build the first quarter of York: out/york/york.json with its payload and maps.
+whole.py goes on from here and builds the whole city.
 
     python tools/city/build.py [FOLDER]
 
