@@ -1,5 +1,10 @@
 {
-  "about": "How far the places along the road north really lie from each other, for a road of five kilometres stands for more than six hundred. 'places' are those that belong to a stage. Whoever goes from one stage into the next owes the days that the way between them takes, 'rider' with a horse of his own and 'slow' on foot or with a carrier, counted from the stage before it. They go by when he next sleeps in a bed. Who turns round before that owes nothing. 'kilometres' are counted from York. The basis says E for evidence, R for reconstruction and C for something we decided. docs/history/highland-road.md has the sources.",
+  "about": "How far the places along the road north really lie from each other, for a road of five kilometres stands for more than six hundred. 'places' are those that belong to a stage. Whoever goes from one stage into the next owes the days that the way between them takes, 'rider' with a horse of his own and 'slow' on foot or with a carrier, counted from the stage before it. They go by when he next sleeps in a bed. Who turns round before that owes nothing. Each of these days costs him 'day' pence, and 'horse' more if his horse has come along. 'bed' is what one night costs him in the house that stands there, and his horse eats for 'horse' there too. 'kilometres' are counted from York. The basis says E for evidence, R for reconstruction and C for something we decided. docs/history/highland-road.md has the sources.",
+  "costs": {
+    "day": 3,
+    "horse": 3,
+    "basis": "R A bed for a halfpenny, bread and ale, and 3d. for a horse with hay and oats, from the prices in docs/history/highland-road.md"
+  },
   "stages": [
     {
       "name": "York",
@@ -15,6 +20,7 @@
       "kilometres": 114,
       "rider": 4,
       "slow": 5,
+      "bed": 0.5,
       "basis": "R 25 to 30 kilometres a day with a horse of his own, and less with a cart, for it was winter and one day in seven was a day of rest"
     },
     {
@@ -23,6 +29,7 @@
       "kilometres": 243,
       "rider": 5,
       "slow": 7,
+      "bed": 0.5,
       "basis": "R as before"
     },
     {
@@ -31,6 +38,7 @@
       "kilometres": 408,
       "rider": 6,
       "slow": 7,
+      "bed": 0.5,
       "basis": "R as before. Carts went as far as this"
     },
     {
@@ -39,6 +47,7 @@
       "kilometres": 495,
       "rider": 3,
       "slow": 4,
+      "bed": 0.5,
       "basis": "R as before, with ponies"
     },
     {

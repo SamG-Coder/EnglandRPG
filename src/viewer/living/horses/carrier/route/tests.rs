@@ -16,6 +16,11 @@ thread_local! {
     static ROAD: Cell<&'static str> = const { Cell::new("york") };
 }
 
+/// From now on this test is about that one.
+pub fn road_is(road: &'static str) {
+    ROAD.set(road);
+}
+
 fn road() -> &'static str {
     ROAD.get()
 }
@@ -41,6 +46,11 @@ pub fn place(place: Place, at: Vec2) -> Stage {
         Place::York => "york-peter-drax",
         _ => "nicholas",
     };
+    among(place, at, second, &[])
+}
+
+/// The same with other people. He could have to fight with the second one.
+pub fn among(place: Place, at: Vec2, second: &str, more: &[&str]) -> Stage {
     // Whoever drives through it comes along, whatever the cast says.
     let mut cast = vec!["william", second, "john-carter"];
     if !matches!(place, Place::Wharram | Place::Way) {
@@ -49,6 +59,7 @@ pub fn place(place: Place, at: Vec2) -> Stage {
     if Route::of("mounth").is_some_and(|it| it.goes_through(place)) {
         cast.push("bethoc");
     }
+    cast.extend(more);
     let mut it = Stage::real(&cast, place, at);
     let men = it.living.cast.len();
     let mut horses = herd(&HORSES, &mut it.floor);
@@ -73,13 +84,13 @@ fn village(hour: f64) -> Stage {
     it
 }
 
-fn hauler(it: &Stage) -> &Hauler {
+pub fn hauler(it: &Stage) -> &Hauler {
     let mut all = it.living.systems.horses.hauls.iter();
     all.find(|it| it.route.id == road())
         .expect("he drives here")
 }
 
-fn here(it: &Stage) -> &Here {
+pub(in crate::viewer::living::horses::carrier) fn here(it: &Stage) -> &Here {
     hauler(it).here.as_ref().expect("no cart")
 }
 
@@ -89,7 +100,7 @@ fn axle(it: &Stage) -> Vec2 {
 }
 
 /// Nothing of note happens on the way until the cart is so far.
-fn is_so_far(it: &mut Stage, gone: f32) {
+pub fn is_so_far(it: &mut Stage, gone: f32) {
     let parish = &mut it.living.parish;
     let left = gone - parish.haul(road()).unwrap().gone;
     parish.now = parish.now.after(f64::from(left / route().pace) * 15.);
@@ -104,7 +115,7 @@ fn is_so_far(it: &mut Stage, gone: f32) {
     assert!(hauler(it).he.sits() && (here(it).gone - gone).abs() < 1.5);
 }
 
-fn looks_at_the_seat(it: &mut Stage) {
+pub fn looks_at_the_seat(it: &mut Stage) {
     let perch = here(it).cart.perch(false, |p| it.floor.ground_height(p));
     let beside = perch.from.truncate() - 0.9 * perch.faces;
     it.moves(beside);
@@ -114,7 +125,7 @@ fn looks_at_the_seat(it: &mut Stage) {
 }
 
 /// He pays and sits down, and they go.
-fn sets_out(it: &mut Stage, hz: f32) {
+pub fn sets_out(it: &mut Stage, hz: f32) {
     it.run(hz, 1.);
     looks_at_the_seat(it);
     let hint = it.living.hint();
@@ -494,7 +505,7 @@ fn he_walks_beside_the_cart_through_a_lock() {
 
 /// He is on the road north, beside the cart of Simon or another one that waits
 /// for a guest there, in this place at this hour.
-fn north(road: &'static str, there: Place, hour: f64) -> Stage {
+pub fn north(road: &'static str, there: Place, hour: f64) -> Stage {
     ROAD.set(road);
     let route = route();
     let mut it = place(there, Vec2::new(0., 1.));

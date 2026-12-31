@@ -24,6 +24,7 @@ mod keep;
 mod lock;
 mod lying;
 mod man;
+pub mod meets;
 pub mod money;
 mod people;
 mod place;
@@ -201,12 +202,21 @@ pub struct Parish {
     /// by the stage to which they led.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub owed: BTreeMap<usize, u32>,
+    /// Those of them on which his horse has come along.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub fodder: BTreeSet<usize>,
     /// The carriers who are on the road today, and the seat on one of their
     /// carts for which he has paid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hauls: Vec<route::Haul>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paid: Option<route::Paid>,
+    /// What has happened on the road today, and the horse for which he has given
+    /// his word at the border.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<meets::Met>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sworn: Option<String>,
     /// The places that this start can show.
     #[serde(skip)]
     pub open: BTreeSet<Place>,
@@ -314,8 +324,11 @@ impl Parish {
             mounted: None,
             travels: None,
             owed: BTreeMap::new(),
+            fodder: BTreeSet::new(),
             hauls: vec![],
             paid: None,
+            met: vec![],
+            sworn: None,
             open: BTreeSet::new(),
             debts: debt::first(),
             laid: None,

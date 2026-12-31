@@ -14,7 +14,7 @@ use crate::{
     sound::Blow,
     ways::Body,
 };
-use carrier::{Carrier, drove::Drover, ponies::Ponies, route::Hauler};
+use carrier::{Carrier, drove::Drover, ponies::Ponies, route::Hauler, wayside::Wayside};
 use glam::Vec2;
 use lead::Lead;
 use legend::kept;
@@ -177,6 +177,8 @@ pub(super) struct Horses {
     /// The carriers on roads of their own.
     hauls: Vec<Hauler>,
     droves: Vec<Drover>,
+    /// What happens to him on the road.
+    wayside: Wayside,
     walks: Vec<Arc<Walk>>,
     /// He has been told how to ride.
     taught: bool,
@@ -588,6 +590,9 @@ impl System for Horses {
             return vec![];
         }
         let eye = now.view.eye;
+        if let Some(happens) = self.wayside.offers(now, &self.hauls) {
+            return vec![happens];
+        }
         let carrier = self.carrier.as_ref();
         let along = carrier.map_or(vec![], |it| it.offers(now));
         if carrier.is_some_and(Carrier::has_him) {
@@ -645,6 +650,9 @@ impl System for Horses {
         {
             return Ok(());
         }
+        if self.wayside.take(id, &mut self.hauls, now) {
+            return Ok(());
+        }
         if self.hauls.iter_mut().any(|it| it.take(id, now)) {
             return Ok(());
         }
@@ -691,6 +699,10 @@ impl System for Horses {
             self.ride.take_if(|ride| !ride.is_on());
             self.carrier.iter_mut().for_each(Carrier::is_left);
             self.hauls.iter_mut().for_each(Hauler::is_left);
+            self.wayside.is_left();
+        }
+        if key == K::KeyN && self.wayside.is_answered(false, &mut self.hauls, now) {
+            return Ok(true);
         }
         if key == K::KeyN && (self.carrier.as_mut()).is_some_and(|it| it.says_no(now)) {
             return Ok(true);
@@ -705,6 +717,7 @@ impl System for Horses {
     fn keeps_him(&self) -> bool {
         let carried = self.carrier.as_ref().is_some_and(Carrier::keeps_him);
         let carried = carried || self.hauls.iter().any(Hauler::has_him);
+        let carried = carried || self.wayside.holds_him();
         carried || self.ride.as_ref().is_some_and(Ride::is_on)
     }
 
@@ -734,6 +747,15 @@ impl System for Horses {
         }
         for haul in &mut self.hauls {
             haul.advance(now, frames, &mut self.all, &men);
+        }
+        let rides = self.ride.as_ref().filter(|it| it.is_on());
+        let rides = rides.map(|it| it.who);
+        let theirs = (&self.all[..], &mut self.hauls[..]);
+        self.wayside.advance(now, frames, theirs, rides);
+        if self.wayside.takes_him_down()
+            && let Some(ride) = &mut self.ride
+        {
+            ride.gets_off();
         }
         for drove in &mut self.droves {
             drove.advance(now, frames, &mut self.all, &men);
@@ -814,6 +836,7 @@ impl System for Horses {
         for haul in &self.hauls {
             haul.poses(&self.walks, frames, now.floor);
         }
+        self.wayside.poses(&self.walks, frames, &self.hauls);
         for drove in &mut self.droves {
             drove.poses(&self.walks, frames, &self.all, (now.floor, now.dt));
         }

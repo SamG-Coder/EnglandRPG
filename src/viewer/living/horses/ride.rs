@@ -293,6 +293,13 @@ impl Ride {
         }
     }
 
+    /// He gets off as soon as she stands.
+    pub fn gets_off(&mut self) {
+        if self.is_steady() {
+            self.part = Part::Stops;
+        }
+    }
+
     /// He is on her, or on the way up or down.
     pub fn is_on(&self) -> bool {
         !matches!(self.part, Part::Goes(_))
@@ -463,6 +470,11 @@ impl Horses {
                 return carried;
             }
         }
+        let mut reins = reins;
+        if self.wayside.stops(self.hauls.iter().any(Hauler::has_him)) {
+            // Her head stays where it is, wherever he looks meanwhile.
+            (reins.way, reins.front, reins.limit) = (None, Vec2::ZERO, Some(0.));
+        }
         for haul in &mut self.hauls {
             let going = (dt, reins.limit, eye);
             let carried = haul.carries(parish, going, &mut self.all, &self.folk, floor);
@@ -470,7 +482,6 @@ impl Horses {
                 return carried;
             }
         }
-        let mut reins = reins;
         if let Some(ponies) = &mut self.ponies {
             ponies.agrees(parish, &mut self.all, floor);
             if self.ride.as_ref().is_some_and(Ride::is_steady) {
@@ -587,6 +598,7 @@ impl Horses {
         let mut all = (self.carrier.as_mut()).map_or_else(Vec::new, Carrier::calls_out);
         all.extend(self.hauls.iter_mut().filter_map(Hauler::calls_out));
         all.extend(self.droves.iter_mut().filter_map(Drover::calls_out));
+        all.extend(self.wayside.calls_out());
         all
     }
 
@@ -641,6 +653,9 @@ impl Horses {
             return Some(way);
         }
         if let Some(way) = self.hauls.iter().find_map(Hauler::way) {
+            return Some(way);
+        }
+        if let Some(way) = self.wayside.way(&self.hauls) {
             return Some(way);
         }
         let ride = self.ride.as_ref()?;

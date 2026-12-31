@@ -528,7 +528,7 @@ impl Parish {
     }
 
     /// He has paid for the seat on this one.
-    pub(super) fn rents(&self, horse: &str) -> bool {
+    pub fn rents(&self, horse: &str) -> bool {
         let route = self.paid.as_ref().and_then(|it| Route::of(&it.route));
         route.is_some_and(|it| it.his.as_deref() == Some(horse))
     }

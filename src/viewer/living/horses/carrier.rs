@@ -23,6 +23,7 @@ pub(super) mod ponies;
 pub(super) mod route;
 #[cfg(test)]
 mod tests;
+pub(super) mod wayside;
 
 /// How far along its line the horse stands before they set out, and how far
 /// before the end of the line he stops.
