@@ -42,7 +42,7 @@ def bed(rng, dye, state='slept', long=1.86, wide=.80):
     u, v = np.linspace(-1.12, 1.12, n), np.linspace(-1.2, 1.2, m)
     x, y = np.meshgrid(.5*long*u, .5*wide*v, indexing='ij')
     q = np.stack([x, y, level(x, y)-.004], -1)
-    tone = np.array([.50, .395, .195])*np.exp(1.0*(soft(x, y, .07, seed)-.5))[..., None]
+    tone = np.array([.62, .485, .225])*np.exp(1.0*(soft(x, y, .07, seed)-.5))[..., None]
     normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
     mesh.add(q, normal, np.stack([x, y], -1)*1.4, tone, 'straw', made.grid(n, m), .85)
     k = 1700
@@ -223,6 +223,55 @@ def jar(rng, size):
     return mesh
 
 
+def washing(rng, long=3.6):
+    """Linen that somebody has washed at the well, on a line between two poles: three
+    shirts and two cloths. The line runs along x at the height of a raised hand."""
+    mesh = Mesh()
+    pole = kit.paint(GREY*1.2, rng, 2, .10, .02)
+    high = lambda x: 1.78-.13*(1.-(2.*x/long)**2)
+    for k, side in enumerate((-1., 1.)):
+        made.leg(mesh, [side*(.5*long+.10), .02, -.05], [side*.5*long, 0., 1.86], .030, pole[k], rng, swell=.04, tip=.75, around=10)
+    x = np.linspace(-.5*long, .5*long, 30)
+    made.tube(mesh, np.stack([x, 0.*x, high(x)], 1), .0050, CORD, 'cord', 6, caps=False)
+    at = -.5*long+.18
+    for kind, wide, drop in (('shirt', .56, .92), ('cloth', .44, .60), ('shirt', .54, .86), ('cloth', .38, .74), ('shirt', .58, .95)):
+        tone = kit.paint([.56, .515, .415], rng, 1, .07, .02)[0]
+        n, m = 30, 44
+        u, v = np.meshgrid(np.linspace(0., 1., n), np.linspace(-1., 1., m), indexing='ij')
+        w = rng.uniform(0., 6.28, 4)
+        # Half of it hangs before the line and half behind, and the wet hem is heavy.
+        fall = abs(v)**1.02*(drop if kind == 'shirt' else drop*.62)
+        fold = .020*np.sin(9.*u+w[0]+1.2*np.sin(3.*u+w[1]))+.010*np.sin(21.*u+w[2])
+        px = at+wide*u+.02*np.sin(3.*fall+w[3])*fall
+        py = np.sign(v)*(.010+.030*np.minimum(fall/.2, 1.)*(.6+.4*np.sin(5.*u+w[1])))+fold*np.minimum(fall/.15, 1.)
+        pz = high(px)+.006-fall
+        q = np.stack([px, py, pz], -1)
+        wares.cloth(mesh, q, wares.aged(u.shape, tone, rng, q, .10), 'linen', .0022, back=2)
+        if kind == 'shirt':
+            for side in (0., 1.):
+                s, t = np.meshgrid(np.linspace(0., 1., 22), np.linspace(-1., 1., 14), indexing='ij')
+                away = -1. if side == 0. else 1.
+                sx = at+wide*side+away*(.02+.10*np.sin(np.pi*np.clip(s*.8, 0., 1.)))+.075*t
+                sz = high(at+wide*side)-.10-.50*s
+                sy = .022*np.sin(7.*s+w[0])+.030*np.sqrt(np.clip(1.-t*t, 0., 1.))
+                q = np.stack([sx, sy, sz+0.*t], -1)
+                wares.cloth(mesh, q[:, ::int(-away)], wares.aged(s.shape, tone, rng, q, .10), 'linen', .0022, back=2)
+        at += wide+rng.uniform(.10, .20)
+    return mesh
+
+
+def crutch(rng, high=1.24):
+    """A forked stick with rags wound round the fork, for one who cannot walk."""
+    mesh = Mesh()
+    wood_ = kit.paint([.20, .155, .105], rng, 1, .12, .03)[0]
+    made.leg(mesh, [0., 0., 0.], [.012, 0., high-.10], .014, wood_, rng, swell=.06, tip=1.05, around=10)
+    for side in (-1., 1.):
+        made.tube(mesh, [[.012, 0., high-.13], [side*.045, 0., high-.05], [side*.098, 0., high]], [.013, .011, .010], wood_, 'bark', 8, .85)
+    t = np.linspace(-1., 1., 13)
+    made.tube(mesh, np.stack([.098*t, 0.*t, high-.022*(1.-t*t)], 1), .021*(1.+.10*np.sin(9.*t)), [.36, .30, .20], 'linen', 12, .95)
+    return mesh
+
+
 def strewn(rng, wide=1.6, deep=1.2):
     """Straw that has been carried about under the soles, single stalks and bits."""
     mesh = Mesh()
@@ -237,4 +286,4 @@ def leant(mesh, foot, head):
     return made.leaning(mesh, foot, head)
 
 
-__all__ = ['bed', 'rolled', 'bow_bag', 'shade', 'hearth', 'pot', 'faggot', 'jar', 'strewn', 'leant', 'tackle', 'underwood']
+__all__ = ['bed', 'rolled', 'bow_bag', 'shade', 'hearth', 'pot', 'faggot', 'jar', 'washing', 'crutch', 'strewn', 'leant', 'tackle', 'underwood']

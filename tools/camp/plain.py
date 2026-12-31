@@ -45,12 +45,12 @@ class Plain(stretch.Stretch):
     # clay with much sand, pale when it is dry
     soil = np.array([[.500, .390, .268], [.300, .222, .148]])
     grass = np.array([[.285, .222, .105], [.385, .305, .160]])
-    wheels, half, stones = .030, 2.15, 0.
+    wheels, half, stones = .055, 2.15, 0.
     turf, lush, close, broad = 7., .30, .95, (9., 20.)
 
     def __init__(self):
         self.leg, self.rock, self.steads = Country(), stretch.NoRock(), []
-        self.ways = [strone.Way(STREET, self.half, .55, 300+self.seed, self.wheels)]
+        self.ways = [strone.Way(STREET, self.half, .62, 300+self.seed, self.wheels)]
         # where the walls stand: the middle of each and half of its thickness, for the earth at their feet
         self.feet = []
 
@@ -96,7 +96,10 @@ class Plain(stretch.Stretch):
         on = np.where((look['bare'] > .35) & (np.hypot(p[:, 0], p[:, 1]) < 90.))[0]
         if len(on):
             q = p[on]
-            out[on] = look['bare'][on]*(.012*(blots(q, .19, 31)-.5)-.016*smooth((blots(q, .24, 32)-.64)/.10)+.008*(noise(q, .09, 33)-.5))
+            # In the middle feet have ground it smooth, and beside that single prints are left.
+            calm = .45+.55*smooth((blots(q, 2.6, 34)-.42)/.2)
+            print_ = smooth((blots(q, .23, 32)-.66)/.09)
+            out[on] = look['bare'][on]*(.010*(blots(q, .19, 31)-.5)-.013*calm*print_+.009*(noise(q, .09, 33)-.5))
         return out
 
     def cover(self, x, y, look, steep):
@@ -109,8 +112,18 @@ class Plain(stretch.Stretch):
         soil = (self.soil[0]*dust+np.array([.395, .296, .198])*(1.-dust))*np.exp(.26*(noise(p, .30, 43)-.5)+.18*(noise(p, .10, 44)-.5))[:, None]
         damp = (np.exp(-np.maximum(look.get('foot', 9.+0.*x), 0.)/.20)*.35)[:, None]
         soil = soil*(1.-damp)
+        # Fine dust that the wind has blown together lies along the walls and in the wheel marks.
+        drift = smooth((.62-abs(look['foot']-.55))/.45)[:, None]*(.45+.55*mid)[:, None]
+        soil += (np.array([.600, .485, .345])-soil)*(.62*drift)
+        rut = np.clip(look['wet'], 0., 1.)[:, None]
+        soil += (np.array([.545, .430, .300])-soil)*(.45*rut)
+        # Straw has been carried along on soles, and it is trodden into the dust.
+        chaff = (smooth((noise(p, .055, 50)-.70)/.08)*smooth((blots(p, 3.1, 51)-.44)/.12))[:, None]
+        soil += (np.array([.590, .470, .245])-soil)*(.55*chaff)
         tone += (soil-tone)*(bare*.92)
-        share = share*(1.-look['bare'])
+        # What grass there is between the houses is dead, and no green is left in it.
+        share = share*(1.-look['bare'])*(1.-.80*smooth((self.inside(x, y)+3.)/5.))
+        tone += (np.array([.43, .345, .205])-tone)*(.55*(1.-look['bare'])*smooth((self.inside(x, y)+3.)/5.))[:, None]
         # Beyond the houses: stubble the colour of straw, ploughed fallow, and grass that is dead until autumn.
         far = smooth((np.hypot(x, y)-60.)/50.)*(1.-look['bare'])
         pick = noise(self.strips(p), 1., 45)
@@ -123,7 +136,9 @@ class Plain(stretch.Stretch):
         oaks = smooth((.6*blots(p, 160., 48)+.4*blots(p, 45., 49)-.55)/.06)[:, None]
         slope += (np.array([.070, .074, .042])-slope)*(.8*oaks)
         tone += (slope-tone)*hill
-        return tone, share, rough, kind
+        # Nothing here is wet. What feet have trodden bare is dust, with a map of its own (adobe.py).
+        kind = np.stack([np.where(np.hypot(x, y) < 200., look['bare']-.42, -.5), -.5+0.*x], 1)
+        return tone, share, np.maximum(rough, .90), kind
 
 
 __all__ = ['Plain', 'STREET', 'VILLAGE']

@@ -19,6 +19,8 @@ from kit import UP, unit  # noqa: E402
 from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from surfaces import register  # noqa: E402
+import evenly  # noqa: E402
+import glen  # noqa: E402
 from weather import smooth  # noqa: E402
 
 BRICK, COURSE = .38, .12667                # from one mud brick to the next, and from course to course
@@ -31,7 +33,7 @@ PITCH = np.radians(23.)                    # how steep the roofs are
 STEP, WIDE = .335, .215                    # from tile to tile up the slope and along it
 
 
-# Two maps that only this place has
+# Three maps that only this place has
 
 
 def coat():
@@ -105,6 +107,51 @@ def bricks():
     return record, dict(row_, layer='soil')
 
 
+def dust():
+    """Clay and sand ground fine by feet and hooves and dry for weeks: pale, with small
+    stones in it, bits of straw, and the scuffs of soles. It takes the place of the
+    gravel of the other scenes, which this one has not got."""
+    rng = np.random.default_rng(1364)
+    metres, side = 2.1, 1536
+    px = side/metres
+    cloud = lambda low, high, lean=(1., 1.): grain.cloud(rng, metres*low, min(metres*high, .49*side), lean, side)
+    slow, mid, fine, grit = cloud(.7, 4.), cloud(5., 30.), cloud(40., 170.), cloud(170., 420.)
+    scuff = np.tanh(1.7*cloud(4., 26., (1., .5)))
+    high = .9*mid+.55*scuff+.35*fine+.22*grit
+    tone = np.exp(.060*slow+.070*mid+.045*scuff+.060*fine+.060*grit)[..., None]*np.array([.470, .365, .248])
+    # Crumbs of clay and little stones, most of them no larger than a pea.
+    kinds = np.array([(.40, .33, .25), (.30, .22, .145), (.52, .45, .36), (.36, .24, .16), (.24, .19, .145)])
+    for k in range(int(1900*metres**2)):
+        r = float(np.clip(.0026*np.exp(rng.normal(0., .55)), .0011, .012))
+        n = int(np.ceil(1.35*r*px))+1
+        cy, cx = rng.integers(0, side, 2)
+        g = np.arange(-n, n+1)/px
+        x, y = np.meshgrid(g, g)
+        a, thin = rng.uniform(0., np.pi), rng.uniform(.55, 1.)
+        u, v = (x*np.cos(a)+y*np.sin(a))/r, (y*np.cos(a)-x*np.sin(a))/(r*thin)
+        d = np.hypot(u, v)*(1.+.13*np.cos(3.*np.arctan2(v, u)+k))
+        on = np.clip((1.-d)*r*thin*px+.5, 0., 1.)
+        i, j = np.where(on > .02)
+        q = (i+cy-n) % side, (j+cx-n) % side
+        w = on[i, j]
+        high[q] += 420.*r*np.sqrt(np.clip(1.-d[i, j]**2, 0., 1.))*w
+        tone[q] += (kinds[rng.integers(len(kinds))]*np.exp(rng.normal(0., .15))-tone[q])*(.85*w)[:, None]
+    # Straw, broken short.
+    count = int(420*metres**2)
+    for (y, x), t, l, w in zip(rng.uniform(0., side, (count, 2)), rng.uniform(0., np.pi, count), rng.uniform(5., 34., count)*.0005*px, rng.uniform(.5, 1.1, count)*.0011*px):
+        r = int(np.ceil(l+w))+1
+        g = np.arange(-r, r+1)
+        u, v = np.meshgrid(g+int(y)-y, g+int(x)-x, indexing='ij')
+        on = np.clip(1.2-abs(u*np.cos(t)-v*np.sin(t))/w, 0., 1.)*np.clip(1.+(l-abs(u*np.sin(t)+v*np.cos(t)))/1.5, 0., 1.)
+        q = np.ix_((g+int(y)) % side, (g+int(x)) % side)
+        tone[q] += (np.array([.56, .455, .245])*np.exp(rng.normal(0., .2))-tone[q])*(.8*on)[..., None]
+        high[q] += .7*on
+    record, row = grain.packed(np.clip(tone, .01, .9), floor.normals(high, metres, .75), np.clip(.95+.02*fine, .7, 1.), metres)
+    # The ground counts its metres finer than they are, and this map is to lie in its true size.
+    return record, dict(row, layer='soil', metres=[metres*glen.FINER]*2)
+
+
+register('gravel', dust, 2.1)
 register('mudcoat', coat, 1.6)
 register('mudbrick', bricks, 4*BRICK)
 
@@ -152,7 +199,7 @@ class Wall:
             d += .018*(layer-.5)-.020*np.exp(-(seam/.018)**2)*(.4+.6*noise(p, .4, 57))-.012*np.exp(-(post/.014)**2)
             d += -.070*smooth((.045-hole)/.018)-.055*rain*smooth((.62-noise(p, .23, 58))/.3)*(.3+.7*splash)
             gone = smooth((.50*blots(p, 1.2, 59)+.35*splash+.10*np.exp(-np.maximum(under, 0.)/.2)-.55)/.05)
-            return d-.055*splash*noise(p, .7, 60)-.030*gone, 0.*s, gone, layer
+            return d-.055*splash*noise(p, .7, 60)-.030*gone, 0.*s-1., gone, layer
         # The coat goes first where rain splashes, below a leaking eave and at the corners.
         much = .52*blots(p, 1.15, 61)+.30*blots(p, .42, 62)+.18*noise(p, .13, 63)
         weak = .30*splash+.13*np.exp(-(np.maximum(under, 0.)/.22)**2)+.10*np.exp(-(end/.22)**2)+.07*np.exp(-(near/.16)**2)
@@ -167,7 +214,7 @@ class Wall:
         deep = .021+.013*(1.-body)+.020*(own-.5)*body+eaten*(.030+.040*(own > .72))
         # Beside a place where it has fallen the coat stands off the wall a little.
         lip = .007*np.exp(-((lost+.020)/.018)**2)
-        return d-gone*deep+lip*(1.-gone)-.040*splash*noise(p, .7, 65), gone, 0.*s, own
+        return d-gone*deep+lip*(1.-gone)-.040*splash*noise(p, .7, 65), lost-.009, 0.*s, own
 
     def lines(self):
         """The net of points: no line of it runs through a hole."""
@@ -184,7 +231,8 @@ class Wall:
         # A sloping top takes the points above it down to itself.
         top = self.top(s)
         z = np.minimum(z, top)
-        d, gone, rough, own = self.field(s, z)
+        d, mark, rough, own = self.field(s, z)
+        gone = smooth((mark+.009)/.018)
         e = .009
         dx = (self.field(s+e, z)[0]-self.field(s-e, z)[0])/(2.*e)
         dz = (self.field(s, z+e)[0]-self.field(s, z-e)[0])/(2.*e)
@@ -204,15 +252,18 @@ class Wall:
             keep &= ~((mid[:, 0] > s0) & (mid[:, 0] < s1) & (mid[:, 1] > z0) & (mid[:, 1] < z1))
         flat = (z[q+1]-z[q] > 1e-4) | (z[q+m+1]-z[q+m] > 1e-4)
         q = q[keep & flat]
-        part = .25*(gone[q]+gone[q+1]+gone[q+m]+gone[q+m+1]) > .5
         coat_ = 'limewash' if self.sort == 'lime' else 'mudcoat'
-        for on, kind in ((~part, coat_), (part, 'mudbrick')):
-            r = q[on]
-            if not len(r):
+        f = np.concatenate([np.stack([q, q+m, q+m+1], 1), np.stack([q, q+m+1, q+1], 1)])
+        # The triangles are cut along the edge of what has fallen.
+        more = np.column_stack([p, n, tone, uv, s, z, mark])
+        more, f, pick = evenly.parted(more, f, np.zeros(len(f), int), 13, 1)
+        for k, kind in ((0, coat_), (1, 'mudbrick')):
+            own = f[pick == k]
+            if not len(own):
                 continue
-            f = np.concatenate([np.stack([r, r+m, r+m+1], 1), np.stack([r, r+m+1, r+1], 1)])
-            use, f = np.unique(f, return_inverse=True)
-            mesh.add(p[use], n[use], uv[use] if kind == 'mudcoat' else np.stack([s, z], 1)[use]+[0., 0.], tone[use], kind, f.reshape(-1, 3), .95)
+            use, own = np.unique(own, return_inverse=True)
+            v = more[use]
+            mesh.add(v[:, :3], unit(v[:, 3:6]), v[:, 9:11] if kind == 'mudcoat' else v[:, 11:13], v[:, 6:9], kind, own.reshape(-1, 3), .95)
         if back:
             self.crown(mesh, su, back)
         for hole in self.holes:
@@ -314,7 +365,7 @@ def bench(rng, long, deep, high):
     y = -.5*deep+.06*(1.-np.cos(turn))+np.maximum(run-front-bend, 0.)
     z = -.10+np.minimum(run, front)+.06*np.sin(turn)
     look = np.stack([0.*v, -np.cos(turn), np.sin(turn)], 1)
-    round_ = (1.-abs(u)**9)**(1./9.)
+    round_ = (1.-abs(u)**34)**(1./34.)
     x, _ = np.meshgrid(.5*long*u, v, indexing='ij')
     q = np.stack([x, np.broadcast_to(y, x.shape)*(.88+.12*round_[:, None])+.06*(1.-round_[:, None])*deep, np.broadcast_to(z, x.shape)-np.maximum(z, 0.)*.20*(1.-round_[:, None])], -1)
     p = q.reshape(-1, 3)+seed
@@ -335,11 +386,11 @@ def bench(rng, long, deep, high):
     mesh.add(q, normal, np.stack(np.broadcast_arrays(x, run[None]), -1), tone, 'mudcoat', f, .93-.25*sat)
     # Both ends, closed towards the wall.
     for end in (0, -1):
-        ring = q[end]
+        ring = np.vstack([q[end], q[end][-1]*[1., 1., 0.]-[0., 0., .10]])
         mid = np.array([ring[:, 0].mean(), ring[:, 1].mean()+.05, .5*high])
         k = len(ring)
         side = np.array([1. if end else -1., 0., 0.])
-        f = np.stack([np.arange(k-1), np.arange(1, k), np.full(k-1, k)], 1)
+        f = np.stack([np.arange(k), (np.arange(k)+1) % k, np.full(k, k)], 1)
         pts = np.vstack([ring, mid])
         if np.cross(pts[f[5, 1]]-pts[f[5, 0]], pts[f[5, 2]]-pts[f[5, 0]])@side < 0.:
             f = f[:, ::-1]

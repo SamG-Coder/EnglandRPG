@@ -1,5 +1,5 @@
 {
- "about": "People on the way from York to Loch Ness, see highlands-legs.json, and one on the way between Wharram and York. Simon Tait and Bethoc of Moulin belong to the story and stand in residents.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document.",
+ "about": "People on the way from York to Loch Ness, see highlands-legs.json, and one on the way between Wharram and York. Simon Tait and Bethoc of Moulin belong to the story and stand in residents.json. They have the same fields as those in assets/story/residents.json. The basis says E for evidence, R for reconstruction and C for something we decided. None of them stands in a document. Ten archers of the camp near Valladolid in 1367 are here as well (tools/camp/people.py).",
  "outsiders": [
   {
    "id": "gillecrist",
@@ -253,6 +253,196 @@
    "knows": "Where the path lies under the snow.",
    "speaks": "slowly, for he has had nobody to talk to since Sunday",
    "basis": "C. R somebody kept a fire on so long a way without a house, but whether the places called spittal were such houses is disputed"
+  },
+  {
+   "id": "camp-1",
+   "name": "Robert Thwing",
+   "called": "Robert Thwing",
+   "sex": "m",
+   "age": 34,
+   "from": "Thwing, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He has the flux and cannot get up. R for a name of that kind"
+  },
+  {
+   "id": "camp-2",
+   "name": "John Weverthorp",
+   "called": "John Weverthorp",
+   "sex": "m",
+   "age": 22,
+   "from": "Weaverthorpe, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He has the flux and cannot get up. R for a name of that kind"
+  },
+  {
+   "id": "camp-3",
+   "name": "Thomas Raynald",
+   "called": "Thomas Raynald",
+   "sex": "m",
+   "age": 41,
+   "from": "Sledmere, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He sits by the fire in the evening, and in the morning he packs. R for a name of that kind"
+  },
+  {
+   "id": "camp-4",
+   "name": "William Fyssher",
+   "called": "William Fyssher",
+   "sex": "m",
+   "age": 27,
+   "from": "Burton Fleming, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He sits by the fire in the evening, and in the morning he packs. R for a name of that kind"
+  },
+  {
+   "id": "camp-5",
+   "name": "Henry Sledmere",
+   "called": "Henry Sledmere",
+   "sex": "m",
+   "age": 45,
+   "from": "Sledmere, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He looks after the pot and the fire, by night as well. R for a name of that kind"
+  },
+  {
+   "id": "camp-6",
+   "name": "Roger Kirkeby",
+   "called": "Roger Kirkeby",
+   "sex": "m",
+   "age": 30,
+   "from": "Kirby Grindalythe, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He watches whoever fights for sport. R for a name of that kind"
+  },
+  {
+   "id": "camp-7",
+   "name": "Ralph Langtoft",
+   "called": "Ralph Langtoft",
+   "sex": "m",
+   "age": 24,
+   "from": "Langtoft, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He watches whoever fights for sport. R for a name of that kind"
+  },
+  {
+   "id": "camp-8",
+   "name": "Geoffrey Helperthorp",
+   "called": "Geoffrey Helperthorp",
+   "sex": "m",
+   "age": 33,
+   "from": "Helperthorpe, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He waits for his ten shillings. R for a name of that kind"
+  },
+  {
+   "id": "camp-9",
+   "name": "Simon Butterwyk",
+   "called": "Simon Butterwyk",
+   "sex": "m",
+   "age": 26,
+   "from": "Butterwick, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He waits for his ten shillings. R for a name of that kind"
+  },
+  {
+   "id": "camp-10",
+   "name": "Laurence Cowlam",
+   "called": "Laurence Cowlam",
+   "sex": "m",
+   "age": 38,
+   "from": "Cowlam, on the Yorkshire Wolds",
+   "house": null,
+   "work": [
+    "shoots with the bow for sixpence a day, when he is paid"
+   ],
+   "offices": [],
+   "reads": false,
+   "kin": {},
+   "wants": "to go home",
+   "knows": "What the clerk has in his box.",
+   "speaks": "little",
+   "basis": "C, invented. He waits for his ten shillings. R for a name of that kind"
   }
  ]
 }
