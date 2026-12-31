@@ -320,6 +320,17 @@ static TALKS: LazyLock<Vec<Talk>> = LazyLock::new(|| {
         "eggs",
         "wax",
         "on-the-seat",
+        "first-bout-after",
+        "market-agnes",
+        "market-home",
+        "market-palmer",
+        "market-road",
+        "market-seat",
+        "market-sell",
+        "market-sheet",
+        "market-wool",
+        "sixteen",
+        "thresh",
     ]
     .map(read)
     .into()

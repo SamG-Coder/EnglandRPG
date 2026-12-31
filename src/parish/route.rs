@@ -441,6 +441,13 @@ impl Parish {
         self.driven_by(who).is_some()
     }
 
+    /// He stands with his cart at the far end of his road and has time for a
+    /// word.
+    pub fn waits_with_his_cart(&self, who: &str) -> bool {
+        let stands = |it: &Haul| it.leg > 0 && !it.goes && it.gone == 0. && it.place() == self.place;
+        self.driven_by(who).is_some_and(stands)
+    }
+
     fn driven_by(&self, who: &str) -> Option<&Haul> {
         let mut all = self.hauls.iter().filter(|it| self.is_out(it));
         all.find(|it| it.route().driver == who)

@@ -82,6 +82,8 @@ struct There {
 #[serde(default, deny_unknown_fields)]
 struct Missed {
     sets: BTreeMap<String, String>,
+    /// Things that somebody has taken from him or for him meanwhile.
+    gives: BTreeMap<String, i32>,
     says: String,
 }
 
@@ -185,7 +187,7 @@ macro_rules! scenes {
     };
 }
 
-const FILES: &[(&str, &str)] = scenes!["work", "market"];
+const FILES: &[(&str, &str)] = scenes!["market", "threshing", "work"];
 /// Somebody else has a scene of his own for the tests.
 #[cfg(test)]
 const TRY: &[(&str, &str)] = &[("try", include_str!("scenes/try.json"))];
@@ -411,6 +413,7 @@ impl Parish {
                 continue;
             };
             self.sets(&missed.sets);
+            self.exchanges(&missed.gives);
             // Nobody hears that he has missed what he did not know of.
             if it.is_told(self) && !missed.says.is_empty() {
                 says.push(missed.says.as_str());

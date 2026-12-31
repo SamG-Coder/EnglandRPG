@@ -30,7 +30,7 @@ Talks and acts have their names in common. Once he has had a talk or done an act
 - `name` stands on his page and in the question how long he waits: *Until the manor court*. At most 28 letters.
 - `when` is the day and the hour at which he should be there. He can let the days go by until then. Without it the scene has no hour of its own. `until` is the last day on which he can still come, if it is another one.
 - `where` is a person or a point, `"at": [east, north]` in metres.
-- `over` are the talks and acts of which one ends the scene. If the day has gone by without it, `missed` happens once: what it sets, and the line that he reads.
+- `over` are the talks and acts of which one ends the scene. If the day has gone by without it, `missed` happens once: what it `sets` and `gives`, and the line that he reads if he knew of the scene.
 
 ## Who stands where
 

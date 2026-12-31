@@ -1032,7 +1032,9 @@ impl Speech {
         for talk in due {
             let gone = |who: &String| {
                 // Whoever drives today has no time for it until he is back.
-                !now.cast.contains(who) || now.parish.is_on_the_road(who)
+                let parish = &now.parish;
+                let drives = parish.is_on_the_road(who) && !parish.waits_with_his_cart(who);
+                !now.cast.contains(who) || drives
             };
             if talk.cast().any(gone) {
                 continue;
