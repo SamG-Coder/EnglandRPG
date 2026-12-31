@@ -1,168 +1,463 @@
 [
  {
   "kind": "boom",
-  "size": 0.25,
+  "size": 0.17,
   "file": "boom-1.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.25,
+  "size": 0.17,
   "file": "boom-2.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.33,
+  "size": 0.17,
   "file": "boom-3.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.33,
+  "size": 0.17,
   "file": "boom-4.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.42,
+  "size": 0.25,
   "file": "boom-5.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.42,
+  "size": 0.25,
   "file": "boom-6.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.5,
+  "size": 0.25,
   "file": "boom-7.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.5,
+  "size": 0.25,
   "file": "boom-8.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.5,
+  "size": 0.25,
   "file": "boom-9.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.58,
+  "size": 0.33,
   "file": "boom-10.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.67,
+  "size": 0.33,
   "file": "boom-11.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.67,
+  "size": 0.33,
   "file": "boom-12.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.67,
+  "size": 0.33,
   "file": "boom-13.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.75,
+  "size": 0.33,
   "file": "boom-14.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.83,
+  "size": 0.42,
   "file": "boom-15.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.83,
+  "size": 0.42,
   "file": "boom-16.ogg"
  },
  {
   "kind": "boom",
-  "size": 0.83,
+  "size": 0.42,
   "file": "boom-17.ogg"
  },
  {
   "kind": "boom",
-  "size": 1.0,
+  "size": 0.42,
   "file": "boom-18.ogg"
  },
  {
   "kind": "boom",
-  "size": 1.0,
+  "size": 0.42,
   "file": "boom-19.ogg"
  },
  {
   "kind": "boom",
-  "size": 1.0,
+  "size": 0.42,
   "file": "boom-20.ogg"
  },
  {
+  "kind": "boom",
+  "size": 0.5,
+  "file": "boom-21.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.5,
+  "file": "boom-22.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.5,
+  "file": "boom-23.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.5,
+  "file": "boom-24.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.5,
+  "file": "boom-25.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.5,
+  "file": "boom-26.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.58,
+  "file": "boom-27.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.58,
+  "file": "boom-28.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.58,
+  "file": "boom-29.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.58,
+  "file": "boom-30.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.67,
+  "file": "boom-31.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.67,
+  "file": "boom-32.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.67,
+  "file": "boom-33.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.67,
+  "file": "boom-34.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.67,
+  "file": "boom-35.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.67,
+  "file": "boom-36.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.75,
+  "file": "boom-37.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.75,
+  "file": "boom-38.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.75,
+  "file": "boom-39.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.83,
+  "file": "boom-40.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.83,
+  "file": "boom-41.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.83,
+  "file": "boom-42.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.83,
+  "file": "boom-43.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.83,
+  "file": "boom-44.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 0.83,
+  "file": "boom-45.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 1.0,
+  "file": "boom-46.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 1.0,
+  "file": "boom-47.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 1.0,
+  "file": "boom-48.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 1.0,
+  "file": "boom-49.ogg"
+ },
+ {
+  "kind": "boom",
+  "size": 1.0,
+  "file": "boom-50.ogg"
+ },
+ {
   "kind": "report",
-  "size": 0.35,
+  "size": 0.55,
   "file": "report-1.ogg"
  },
  {
   "kind": "report",
-  "size": 0.47,
+  "size": 0.61,
   "file": "report-2.ogg"
  },
  {
   "kind": "report",
-  "size": 0.59,
+  "size": 0.67,
   "file": "report-3.ogg"
  },
  {
   "kind": "report",
-  "size": 0.71,
+  "size": 0.73,
   "file": "report-4.ogg"
  },
  {
   "kind": "report",
-  "size": 0.83,
+  "size": 0.79,
   "file": "report-5.ogg"
  },
  {
+  "kind": "report",
+  "size": 0.85,
+  "file": "report-6.ogg"
+ },
+ {
+  "kind": "report",
+  "size": 0.91,
+  "file": "report-7.ogg"
+ },
+ {
+  "kind": "report",
+  "size": 0.97,
+  "file": "report-8.ogg"
+ },
+ {
   "kind": "lift",
-  "size": 0.25,
+  "size": 0.08,
   "file": "lift-1.ogg"
  },
  {
   "kind": "lift",
-  "size": 0.33,
+  "size": 0.08,
   "file": "lift-2.ogg"
  },
  {
   "kind": "lift",
-  "size": 0.42,
+  "size": 0.08,
   "file": "lift-3.ogg"
  },
  {
   "kind": "lift",
-  "size": 0.5,
+  "size": 0.08,
   "file": "lift-4.ogg"
  },
  {
   "kind": "lift",
-  "size": 0.67,
+  "size": 0.25,
   "file": "lift-5.ogg"
  },
  {
   "kind": "lift",
-  "size": 0.67,
+  "size": 0.25,
   "file": "lift-6.ogg"
  },
  {
   "kind": "lift",
-  "size": 0.83,
+  "size": 0.25,
   "file": "lift-7.ogg"
  },
  {
   "kind": "lift",
-  "size": 1.0,
+  "size": 0.25,
   "file": "lift-8.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.25,
+  "file": "lift-9.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.25,
+  "file": "lift-10.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.25,
+  "file": "lift-11.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-12.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-13.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-14.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-15.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-16.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-17.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.33,
+  "file": "lift-18.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.42,
+  "file": "lift-19.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.42,
+  "file": "lift-20.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.42,
+  "file": "lift-21.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.5,
+  "file": "lift-22.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.5,
+  "file": "lift-23.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.5,
+  "file": "lift-24.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.5,
+  "file": "lift-25.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.67,
+  "file": "lift-26.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.67,
+  "file": "lift-27.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.67,
+  "file": "lift-28.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.67,
+  "file": "lift-29.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.83,
+  "file": "lift-30.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.83,
+  "file": "lift-31.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 0.83,
+  "file": "lift-32.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 1.0,
+  "file": "lift-33.ogg"
+ },
+ {
+  "kind": "lift",
+  "size": 1.0,
+  "file": "lift-34.ogg"
  },
  {
   "kind": "tail",
@@ -186,18 +481,13 @@
  },
  {
   "kind": "tail",
-  "size": 0.3,
+  "size": 0.5,
   "file": "tail-5.ogg"
  },
  {
   "kind": "tail",
-  "size": 0.45,
+  "size": 0.35,
   "file": "tail-6.ogg"
- },
- {
-  "kind": "tail",
-  "size": 0.2,
-  "file": "tail-7.ogg"
  },
  {
   "kind": "crackle",
@@ -248,21 +538,6 @@
   "kind": "sizzle",
   "size": 0.6,
   "file": "sizzle-4.ogg"
- },
- {
-  "kind": "whistle",
-  "size": 0.4,
-  "file": "whistle-1.ogg"
- },
- {
-  "kind": "whistle",
-  "size": 0.5,
-  "file": "whistle-2.ogg"
- },
- {
-  "kind": "whistle",
-  "size": 0.6,
-  "file": "whistle-3.ogg"
  },
  {
   "kind": "fountain",
