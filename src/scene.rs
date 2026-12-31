@@ -43,9 +43,10 @@ pub(crate) const AT_FIRST: Rooms = {
     rooms
 };
 /// A picture remembers what a surface mirrored by the number of that part.
-/// mirrorKey() in shaders/frame.glsl can tell 7167 of them apart. A crowd of a
-/// hundred has about 3500, and a city 1400.
-const PARTS: usize = 7000;
+/// mirrorKey() in shaders/frame.glsl can tell so many of them apart and no more.
+/// York with its crowd, whoever comes along the road and all small things has
+/// about 7010.
+const PARTS: usize = 7167;
 /// Words of all the maps that belong to a place.
 pub(crate) const MAP_WORDS: usize = 128 * 1024 * 1024;
 /// The leaves of the south house, the third croft and the north house. They
