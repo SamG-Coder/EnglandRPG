@@ -125,6 +125,8 @@ bool live(){return frame.mode.x!=0u;}
 // Set outside the living village, so that the card never sees the hours there
 // and rounds as before. The passes of DLSS do not get it and test instead.
 layout(constant_id=6) const uint fixedSun=0u;
+// The colour in which a flame goes from radiance.glsl to display.glsl.
+const vec3 FIRE_MARK=vec3(1.,.7,0.);
 bool byHour(){return fixedSun==0u && frame.night.x>0.;}
 const uint GLASS=0x10000u;
 const uint LAMP=0x20000u;
