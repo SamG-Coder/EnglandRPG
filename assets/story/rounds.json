@@ -468,20 +468,582 @@
  "camp": {
   "places": [
    {
-    "id": "camp-street",
+    "id": "camp-sick",
     "at": [
-     0.8,
-     -8.0
+     2.693,
+     -12.717
     ],
     "faces": [
-     0,
-     1
+     -0.999,
+     0.051
+    ],
+    "does": "sleep",
+    "others": [
+     [
+      [
+       2.393,
+       -19.984
+      ],
+      [
+       -0.999,
+       -0.051
+      ]
+     ]
+    ],
+    "basis": "C, two of those who cannot march"
+   },
+   {
+    "id": "camp-straw",
+    "at": [
+     -1.89,
+     -23.6
+    ],
+    "faces": [
+     1.0,
+     -0.0
+    ],
+    "does": "sleep",
+    "others": [
+     [
+      [
+       2.288,
+       -21.885
+      ],
+      [
+       -0.999,
+       -0.053
+      ]
+     ],
+     [
+      [
+       2.738,
+       -10.715
+      ],
+      [
+       -0.999,
+       0.053
+      ]
+     ],
+     [
+      [
+       -1.39,
+       -8.952
+      ],
+      [
+       1.0,
+       -0.003
+      ]
+     ],
+     [
+      [
+       -1.76,
+       -26.049
+      ],
+      [
+       1.0,
+       0.001
+      ]
+     ],
+     [
+      [
+       2.09,
+       -23.951
+      ],
+      [
+       -1.0,
+       -0.002
+      ]
+     ],
+     [
+      [
+       -1.338,
+       -6.617
+      ],
+      [
+       0.999,
+       0.05
+      ]
+     ]
+    ],
+    "basis": "C, straw along the walls"
+   },
+   {
+    "id": "camp-fire",
+    "at": [
+     0.625,
+     -12.767
+    ],
+    "faces": [
+     0.785,
+     -0.62
+    ],
+    "does": "rest",
+    "others": [
+     [
+      [
+       2.078,
+       -13.93
+      ],
+      [
+       -0.777,
+       0.629
+      ]
+     ]
+    ],
+    "basis": "C"
+   },
+   {
+    "id": "camp-bout",
+    "at": [
+     3.446,
+     3.627
+    ],
+    "faces": [
+     -0.87,
+     -0.493
+    ],
+    "does": "rest",
+    "others": [
+     [
+      [
+       3.256,
+       4.849
+      ],
+      [
+       -0.696,
+       -0.718
+      ]
+     ],
+     [
+      [
+       -2.091,
+       -0.365
+      ],
+      [
+       0.74,
+       0.673
+      ]
+     ],
+     [
+      [
+       -2.277,
+       5.13
+      ],
+      [
+       0.638,
+       -0.77
+      ]
+     ]
+    ],
+    "basis": "C, where they can see the two who fight"
+   },
+   {
+    "id": "camp-bench",
+    "at": [
+     -3.03,
+     1.399
+    ],
+    "faces": [
+     0.999,
+     0.05
+    ],
+    "does": "rest",
+    "others": [
+     [
+      [
+       -3.071,
+       2.239
+      ],
+      [
+       0.999,
+       0.05
+      ]
+     ]
+    ],
+    "basis": "C, where they can see the two who fight"
+   },
+   {
+    "id": "camp-bed-side",
+    "at": [
+     -2.657,
+     -20.022
+    ],
+    "faces": [
+     1.0,
+     -0.03
+    ],
+    "does": "rest",
+    "basis": "C"
+   },
+   {
+    "id": "camp-with-blades",
+    "at": [
+     0.25,
+     3.5
+    ],
+    "faces": [
+     0.02,
+     -1.0
     ],
     "does": "work",
-    "basis": "C, the middle of the street where the archers lie. Whoever is there goes where the scene sends him"
+    "basis": "C"
+   },
+   {
+    "id": "camp-road",
+    "at": [
+     18.0,
+     38.0
+    ],
+    "faces": [
+     -0.89,
+     -0.45
+    ],
+    "does": "work",
+    "basis": "C, on the road out of the village"
+   },
+   {
+    "id": "camp-pot",
+    "at": [
+     2.0,
+     -12.0
+    ],
+    "faces": [
+     -0.47,
+     -0.88
+    ],
+    "does": "work",
+    "basis": "C"
+   },
+   {
+    "id": "camp-pay",
+    "at": [
+     2.25,
+     -4.25
+    ],
+    "faces": [
+     0.85,
+     0.53
+    ],
+    "does": "work",
+    "others": [
+     [
+      [
+       1.75,
+       -5.0
+      ],
+      [
+       0.78,
+       0.62
+      ]
+     ],
+     [
+      [
+       1.5,
+       -6.0
+      ],
+      [
+       0.68,
+       0.73
+      ]
+     ]
+    ],
+    "basis": "C, before the cloth of the clerk"
+   },
+   {
+    "id": "camp-pack",
+    "at": [
+     -1.5,
+     -24.0
+    ],
+    "faces": [
+     -0.87,
+     -0.5
+    ],
+    "does": "work",
+    "others": [
+     [
+      [
+       2.0,
+       -22.5
+      ],
+      [
+       0.96,
+       -0.29
+      ]
+     ],
+     [
+      [
+       2.0,
+       -15.0
+      ],
+      [
+       0.98,
+       0.2
+      ]
+     ],
+     [
+      [
+       -1.25,
+       -9.75
+      ],
+      [
+       -0.89,
+       -0.46
+      ]
+     ],
+     [
+      [
+       2.25,
+       -11.0
+      ],
+      [
+       0.92,
+       -0.38
+      ]
+     ],
+     [
+      [
+       2.0,
+       -17.5
+      ],
+      [
+       0.93,
+       0.36
+      ]
+     ],
+     [
+      [
+       -1.25,
+       -14.5
+      ],
+      [
+       -0.93,
+       -0.37
+      ]
+     ],
+     [
+      [
+       -1.0,
+       -7.5
+      ],
+      [
+       -0.97,
+       -0.22
+      ]
+     ]
+    ],
+    "basis": "C, beside what they have to carry"
    }
   ],
-  "days": [],
-  "rounds": []
+  "days": [
+   {
+    "id": "camp-sick",
+    "basis": "C, he has the flux and cannot get up",
+    "legs": [
+     {
+      "from": 0.0,
+      "to": "camp-sick"
+     },
+     {
+      "from": 6.0,
+      "to": "camp-sick"
+     }
+    ]
+   },
+   {
+    "id": "camp-fire",
+    "basis": "C, he sits by the fire in the evening, and in the morning he packs",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-pack"
+     },
+     {
+      "from": 4.0,
+      "to": "camp-fire"
+     },
+     {
+      "from": 13.1,
+      "to": "camp-straw"
+     }
+    ]
+   },
+   {
+    "id": "camp-cook",
+    "basis": "C, he looks after the pot and the fire, by night as well",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-pack"
+     },
+     {
+      "from": 3.5,
+      "to": "camp-pot"
+     },
+     {
+      "from": 13.4,
+      "to": "camp-pot"
+     }
+    ]
+   },
+   {
+    "id": "camp-watch",
+    "basis": "C, he watches whoever fights for sport",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-pack"
+     },
+     {
+      "from": 9.5,
+      "to": "camp-bout"
+     },
+     {
+      "from": 13.0,
+      "to": "camp-straw"
+     }
+    ]
+   },
+   {
+    "id": "camp-pay",
+    "basis": "C, he waits for his ten shillings",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-pack"
+     },
+     {
+      "from": 9.8,
+      "to": "camp-pay"
+     },
+     {
+      "from": 13.2,
+      "to": "camp-straw"
+     }
+    ]
+   },
+   {
+    "id": "camp-stephen",
+    "basis": "C, he waits for the order to march, and in the evening he bets on whoever fights",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-road"
+     },
+     {
+      "from": 6.0,
+      "to": "camp-bench"
+     }
+    ]
+   },
+   {
+    "id": "camp-john-dune",
+    "basis": "C, he packs, and in the evening he bets against Stephen",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-pack"
+     },
+     {
+      "from": 6.0,
+      "to": "camp-bench"
+     }
+    ]
+   },
+   {
+    "id": "camp-adam",
+    "basis": "C, he is ill in the morning",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-bed-side"
+     },
+     {
+      "from": 6.0,
+      "to": "camp-with-blades"
+     }
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "who": "camp-1",
+    "work": "camp-sick",
+    "rest": "camp-sick",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-2",
+    "work": "camp-sick",
+    "rest": "camp-sick",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-3",
+    "work": "camp-fire",
+    "rest": "camp-fire",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-4",
+    "work": "camp-fire",
+    "rest": "camp-fire",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-5",
+    "work": "camp-cook",
+    "rest": "camp-cook",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-6",
+    "work": "camp-watch",
+    "rest": "camp-watch",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-7",
+    "work": "camp-watch",
+    "rest": "camp-watch",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-8",
+    "work": "camp-pay",
+    "rest": "camp-pay",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-9",
+    "work": "camp-pay",
+    "rest": "camp-pay",
+    "lodges": "camp"
+   },
+   {
+    "who": "camp-10",
+    "work": "camp-pay",
+    "rest": "camp-pay",
+    "lodges": "camp"
+   },
+   {
+    "who": "stephen",
+    "work": "camp-stephen",
+    "rest": "camp-stephen",
+    "lodges": "camp"
+   },
+   {
+    "who": "john-dune",
+    "work": "camp-john-dune",
+    "rest": "camp-john-dune",
+    "lodges": "camp"
+   },
+   {
+    "who": "adam",
+    "work": "camp-adam",
+    "rest": "camp-adam",
+    "lodges": "camp"
+   }
+  ]
  }
 }

@@ -55,7 +55,7 @@ turned.SHADES.update({'eryngo': (.215, .185, .105), 'brome': (.330, .255, .120),
 HOUSES = {
     'south west': ((-5.7, -35.6), (-3.6, -27.4), 6.6, 2.62, 'coat', .22, [('door', 5.2, 1.02, 0., 1.92), ('window', 2.2, .46, 1.25, 1.72)]),
     'second': ((-3.1, -14.2), (-2.75, -3.6), 6.8, 2.78, 'coat', .34, [('door', 3.0, 1.06, 0., 1.95), ('window', 6.6, .50, 1.22, 1.74), ('window', 9.2, .34, 1.62, 1.94)]),
-    'limed': ((-3.35, -3.3), (-3.85, 6.5), 7.2, 3.02, 'lime', .12, [('door', 6.4, 1.12, 0., 2.02), ('window', 2.6, .52, 1.20, 1.80)]),
+    'limed': ((-3.35, -3.3), (-3.65, 2.6), 7.2, 3.02, 'lime', .12, [('door', 2.1, 1.12, 0., 2.02), ('window', 4.4, .52, 1.20, 1.80)]),
     'fourth': ((-3.9, 13.5), (-3.05, 23.5), 6.4, 2.58, 'coat', .26, [('door', 2.4, 1.00, 0., 1.90), ('window', 5.4, .44, 1.30, 1.74)]),
     'last': ((-2.75, 24.1), (3.0, 34.4), 7.0, 3.95, 'coat', .20, [('gate', 7.7, 2.3, 0., 2.45), ('door', 2.7, 1.10, 0., 2.0), ('window', 2.7, .50, 2.75, 3.32), ('window', 7.4, .50, 2.85, 3.38)]),
     'corner': ((10.3, 30.6), (5.7, 24.5), 6.2, 2.74, 'lime', .18, [('door', 4.9, 1.04, 0., 1.94), ('window', 2.0, .46, 1.28, 1.76)]),
@@ -69,7 +69,10 @@ HOUSES = {
 #: lie on top, and a gate (metres along, how wide).
 WALLS = [
     ((-3.5, -27.2), (-3.12, -14.4), 2.25, .52, False, (11.0, 2.3)),
-    ((-3.92, 6.7), (-3.95, 13.3), 2.35, .50, True, None),
+    ((-3.80, 6.9), (-3.95, 13.3), 2.35, .50, True, None),
+    # A lane goes out to the fields here. The low sun comes in through it on summer evenings.
+    ((-15.5, 10.6), (-3.75, 6.75), 2.15, .50, False, None),
+    ((-11.0, 2.3), (-16.5, 4.1), 1.95, .48, False, None),
     ((-26., -43.2), (-5.9, -35.8), 2.10, .50, False, None),
     ((3.35, 34.9), (14.5, 42.0), 2.30, .50, True, None),
     ((14.5, 42.0), (30.5, 46.6), 2.05, .48, False, None),
@@ -97,7 +100,8 @@ class Camp(urquhart.Place):
     def __init__(self, folder):
         super().__init__(folder)
         self.stands = Camp.stands
-        self.hips = []
+        # small boxes that are solid just as they are
+        self.small = []
 
     def lie(self):
         land = plain.Plain()
@@ -347,16 +351,17 @@ class Camp(urquhart.Place):
         z = float(self.land.height(x-1.40, y-1.62))
         self.hang((x-1.28, y-1.60, z+1.86), (0., 1.))
         # Beds along the walls, their heads all one way or the other.
-        dyes = [[.105, .078, .055], [.17, .115, .070], [.175, .165, .145], [.070, .100, .155], [.235, .150, .090], [.30, .255, .185]]
+        dyes = [[.150, .135, .115], [.125, .090, .060], [.235, .200, .150], [.112, .124, .136], [.170, .125, .080], [.190, .175, .150]]
         beds = [(-2.55, -23.65, 1, 'spread'), (-2.45, -21.6, 0, 'slept'), (-2.45, -18.3, 1, 'slept'), (-2.42, -26.0, 0, 'spread'),
-                (3.05, -19.9, 0, 'spread'), (2.95, -21.9, 1, 'slept'), (2.75, -23.9, 0, 'bare'), (3.35, -12.8, 1, 'spread'), (3.40, -10.7, 0, 'slept'), (-2.05, -9.0, 1, 'spread'), (-2.0, -6.6, 0, 'bare')]
+                (3.05, -19.9, 0, 'spread'), (2.95, -21.9, 1, 'spread'), (2.75, -23.9, 0, 'bare'), (3.35, -12.8, 1, 'spread'), (3.40, -10.7, 0, 'slept'), (-2.05, -9.0, 1, 'slept'), (-2.0, -6.6, 0, 'bare')]
         for k, (bx, by, turn, state) in enumerate(beds):
             way = np.array([.06*np.sin(k*2.1), 1. if turn else -1.])
             west = bx < 0.
-            kind = f'Bed {state} {k % (4 if state != "bare" else 1)}'
+            kind = f'Bed {state} {k % 6}' if state != 'bare' else 'Bed bare'
             dye = dyes[k % len(dyes)]
             # The wall lies to the left of somebody who looks along the bed, or to its right.
             put(kind, lambda dye=dye, state=state, kind=kind: quarters.bed(self.own(kind), dye, state), (bx, by), way if west == bool(turn) else way)
+            self.lies(k+1, np.array([bx, by]), way, west)
             put(f'Strewn {k % 3}', lambda k=k: quarters.strewn(self.own('strewn', k % 3)), (bx+(.75 if west else -.75), by), way)
         packs = [(-2.95, -24.8, 0), (-2.98, -22.75, 1), (-2.90, -19.15, 2), (3.45, -20.9, 1), (3.35, -22.9, 0), (3.72, -11.7, 2), (-2.30, -7.8, 0), (-2.35, -10.3, 1), (3.1, -24.9, 2)]
         for k, (px, py, n) in enumerate(packs):
@@ -381,9 +386,11 @@ class Camp(urquhart.Place):
         bx, by = SPOTS['bout']
         for k, q in enumerate(((fx-.95, fy+.75), (fx+1.05, fy-.85), (bx-2.75, by-2.5), (bx+3.35, by+1.9), (bx+3.10, by+3.2), (bx-2.9, by+3.5))):
             put(f'Block {k % 3}', lambda k=k: tackle.block(self.own('block', k % 3), (.36, .30, .42)[k % 3], (.16, .19, .15)[k % 3]), q, (np.cos(k), np.sin(k)))
-            solid.append(city_ground.rectangle(q, (1., 0.), (.15, .15)))
+            self.small.append([q[0]-.08, q[1]-.08, q[0]+.08, q[1]+.08])
+            look = np.array([fx, fy] if k < 2 else [bx, by])-q
+            self.sits(f'seat-on-a-block-{k+1}', f'Block {k % 3}', np.array(q)-.02*kit.unit(look), look, (.36, .30, .42)[k % 3], .13)
         put('Bench', lambda: made.form(self.own('bench'), 1.75, .42, .27), (bx-3.82, by-.1), (-.05, 1.))
-        solid.append(city_ground.rectangle((bx-3.82, by-.1), (-.05, 1.), (.88, .14)))
+        self.small.append([bx-3.95, by-1.0, bx-3.80, by+.80])
         for n, along in ((1, -.42), (2, .42)):
             self.sits(f'seat-on-the-bench-{n}', 'Bench', np.array([bx-3.82-.05*along, by-.1+along]), np.array([1., .05]), .42, .10)
         put('Cask', lambda: street.cask(self.own('cask')), (3.45, -8.9), (1., 0.), .86)
@@ -397,11 +404,14 @@ class Camp(urquhart.Place):
             self.hurdle(np.array(q), (.45, -.89))
             solid.append(city_ground.rectangle(q, (.45, -.89), (.95, .10)))
         self.clutter(rng)
+        for q in ((-12.9, 5.5), (-12.3, 7.2)):
+            self.hurdle(np.array(q), (.31, .95))
+            solid.append(city_ground.rectangle(q, (.31, .95), (.95, .10)))
         self.sherds(rng)
 
     def clutter(self, rng):
         """What belongs to the houses: water jars, firewood, baskets, a ladder and a broom."""
-        for k, (x, y, size) in enumerate(((5.75, 15.7, .150), (6.05, 15.25, .128), (5.45, 15.35, .112), (8.3, 17.9, .140), (-2.62, -12.0, .135), (-2.60, -11.55, .110), (-3.3, 4.55, .140), (4.2, 5.7, .150), (4.2, 5.2, .118),
+        for k, (x, y, size) in enumerate(((5.75, 15.7, .150), (6.05, 15.25, .128), (5.45, 15.35, .112), (8.3, 17.9, .140), (-2.62, -12.0, .135), (-2.60, -11.55, .110), (-3.35, -2.55, .140), (4.2, 5.7, .150), (4.2, 5.2, .118),
                                                   (-2.95, 16.9, .130), (.2, 29.9, .145), (.42, 30.3, .115), (11.1, 14.8, .150), (-6.6, -39.6, .14), (2.2, -30.6, .13))):
             self.put(f'Jar {k % 4}', lambda k=k: quarters.jar(self.own('jar', k % 4), .13), (x, y), (np.cos(1.7*k), np.sin(1.7*k)), size/.13)
         for k, (x, y, way) in enumerate(((-3.45, 11.6, (0., 1.)), (6.15, .5, (0., 1.)), (10.9, 20.6, (.03, 1.)), (3.0, -28.5, (-.05, 1.)))):
@@ -413,20 +423,57 @@ class Camp(urquhart.Place):
             z = float(self.land.height(x+side*.6, y))
             self.prototype('Ladder', lambda: made.ladder(self.own('ladder'), (0., -.62, 0.), (0., -.06, 2.75)))
             self.patches['Ladder'].append([x, y, z, float(np.arctan2(0., -side)+.5*np.pi)*1., 1., 0., 0.])
+        # What they have washed hangs between two poles near the well, and cloaks hang on pegs in the wall.
+        self.put('Washing', lambda: quarters.washing(self.own('washing')), (8.6, 13.6), (.97, .24), tilt=False)
+        for k, (x, y, along) in enumerate(((-3.27, -22.9, 1.), (-3.05, -15.0, 1.), (3.93, -12.2, -1.), (3.93, -19.0, -1.))):
+            z = float(self.land.height(x, y))+1.62
+            self.prototype(f'Cloak {k % 3}', lambda k=k: self.cloak(k % 3))
+            self.patches[f'Cloak {k % 3}'].append([x, y, z, along*.5*np.pi, 1., 0., 0.])
+        for x, y, side in ((-3.18, -20.95, 1.), (-3.16, -20.80, 1.), (3.80, -21.2, -1.)):
+            z = float(self.land.height(x+side*.3, y))
+            self.prototype('Crutch', lambda: quarters.leant(quarters.crutch(self.own('crutch')), (0., 0., 0.), (0., -.26, 1.2)))
+            self.patches['Crutch'].append([x+side*.30, y, z, float(np.arctan2(0., -side)+.5*np.pi), 1., 0., 0.])
+        fx, fy = SPOTS['fire']
+        for x, y, a in ((fx-.48, fy+.40, .4), (fx-.08, fy-.88, 2.1)):
+            self.put('Spoon', lambda: wares.spoon(self.own('spoon')), (x, y), (np.cos(a), np.sin(a)), lift=.012)
+        # Horses stood here yesterday, and nobody has swept.
+        for k, (x, y) in enumerate(((1.7, -5.8), (-.6, 8.9), (2.1, 9.8), (.8, 21.2), (3.4, 26.3), (8.8, 35.4), (14.2, 38.6), (.2, -26.4), (-3.4, -33.4), (-7.6, 5.4), (4.7, 21.9), (6.0, 31.7))):
+            self.put(f'Dung {k % 3}', lambda k=k: street.dung(self.own('dung', k % 3), False), (x, y), (np.cos(3.*k), np.sin(3.*k)), .72+.05*(k % 5))
         for x, y in ((-1.2, 25.9), (4.15, 11.2)):
             self.put('Straw heap', lambda: quarters.strewn(self.own('straw heap'), 1.1, .9), (x, y), (1., .3))
+
+    def cloak(self, n):
+        """One on its peg. The wall is behind it at positive y."""
+        rng = self.own('cloak', n)
+        mesh = wares.cloak(rng, (1.10, 1.22, .98)[n], .44, ([.120, .105, .088], [.155, .098, .058], [.104, .110, .114])[n], hood=n != 1)
+        made.leg(mesh, [0., .07, -.01], [0., -.075, .018], .011, adobe.GREY, rng, around=8)
+        return mesh
+
+    def lies(self, n, middle, way, west, long=1.86):
+        """Somebody can lie on this straw: his head is where the bundle is."""
+        way = kit.unit(way)
+        front = np.array([-way[1], way[0]])
+        front = front if (front[0] > 0.) == west else -front
+        z = float(self.land.height(*middle))+.155
+        hips, at = middle+way*.05, middle+way*.05+front*.30
+        flat = lambda q: [round(float(v), 4) for v in q]
+        self.seats.append(dict(id=f'camp-bed-{n}', house='camp', part=f'Straw {n}', sort='bed', at=[*flat(at), round(z, 4)], front=flat(front), edge=.12, feet=flat(at+front*.36),
+                               sword=[flat(at+front*.50+way*.40), flat(at+front*.95+way*.90)], bed=dict(hips=[*flat(hips), round(z+.012, 4)], head=flat(-way), pillow=round(z+.085, 4), heels=[round(z-.045, 4), round(z-.050, 4)])))
 
     def poyo(self, name, a, b, s, long=1.30, deep=.44, high=.43):
         """A low bench before a wall, and where one sits on it."""
         a, b = np.array(a, float), np.array(b, float)
         d = kit.unit(b-a)
         out = np.array([d[1], -d[0]])
-        at = a+d*s+out*(.5*deep-.03)
+        at = a+d*s+out*(.5*deep-.07)
         hips = at+out*(.5*deep-.15)
         # So high above the ground where his feet stand, and not above what lies along the wall.
         z = float(self.land.height(*(hips+out*.37)))
         self.part(f'Bench | {name}', adobe.bench(self.own(name), long, deep, high).placed((*at, z), d))
-        self.solid.append(city_ground.rectangle(at, d, (.5*long, .5*deep)))
+        # He has to come close enough to sit down, so only the half at the wall is solid.
+        for t in np.linspace(-.5*long+.08, .5*long-.08, 8):
+            q = at+d*t-out*.12
+            self.small.append([*(q-.08), *(q+.08)])
         self.sits(name, f'Bench | {name}', hips, out, high-.012, .15)
 
     def sits(self, name, part, hips, out, high, edge):
@@ -446,18 +493,20 @@ class Camp(urquhart.Place):
 
     def leaning(self, rng):
         """Bows in their bags and arrows in theirs, leant against the walls."""
-        for k, (x, y, out, many) in enumerate(((-3.02, -22.5, 1., 1), (-3.02, -22.2, 1., 1), (-3.02, -21.0, 1., 1), (-3.02, -18.2, 1., 2), (-2.98, -17.9, 1., 1), (3.42, -20.4, -1., 1), (3.38, -21.1, -1., 2), (3.92, -11.5, -1., 1),
-                                               (3.92, -11.2, -1., 1), (-2.68, -8.1, 1., 1), (-2.66, -7.7, 1., 1))):
+        stacks = [(-3.41, -25.15, 1.), (3.97, -17.55, -1.)]
+        for k in range(11):
+            x, y, out = stacks[0 if k < 7 else 1]
+            y += .115*(k if k < 7 else k-7)
             z = float(self.land.height(x+out*.42, y))
-            foot = np.array([x+out*rng.uniform(.36, .50), y+rng.normal(0., .05), z])
-            head = np.array([x+out*.055, y+rng.normal(0., .16), z+1.86])
+            foot = np.array([x+out*rng.uniform(.34, .56), y+rng.normal(0., .06), z])
+            head = np.array([x+out*.055, y+rng.normal(0., .10), z+1.86])
             n = k % 4
             name = f'Bow bag {n}'
             # All of them lean by the same angle, and the turn makes the rest.
             self.prototype(name, lambda n=n: quarters.leant(quarters.bow_bag(self.own('bow', n), 2 if n == 3 else 1), (0., 0., 0.), (0., -.40, 1.86)))
             way = head[:2]-foot[:2]
             self.patches[name].append([*foot, float(np.arctan2(way[1], way[0])+.5*np.pi), 1., 0., 0.])
-        for k, (x, y, out) in enumerate(((-3.0, -23.5, 1.), (3.40, -21.8, -1.), (3.9, -12.1, -1.), (-2.66, -8.6, 1.))):
+        for k, (x, y, out) in enumerate(((-3.39, -24.20, 1.), (-3.39, -23.95, 1.), (3.99, -16.95, -1.), (3.99, -16.7, -1.))):
             z = float(self.land.height(x+out*.2, y))
             name = f'Arrow bag {k % 2}'
             self.prototype(name, lambda k=k: quarters.leant(tackle.arrows(self.own('arrows', k % 2)), (0., 0., 0.), (0., -.20, .74)))
@@ -509,7 +558,7 @@ class Camp(urquhart.Place):
         road[on] = abs(off)
         much = patch*np.where(foot < .55, .62, .14)*(foot > .10)*(beds > 1.7)*(road > 2.7)*np.where(foot < .75, 1., .10)
         on = dice(i, j, 3404) < much
-        kind = choose(({'eryngo': .17, 'mallow': .24, 'fennel': .035, 'mullein': .03, 'brome': .42, 'chicory': .07}, ), (1.+0.*x, ), dice(i, j, 3405))
+        kind = choose(({'mallow': .30, 'brome': .70}, ), (1.+0.*x, ), dice(i, j, 3405))
         add(kind[on], x[on], y[on], .62+.62*dice(i, j, 3406)[on], 6.28*dice(i, j, 3407)[on])
         # Dry grass, thick where the earth is not trodden.
         for cell, most, salt in ((.24, 9., 3411), (.42, 30., 3421)):
@@ -523,7 +572,8 @@ class Camp(urquhart.Place):
         # Holm oaks stand alone in the fields, as they do there to this day.
         x, y, i, j = spots(34., (-420., 420., -420., 420.), 3431)
         far = np.hypot(x, y)
-        on = (dice(i, j, 3432) < .30) & (far > 85.) & (land.inside(x, y) < -30.)
+        # None stands where the evening sun comes in.
+        on = (dice(i, j, 3432) < .30) & (far > 85.) & (land.inside(x, y) < -30.) & (abs(np.arctan2(y-2., .4-x)-.32) > .16)
         add(np.where(dice(i, j, 3433)[on] < .5, 'holm-oak', 'holm-oak-old'), x[on], y[on], .75+.45*dice(i, j, 3434)[on], 6.28*dice(i, j, 3435)[on], .10)
         plants = tuple(np.concatenate(q) for q in zip(*rows))
         self.plants = wood.sized(wildwood.rows(land, plants))
@@ -545,7 +595,12 @@ class Camp(urquhart.Place):
         kinds, sx, sy, size = self.tall[:4]
         half = .86*size*np.array([wildwood.STEMS[k] for k in kinds])
         on = (sx > lo[0]+1.) & (sx < hi[0]-1.) & (sy > lo[1]+1.) & (sy < hi[1]-1.)
-        boxes = np.concatenate([boxes, np.stack([sx-half, sy-half, sx+half, sy+half], 1)[on]])
+        boxes = np.concatenate([boxes, np.stack([sx-half, sy-half, sx+half, sy+half], 1)[on], np.array(self.small)])
+        for q in self.seats:
+            x_, y_ = q['feet']
+            far = np.hypot(np.maximum(np.maximum(boxes[:, 0]-x_, x_-boxes[:, 2]), 0.), np.maximum(np.maximum(boxes[:, 1]-y_, y_-boxes[:, 3]), 0.)).min()
+            if far < .23:
+                print('nobody can stand before', q['id'], round(float(far), 2))
         self.planted(self.plants)
         eye = [.4, -16., float(self.land.height(.4, -16.))+1.6]
         spots_ = {k: [*v, round(float(self.land.height(*v)), 3)] for k, v in SPOTS.items()}
