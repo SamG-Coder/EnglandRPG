@@ -89,7 +89,7 @@ impl Scenes {
                     touches: false,
                 }),
             };
-            now.parish.errands.insert(who.to_owned(), errand.clone());
+            now.parish.errands.insert(who.to_owned(), errand);
             sent.push((who.to_owned(), errand));
         }
         for (who, errand) in std::mem::take(&mut self.sent) {
