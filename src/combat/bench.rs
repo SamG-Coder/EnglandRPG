@@ -176,6 +176,7 @@ impl Duel {
         let mut next = self.bench.get_mut(man)?.take()?;
         next.takes_part(&stand);
         let mut last = std::mem::replace(&mut self.fighters[1], next);
+        last.has_his_own_again();
         self.parts(&mut last);
         self.target.reset();
         let men = [&self.fighters[1], &last];

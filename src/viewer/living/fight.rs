@@ -9,11 +9,11 @@
 use super::*;
 use crate::{
     combat::{MOST, Make, Trained, Whereabouts},
-    parish::{Did, HIM, News, PEOPLE, Skill},
+    parish::{Did, HIM, News, PEOPLE, Skill, With},
     sound::{Blow, Strike, Swish},
     viewer::neighbours,
 };
-use glam::Vec2;
+use glam::{Mat4, Vec2};
 
 /// He faces somebody who is not farther away than so many metres and not more
 /// than so many radians beside the middle of his view.
@@ -29,6 +29,10 @@ const KEEPS: f32 = 0.7;
 const FADES: f32 = 0.8;
 /// What the air has to go round at the point of a sword, in metres.
 const BLADE: f32 = 0.008;
+/// The same for one of wood, and what that is called among the small things.
+const STICK: f32 = 0.015;
+const WOOD: &str = "practice-blade";
+const HOLDER: &str = "fight";
 /// Whoever is to fight him begins when he is so near, in metres.
 const BEGINS: f32 = 4.;
 /// Whoever goes at him with others stands round him from so near on, and no
@@ -49,8 +53,10 @@ pub(super) struct Fight {
     pub kept: bool,
     /// What has just met somebody or something, and where.
     met: Option<(Blow, Vec3)>,
-    /// The point of a sword, and how fast it goes.
-    flies: Option<(Vec3, f32)>,
+    /// The point of a sword, how fast it goes and how thick it is.
+    flies: Option<(Vec3, f32, f32)>,
+    /// Where the blades of wood are, each with a number of its own.
+    wood: Vec<(u64, Mat4)>,
     /// How many blows he had warded off by then, with his sword and with his
     /// forearms.
     warded: [u32; 2],
@@ -115,10 +121,20 @@ impl System for Fight {
         };
         bout.duel.frees(free);
         bout.duel.one_hand(!free[1]);
+        if !now.parish.speaks {
+            Self::hands_out(now);
+        }
+        self.shows_wood(now);
         Self::arm(now, frames);
         self.hear(now);
         self.place(now, frames);
         Ok(())
+    }
+
+    fn show(&self, _: &Parish, objects: &mut Objects, _: &mut Pose) {
+        for (who, at) in &self.wood {
+            objects.put(WOOD, (HOLDER, *who), *at);
+        }
     }
 }
 
@@ -127,11 +143,11 @@ impl Fight {
     /// them from here.
     pub fn heard(&mut self, ears: scene::Camera) -> (Swish, Option<Strike>) {
         let from = |at: Vec3| near_and_side(at, ears, FADES);
-        let swish = self.flies.take().map(|(at, speed)| {
+        let swish = self.flies.take().map(|(at, speed, thick)| {
             let (near, side) = from(at);
             Swish {
                 speed,
-                thick: BLADE,
+                thick,
                 near,
                 side,
             }
@@ -141,6 +157,47 @@ impl Fight {
             Strike { blow, near, side }
         });
         (swish.unwrap_or_default(), strike)
+    }
+
+    /// Whoever has agreed with him on a bout with blades of wood has one in his
+    /// hand, and so has he, as long as it lasts. True if they have just got
+    /// them.
+    pub(super) fn hands_out(now: &mut Now) -> bool {
+        // Somewhere there may be none. They do it with their fists there.
+        let some = now.objects.count(WOOD) > 1;
+        let agreed = now.parish.story.bout.as_ref();
+        let Some(bout) = &mut now.bout else {
+            return false;
+        };
+        let second = now.cast.get(bout.duel.second());
+        let his = agreed.filter(|it| Some(&it.who) == second);
+        bout.duel.comes_so_hard(his.map_or(1., |it| it.hard));
+        if agreed.is_some() && his.is_none() {
+            return false;
+        }
+        let new = (bout.duel).practises(some && his.is_some_and(|it| it.with == With::Wood));
+        if new {
+            now.parish.man.drawn = false;
+            bout.anew();
+        }
+        new
+    }
+
+    /// They lie there after a bout until nobody can see them.
+    fn shows_wood(&mut self, now: &mut Now) {
+        let mut lost = vec![];
+        if let Some(bout) = &now.bout {
+            let all = bout.wood().iter();
+            let up = Mat4::from_translation(Make::waster().up * Vec3::Z);
+            self.wood = all
+                .map(|(who, at)| (*who as u64, at.matrix() * up))
+                .collect();
+            lost.extend(bout.wood().iter().map(|it| it.1.offset));
+        }
+        let seen = lost.iter().any(|at| !now.unseen(*at));
+        if let Some(bout) = now.bout.as_mut().filter(|_| !seen) {
+            bout.duel.clears();
+        }
     }
 
     /// Everybody has his own sword at his side. One that he has lost comes
@@ -169,7 +226,9 @@ impl Fight {
         let news = duel.news();
         let fist = duel.met().map(|at| (Blow::Fist, at));
         self.met = duel.rang().or(fist).or(self.met);
-        self.flies = duel.flies();
+        let wood = duel.has_wood();
+        let thick = if wood { STICK } else { BLADE };
+        self.flies = duel.flies().map(|(at, speed)| (at, speed, thick));
         // He has thought better of it and wants his sword.
         let mut yields = duel.gives_up(0);
         if yields && self.gave_up && now.parish.man.drawn {
@@ -187,6 +246,7 @@ impl Fight {
         let lands = |([by, _], did): &([usize; 2], Did)| *by == 0 && *did != Did::GaveUp;
         let blows = news.iter().filter(|it| lands(it)).count();
         if skill == Skill::Sword
+            && !wood
             && blows > 0
             && let Some(sword) = &mut now.parish.man.sword
         {
@@ -247,6 +307,10 @@ impl Fight {
         if wanted.is_none() {
             fight.wants = None;
         }
+        // As long as they still speak he only gets the place.
+        let agreed = now.parish.story.bout.as_ref();
+        let agreed = agreed.and_then(|it| now.cast.iter().position(|who| *who == it.who));
+        let agreed = agreed.filter(|i| up(i));
         // He draws his sword before he strikes with it. With bare hands the
         // first blow says whom he means.
         let near = if now.parish.man.drawn {
@@ -261,7 +325,7 @@ impl Fight {
             held.or_else(|| faces(&now.view, all, duel.second(), near))
         });
         let idle = duel.idle();
-        let next = wanted.or(faced.filter(|_| idle));
+        let next = wanted.or(agreed).or(faced.filter(|_| idle));
         let beside = faced.filter(|i| !idle && all[*i].far < BESIDES);
         // Everybody who is after him comes at him, the nearest first.
         let is_foe = |i: &usize| fight.foes.contains(&now.cast[*i]);

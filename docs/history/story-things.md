@@ -26,7 +26,7 @@ Bowls, tally sticks, a pardon under the great seal, seals over the edge of a doo
 | Purse | **R** A drawn leather bag. Ten shillings are 120 silver pence and weigh about 140 g | **C** 0.21 m long with its cord |
 | Bottle | **E** Leather bottles for drink on a journey were found in London, one of the late 14th century (13). A later one is 190 mm high, 108 mm wide and 96 mm deep (14) | 0.24 m high with its stopper, 0.13 m wide, two pieces of hide sewn at the sides. **C** The loops and the strap. **Hold** A gourd would be as likely in Castile |
 | Shoe | **E** Shoes of the time were sewn inside out and turned. Those with a latchet at the side are mostly of men's sizes, and pointed toes came into fashion late in the century (15) | 0.28 m long, up to the ankle, a latchet over the foot tied with a thong, a short point |
-| Wooden swords | **R** That men learned with wood. None of the 14th century was found | **C** Ash, as long as the sword that he carries, with a cross-piece pushed over the grip, and nicks in both edges |
+| Wooden swords | **E** Vegetius, whom the Middle Ages read, lets recruits strike at a post with wooden clubs of twice the weight of a sword (16). For the tournament at Windsor Park in 1278 the king bought swords of whalebone and parchment, silvered over (17). The city of London forbade schools that taught fencing with the buckler (18), so there was teaching. **R** That men in a village learned with wood. None of the 14th century was found, and the fencing book from Germany of about 1320 shows swords and says nothing of wood (from memory) | **C** Ash, as long as the sword that he carries, with a cross-piece pushed over the grip, and nicks in both edges |
 
 ## The models
 
@@ -61,3 +61,6 @@ Two charts are new: one of 1024 × 512 texels for parchment, writing and wax, an
 13. [Leather costrel, London Museum](https://www.londonmuseum.org.uk/collections/v/object-309508/leather-costrel/).
 14. [Leather costrel, late 15th or early 16th century, London Museum](https://www.londonmuseum.org.uk/collections/v/object-33841/costrel/).
 15. F. Grew and M. de Neergaard, *Shoes and Pattens*, 1988, through [a study of turned shoes](https://www.oocities.org/wolfram_von_taus/Research/Research_Turn-shoes.htm) and [the museum's list](https://collections.museumoflondon.org.uk/online/group/20518.html).
+16. Vegetius, *Epitoma rei militaris* [I, 11](https://www.thelatinlibrary.com/vegetius1.html), read.
+17. R. C. Clephan, [*The Tournament: its Periods and Phases*](https://www.gutenberg.org/ebooks/64928), London 1919, p. 19, read. He follows the roll of purchases that S. Lysons printed in *Archaeologia* 17 (1814).
+18. [An ordinance in the Liber Custumarum](https://www.arlima.net/the-orb/encyclop/culture/towns/florilegium/community/cmevnt04.html), ed. Riley II, pp. 282–283, read in translation. [Another print](https://firearmslaw.duke.edu/laws/13-edw-i-1285-eng-statutes-for-the-city-of-london) puts it in 1285, the first dates it to the late 13th or early 14th century.

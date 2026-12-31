@@ -415,7 +415,8 @@ impl Contact {
                 }
                 let held = if fresh { lane.cover & over } else { 0 };
                 let solid = body_cell || held != 0;
-                let parts = fresh && held == 0 && swift && (edge > FLAT || thrust > pace);
+                let sharp = !blade.make.is_blunt() && (edge > FLAT || thrust > pace);
+                let parts = fresh && held == 0 && swift && sharp;
                 let mut load = if solid { DRAG * pitch } else { 0. };
                 let moving = carry[0].lerp(carry[1], along);
                 if parts {

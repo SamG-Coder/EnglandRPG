@@ -55,8 +55,9 @@ pub enum Blow {
     Fist,
     /// A blade that leaves its scabbard, or goes back into it.
     Draw,
-    /// Two swords against each other.
+    /// Two swords against each other, or two of wood.
     Blades,
+    Sticks,
     /// A sword that cloth and flesh have stopped.
     Cut,
     /// One that mail or a plate has stopped.
@@ -121,6 +122,7 @@ impl Blow {
             Blow::Fist => Sort::Fist,
             Blow::Draw => Sort::Draw,
             Blow::Blades => Sort::Blades,
+            Blow::Sticks => Sort::Staff,
             Blow::Cut => Sort::Cut,
             Blow::Mail => Sort::Mail,
             Blow::Plate => Sort::Plate,
@@ -137,6 +139,18 @@ impl Blow {
             Blow::Cords(count) => (f32::from(count) / 3.).sqrt().min(1.2),
             _ => 1.,
         }
+    }
+
+    /// What it is made of: recordings, how much faster than they were made each
+    /// of them goes, and how loud it is.
+    fn made_of(self) -> impl Iterator<Item = (Sort, f32, f32)> {
+        let (own, crack) = match self {
+            // Sticks are shorter than a staff, so they knock higher, and where
+            // they meet it cracks as when a hatchet goes into a rod.
+            Blow::Sticks => ((Sort::Staff, 2.1, 4.2), Some((Sort::Hatchet, 0.6, 0.5))),
+            _ => ((self.sort(), 1., self.loud()), None),
+        };
+        [Some(own), crack].into_iter().flatten()
     }
 }
 
@@ -193,22 +207,23 @@ impl Voice {
         let Some(Strike { blow, near, side }) = strike else {
             return;
         };
-        let Some(free) = self.hits.iter_mut().find(|hit| hit.is_none()) else {
-            return;
-        };
-        let sort = blow.sort();
-        let count = self.recorded[sort as usize].count();
-        let take = self.noise.other(&mut self.last[sort as usize], count);
-        let [softer, higher] = std::array::from_fn(|_| self.noise.next());
-        *free = Some(Hit {
-            sort,
-            take,
-            at: 0.,
-            pace: (1. + 0.5 * APART * higher) * RATE as f32 / self.rate,
-            gain: sides(side) * (near * blow.loud() * (1. - SOFTER * softer.abs()) * SCALE),
-            clear: near.min(1.).powf(DULLS),
-            dull: 0.,
-        });
+        for (sort, faster, loud) in blow.made_of() {
+            let Some(free) = self.hits.iter_mut().find(|hit| hit.is_none()) else {
+                return;
+            };
+            let count = self.recorded[sort as usize].count();
+            let take = self.noise.other(&mut self.last[sort as usize], count);
+            let [softer, higher] = std::array::from_fn(|_| self.noise.next());
+            *free = Some(Hit {
+                sort,
+                take,
+                at: 0.,
+                pace: faster * (1. + 0.5 * APART * higher) * RATE as f32 / self.rate,
+                gain: sides(side) * (near * loud * (1. - SOFTER * softer.abs()) * SCALE),
+                clear: near.min(1.).powf(DULLS),
+                dull: 0.,
+            });
+        }
     }
 
     /// The air that is torn past it, round the note that it sings.
@@ -415,6 +430,19 @@ mod tests {
             assert!(draw[1][0] > draw[0][0] && draw[1][1] < 0.6 * blades[0][1]);
             assert!(all.iter().all(|it| it[3] == [0.; 3]));
         }
+    }
+
+    #[test]
+    fn sticks_knock_where_swords_ring() {
+        let all = [Blow::Sticks, Blow::Blades, Blow::Staff, Blow::Fist];
+        let all = all.map(|blow| heard(48_000, blow, [0.05, 0.15, 0.9]));
+        println!("{all:.3?}");
+        let [sticks, blades, staff, fist] = all;
+        // Louder than a staff on the ground, lower than two swords, and over at
+        // once.
+        assert!(sticks[0][0] > 2. * staff[0][0] && sticks[0][0] > 0.5 * fist[0][0]);
+        assert!(sticks[0][2] < 0.7 * blades[0][2] && sticks[0][2] > fist[0][2]);
+        assert!(sticks[1][0] < 0.5 * blades[1][0] && sticks[0][1] < 0.95);
     }
 
     #[test]

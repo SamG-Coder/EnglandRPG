@@ -1,6 +1,7 @@
 //! The place against the player changes hands, without a picture.
 mod fists;
 mod ring;
+mod wood;
 use super::*;
 use crate::{
     combat::tests::shells,

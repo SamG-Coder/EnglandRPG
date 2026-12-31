@@ -66,15 +66,19 @@ impl Plea {
 
     /// The pose to reach for as long as he still has it.
     pub fn pose(&self, pose: Guard) -> Guard {
-        let share = ease(self.aside);
-        let from = pose.joints.or(CARRY.joints);
-        Guard {
-            joints: from
-                .filter(|_| share > 0.)
-                .map(|a| std::array::from_fn(|k| a[k] + (OUT[k] - a[k]) * share))
-                .or(pose.joints),
-            ..pose
-        }
+        held_out(pose, ease(self.aside))
+    }
+}
+
+/// He holds what he has in his hand so far away from him, to let it fall.
+pub(super) fn held_out(pose: Guard, share: f32) -> Guard {
+    let from = pose.joints.or(CARRY.joints);
+    Guard {
+        joints: from
+            .filter(|_| share > 0.)
+            .map(|a| std::array::from_fn(|k| a[k] + (OUT[k] - a[k]) * share))
+            .or(pose.joints),
+        ..pose
     }
 }
 
@@ -89,7 +93,8 @@ impl Fighter {
 
     /// He has lost it, or let go of it, and it is still his.
     pub(super) fn is_disarmed(&self) -> bool {
-        self.gird.as_ref().is_some_and(Gird::free) && !self.sword.held()
+        let lost = self.gird.as_ref().is_some_and(Gird::free) && !self.sword.held();
+        lost && !self.has_done()
     }
 
     /// He stands and has not given up.

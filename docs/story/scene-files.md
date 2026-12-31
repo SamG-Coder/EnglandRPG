@@ -71,6 +71,10 @@ A choice in a talk can have the same `sets`, `pence` and `gives`, and besides th
 
 They go at each other when the talk is over. `with` is `fists`, `wood` or `swords`. In a bout with fists or blades of wood nobody is hurt badly, and nobody runs for the constable. The choice `first-bout` is `won`, `lost` or `left` afterwards.
 
+With `wood` both have a [blade of ash](../history/story-things.md) in the hand as the talk ends, and their own swords stay at their sides. Afterwards they put them down. They are the two copies of `practice-blade` in [`objects.json`](../../assets/life/objects.json). In a place without them it is a bout with fists.
+
+`"hard": 0.3` says how hard the other one comes at him, from 0 to 1. With less he strikes less often and more softly, draws back so that one can see it coming, and wards off less. Without it he does what he can.
+
 ## What lies there
 
 ```json

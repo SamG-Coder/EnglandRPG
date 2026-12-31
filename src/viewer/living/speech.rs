@@ -1171,7 +1171,9 @@ impl System for Speech {
         if self.breaks_off(now) {
             self.ends(false, now);
         }
-        if self.on.as_ref().is_some_and(Scene::is_over) {
+        // What they have agreed to fight with is in their hands before the lens
+        // leaves them.
+        if self.on.as_ref().is_some_and(Scene::is_over) && !fight::Fight::hands_out(now) {
             self.ends(true, now);
         }
         now.parish.speaks = self.on.is_some();

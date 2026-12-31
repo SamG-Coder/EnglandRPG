@@ -96,6 +96,10 @@ impl System for Hands {
         let laden = duel.is_some_and(|duel| duel.laden());
         let lost = duel.is_some_and(|duel| duel.lost().is_some());
         let aside = duel.is_some_and(|duel| duel.laid_aside().is_some());
+        // Held down it still means that he gives up.
+        if duel.is_some_and(|duel| duel.has_wood()) {
+            return Ok(true);
+        }
         let man = &mut now.parish.man;
         if man.sword.is_none() {
             now.say("You have no sword");

@@ -25,7 +25,7 @@ impl Duel {
     pub(crate) fn may_cross(&self) -> bool {
         let man = &self.fighters[0];
         let bound = man.plea.is_some() || man.captive.is_some() || self.wood.is_some();
-        !bound && !self.down() && !self.hostile() && man.fall.is_none()
+        !bound && man.waster.is_none() && !self.down() && !self.hostile() && man.fall.is_none()
     }
 
     /// He comes from the place of the other one, whose measures lie so far from

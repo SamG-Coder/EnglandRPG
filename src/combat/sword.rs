@@ -272,6 +272,22 @@ impl Sword {
         self.gone = true;
     }
 
+    /// It is somewhere, in his hand or elsewhere.
+    pub fn is_there(&self) -> bool {
+        self.body.is_some()
+    }
+
+    /// Nobody has it. One step of it as it falls and comes to rest.
+    pub fn falls(&mut self, floor: &Footing, dt: f32) {
+        const PARTS: usize = 3;
+        if let Some(span) = self.open(None, None, dt, PARTS) {
+            for i in 0..PARTS {
+                self.part(&span, None, [0.; 4], i, floor);
+            }
+            self.close(span);
+        }
+    }
+
     pub fn moving(&self) -> bool {
         self.body.is_some() && !self.gauge.resting
     }

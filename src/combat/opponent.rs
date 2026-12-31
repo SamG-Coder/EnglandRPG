@@ -19,6 +19,9 @@ const SKILL: f32 = 0.22;
 /// not before the other man can see it coming. C
 const RESTS: [f32; 3] = [1.15, 1.35, 1.3];
 const ANSWERS: f32 = 0.35;
+/// So much longer he rests, answers and draws back who does not come hard at
+/// all, in seconds. C
+const EASY: [f32; 3] = [2.2, 1.6, 0.5];
 /// How near he comes to strike.
 const STRIKES: f32 = 1.30;
 /// Seconds before he answers something he has seen.
@@ -67,6 +70,9 @@ pub(super) struct Opponent {
     pub eye: Vec3,
     /// How likely he is to read a stroke when he is fresh.
     pub skill: f32,
+    /// How hard he comes at the other one, up to one. With less he waits
+    /// longer, draws back so that everybody can see it, and leaves openings.
+    pub hard: f32,
     gait: Locomotion,
     engaged: bool,
     /// He is on guard. At peace he only keeps an eye on the other man.
@@ -139,6 +145,7 @@ impl Opponent {
         Self {
             eye,
             skill: SKILL,
+            hard: 1.,
             gait: Locomotion::new(eye - Vec3::Z * EYE, look.x.atan2(-look.y)),
             engaged: false,
             ready: true,
@@ -221,10 +228,17 @@ impl Opponent {
     pub fn change(&mut self, stand: Stand, [next, last]: [&Fighter; 2], frame: Frame) -> Stand {
         let after = Self {
             skill: self.skill,
+            hard: self.hard,
             dice: self.dice,
             ..Self::taking(stand, next)
         };
         std::mem::replace(self, after).leaving(last, frame)
+    }
+
+    /// He does not strike before so many seconds have gone.
+    pub fn waits_for(&mut self, seconds: f32) {
+        self.wait = self.wait.max(seconds);
+        (self.winding, self.hold, self.quiet) = (false, 0., 0.);
     }
 
     /// He holds back what he was about to do with his sword.
@@ -295,6 +309,8 @@ impl Opponent {
         let pressed = self.ready && menace && near && player.sword.held();
         let his = &rival.response;
         let hurt = his.capacity() < WEAK || his.lost > PALE || his.wounds >= OFTEN;
+        // A bout with wood goes on until he has had enough of the knocks.
+        let hurt = hurt && rival.waster.is_none();
         // Whoever comes with others to take him does not stop before a sword.
         let beaten = !rival.has_sword() && !self.hunts || hurt;
         let able = rival.plea.is_none() && his.stagger <= 0. && !his.down();
@@ -460,7 +476,8 @@ impl Opponent {
             let old = self.seen > PATIENCE;
             if self.seen == 0. || old && player.stroke.attacking() {
                 self.seen = 0.;
-                self.heed = self.chance() < self.skill * (0.35 + 0.65 * rival.response.capacity());
+                let reads = self.skill * self.hard;
+                self.heed = self.chance() < reads * (0.35 + 0.65 * rival.response.capacity());
             }
             self.seen += dt;
             let sees = self.heed && (LAG..PATIENCE).contains(&self.seen);
@@ -479,7 +496,7 @@ impl Opponent {
             self.hold = 0.;
             self.seen = 0.;
             self.heed = false;
-            self.wait = self.wait.min(ANSWERS);
+            self.wait = self.wait.min(ANSWERS + self.spares_him(EASY[1]));
         }
         if self.waits && self.winding {
             rival.stroke.cancel_input();
@@ -491,6 +508,7 @@ impl Opponent {
                 self.winding = false;
                 let hurt = 1. - rival.response.capacity();
                 self.wait = RESTS[0] + RESTS[1] * self.chance() + RESTS[2] * hurt;
+                self.wait += self.spares_him(EASY[0]);
             }
             return;
         }
@@ -504,8 +522,13 @@ impl Opponent {
             self.last = choice;
             rival.stroke.drag(STROKES[choice % STROKES.len()]);
             (self.winding, self.begins) = (true, true);
-            self.wait = 0.38 + 0.24 * self.chance();
+            self.wait = 0.38 + 0.24 * self.chance() + self.spares_him(EASY[2]);
         }
+    }
+
+    /// So many of these seconds more he takes if he does not come hard.
+    fn spares_him(&self, seconds: f32) -> f32 {
+        seconds * (1. - self.hard)
     }
 
     /// Where he goes, with the other man along X. In to strike, out of
