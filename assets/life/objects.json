@@ -83,5 +83,6 @@
   { "name": "cart-harness", "file": "fixtures/life/cart-harness.bin", "copies": 2 },
   { "name": "cart-rein", "file": "fixtures/life/cart-rein.bin", "copies": 48 },
   { "name": "ferry", "file": "fixtures/life/ferry.bin", "copies": 1 },
-  { "name": "ferry-oar", "file": "fixtures/life/ferry-oar.bin", "copies": 2 }
+  { "name": "ferry-oar", "file": "fixtures/life/ferry-oar.bin", "copies": 2 },
+  { "name": "pail-carried", "file": "fixtures/life/pail-carried.bin", "copies": 8 }
 ]
