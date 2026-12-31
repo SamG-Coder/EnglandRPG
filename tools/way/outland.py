@@ -20,6 +20,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+import harvest
 import hem
 import rubble
 import weeds
@@ -94,6 +95,15 @@ SHUT = (-238., -449.), (-18., -390.), (45., -410.), (318., -112.), (398., 64.), 
 # Between their ends lie the pond and the road.
 POND, ROAD = (-60., -320.), (-240., 100.)
 FIELD = (-360., -456.), (408., 326.)     # so far the game has heights for his feet
+# Corn that is not cut yet, on parts of two strips of the western field: what it is, where its
+# western edge runs, how many squares it is wide, and how far north each row of squares goes. Six
+# reapers go down a strip beside each other, each a few steps behind the last one (R, see
+# harvest.py), so its northern end is a stair. Wheat was reaped first and barley came last.
+UNCUT = (('wheat', -214.3, (-19.0, -14.4, -10.4, -7.0, -4.2)), ('barley', -208.2, (-5.2, -4.9)))
+SQUARE, SOUTH = 1.15, -53.
+# The rick on the green, the middle of the heap beside it, and the ladder.
+RICK, HEAP, LADDER = (17., 14.), (12.75, 13.6), (17.3, 10.5)
+LAID = ((-212.6, -45.8), 2.6), ((-210.0, -30.5), 2.0)          # where wind and rain have laid it
 
 
 def dice(*seeds):
@@ -193,6 +203,7 @@ class Outland:
         use[(self.rim < 1.5) & np.isin(use, (*CORN, TRACK))] = LEY
         use[self.out < FIRST] = NONE
         self.use = use
+        self.crop = self.uncut()
         self.shut = np.min([np.hypot(x-a, y-b) for a, b in SHUT], 0)
 
     def pits(self):
@@ -558,7 +569,7 @@ class Outland:
         """Where something can grow: not on a way or so far beside it, for there they walk and drive
         every day, and not in the stream."""
         k = self.at(self.along, x, y)
-        return (self.at(self.way, x, y) > self.at(self.half, x, y)+room) & (self.at(self.brook, x, y) > self.half_brook[k]+LIP+.15+room)
+        return (self.at(self.way, x, y) > self.at(self.half, x, y)+room) & (self.at(self.brook, x, y) > self.half_brook[k]+LIP+.15+room) & (self.at(self.crop, x, y) < .6)
 
     def at(self, grid, x, y):
         c = np.clip(np.rint(np.stack([(np.asarray(x)-LOWER[0])/STEP, (np.asarray(y)-LOWER[1])/STEP])).astype(int), 0, (self.size-1)[:, None])
@@ -690,25 +701,118 @@ class Outland:
         return count
 
     def sheaves(self, near):
-        """Stooks in rows on some of the strips where the corn is cut and not yet carried."""
-        import garden
+        """Stooks in rows on some of the strips where the corn is cut and not yet carried. On
+        a strip all of it is of one kind."""
         count = 0
         for n in range(len(FURLONGS)):
             wide = FURLONGS[n][3]
             q, a, b = self.lattice(n, 8.2, .5*wide, 2, .5)
             strip = self.at(self.strip, *q.T)
-            on = (self.at(self.use, *q.T) == STUBBLE) & (self.at(near, *q.T) < 330.) & (self.at(self.edge, *q.T) > 7.)
+            on = (self.at(self.use, *q.T) == STUBBLE) & (self.at(near, *q.T) < 330.) & (self.at(self.edge, *q.T) > 7.) & (self.at(self.crop, *q.T) < -1.2)
             on &= np.array([dice(12, int(s)).random() < .30 for s in strip])
             on &= noise(np.column_stack([a, b, 0.*a]), 40., 731+n) > .44
             # In the south of the western field all is carried, and beasts are on the stubble.
             on &= (n > 0) | (q[:, 1] > -130.)
             t = np.radians(FURLONGS[n][2])
-            for p in q[on]:
+            for p, s in zip(q[on], strip[on]):
                 g = dice(13, *np.abs(np.round(p*10.)).astype(int))
-                k = int(g.integers(3))
                 self.stop(p, (np.cos(t), np.sin(t)), .55, .35)
-                self.set(f'Stook {k+1}', lambda: garden.stook(dice(14, k), 3+k % 2), p, (np.cos(t+g.normal(0., .12)), np.sin(t+g.normal(0., .12))), g.uniform(.9, 1.08), .8)
+                self.stook(p, t+g.normal(0., .12), 'barley' if dice(17, int(s)).random() < .36 else 'wheat', g)
                 count += 1
+        return count
+
+    def stook(self, at, turn, crop, rng):
+        """One of them, and what has fallen beside it."""
+        k = int(rng.integers(harvest.LITTER))
+        self.set(f'Stook {k+1}', lambda: harvest.lying(k), at, (np.cos(turn), np.sin(turn)))
+        c, s = np.cos(turn), np.sin(turn)
+        for i, x, y, way, big, lift in harvest.stook(rng, crop):
+            self.set(harvest.named(crop, i), lambda: harvest.make(crop, i), (at[0]+c*x-s*y, at[1]+s*x+c*y), (np.cos(turn+way), np.sin(turn+way)), big, .8, lift)
+
+    def rick(self):
+        """One that is being built on the green, between the two ways: sheaves in rings on a
+        bed of brushwood, a heap of others that a cart has left, and a ladder in the grass."""
+        rng, (x, y), scene = dice(28), RICK, self.scene
+        high = lambda a, b: float(scene.land.height(a, b))
+        level = float(np.mean([high(x+1.7*np.cos(a), y+1.7*np.sin(a)) for a in np.arange(12)*np.pi/6.]))
+        put = lambda name, make, a, b, z, turn, big=1., dx=0., dy=0.: scene.prototype('Wharram | '+name, make).append([float(v) for v in (a, b, z, turn, big, dx, dy)])
+        for kind in ('Brushwood', 'Filling'):
+            put(kind, lambda: harvest.pile(kind), x, y, level-.03, 0.)
+        for k, a, b, z, turn, big in harvest.rick(rng):
+            put(f'Lying sheaf {k+1}', lambda: harvest.lain(k), x+a, y+b, level-.03+z, turn, big)
+        p, q = HEAP
+        dx, dy = (float(v) for v in scene.land.slope(p, q, 1.2))
+        for k, a, b, z, turn, big in harvest.heap(rng):
+            put(f'Lying sheaf {k+1}', lambda: harvest.lain(k), p+a, q+b, high(p, q)+a*dx+b*dy+z-.02, turn, big, dx, dy)
+        scene.laid('Ladder', lambda: harvest.pile('Ladder'), LADDER, (1., .10))
+        for a, b in ((x-1.9, y+.6), (x-1.7, y-1.3), (x+.3, y-2.1), (x+1.9, y-.6), (x+1.2, y+1.9), (x-.8, y+2.1), (p+.9, q+1.3), (p-1.2, q+.4), (p+.4, q-1.8), (p-.7, q+1.9)):
+            k = int(rng.integers(harvest.LITTER))
+            put(f'Stook {k+1}', lambda: harvest.lying(k), a, b, high(a, b), rng.uniform(0., 6.28), rng.uniform(.8, 1.1), *(float(v) for v in scene.land.slope(a, b, .6)))
+        for long, half in ((1.88, .78), (1.36, 1.36), (.78, 1.88)):
+            scene.taken.append([np.array([x+u*long, y+v*half]) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        scene.taken.append([np.array([p+u*1.30, q+v*1.75]) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        ring = np.arange(16)*np.pi/8.
+        scene.bare += [np.round(np.stack([x+1.8*np.cos(ring), y+1.8*np.sin(ring)], 1), 3).tolist(), [[p+u*1.2, q+v*1.6] for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]]
+
+    # what is not cut yet
+
+    @staticmethod
+    def squares():
+        """The squares of standing corn: its kind, the middle of each, and its column and row,
+        with the first row at the southern end."""
+        for crop, x0, ends in UNCUT:
+            for i, end in enumerate(ends):
+                for j in range(int(round((end-SOUTH)/SQUARE))):
+                    yield crop, np.array([x0+(i+.5)*SQUARE, SOUTH+(j+.5)*SQUARE]), i, j
+
+    def uncut(self):
+        """How far each point lies within the corn that stands, less than nothing outside of it."""
+        on = np.zeros(self.size, bool)
+        for _, (x, y), _, _ in self.squares():
+            i, j = (slice(*(np.rint((v+np.array([-.5, .5])*SQUARE-lo)/STEP).astype(int)+[0, 1])) for v, lo in zip((x, y), LOWER))
+            on[i, j] = True
+        near = [slice(*v) for v in ((max(np.nonzero(on.any(1-k))[0][0]-40, 0), np.nonzero(on.any(1-k))[0][-1]+41) for k in (0, 1))]
+        out = np.full(self.size, -20.)
+        own = on[tuple(near)]
+        out[tuple(near)] = STEP*(ndimage.distance_transform_edt(own)-ndimage.distance_transform_edt(~own))
+        return out
+
+    def corn(self):
+        """It stands so close that one sees nothing between the stalks. Those at its edge are
+        made with care, the ones in its middle with less. Nobody walks into it."""
+        cells = {(crop, i, j): p for crop, p, i, j in self.squares()}
+        rim, count = [], 0
+        for (crop, i, j), p in cells.items():
+            g = dice(27, len(crop), i, j)
+            sides = [((crop, i+a, j+b) not in cells, np.array([a, b], float)) for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1))]
+            # the furrow between the two kinds is no edge that anybody sees
+            open_ = [d for bare, d in sides if bare and not (crop == 'wheat' and d[0] > 0. or crop == 'barley' and d[0] < 0.)]
+            rim += [(p, d, g) for d in open_]
+            forms = harvest.STANDING[crop]
+            laid = crop == 'wheat' and any(np.hypot(*(p-at)) < wide for at, wide in LAID)
+            fine = bool(open_) or crop == 'wheat' and i < 2
+            k = int(g.choice([k for k, f in enumerate(forms) if f[1:] == ((True, True) if laid else (fine or crop == 'barley', False))]))
+            # Gusts from the south-west have laid it over towards the north-east.
+            turn = g.normal(.8, .22) if laid else .5*np.pi*g.integers(4)+g.normal(0., .05)
+            name = f'{harvest.SWAYS} {harvest.number(crop, k):02}'
+            x, y = p+g.normal(0., .035, 2)
+            z, dx, dy = (float(v[0]) for v in self.top([x], [y]))
+            self.scene.prototype(name, lambda: harvest.square(crop, k)).append([float(x), float(y), z, float(turn), float(g.uniform(.96, 1.07)), dx, dy])
+            count += 1
+        # Weeds stand where there is light, and the sickle has not come yet.
+        for p, d, g in rim:
+            for _ in range(g.poisson(1.1)):
+                q = p+d*(.5*SQUARE+g.uniform(-.28, .16))+np.array([-d[1], d[0]])*g.uniform(-.55, .55)
+                kind = str(g.choice(['Poppy', 'Corncockle', 'Mayweed', 'Thistle'], p=[.38, .30, .20, .12]))
+                if kind in harvest.WEEDS:
+                    k = int(g.integers(harvest.WEEDS[kind]))
+                    self.set(f'{kind} {k+1}', lambda: harvest.weed(kind, k), q, (np.cos(7.*q[0]), np.sin(7.*q[0])), g.uniform(.85, 1.15), .2, -.008)
+                else:
+                    self.put(f'Weeds | {kind}', q[:1], q[1:], tilt=.2, big=.85)
+        for crop, x0, ends in UNCUT:
+            for i, end in enumerate(ends):
+                a, b = x0+i*SQUARE+(.30 if i == 0 and crop == 'wheat' else 0.), x0+(i+1)*SQUARE-(.30 if i == len(ends)-1 and crop == 'barley' else 0.)
+                self.stop((.5*(a+b), .5*(SOUTH+end)), (0., 1.), .5*(end-SOUTH)-.30, .5*(b-a)+.02)
         return count
 
     def fold(self, at, along, long=11, wide=7):
@@ -799,7 +903,7 @@ class Outland:
         spots = [((-60., 262.), (.1, 1.))]
         for at, along in spots:
             self.fold(at, along)
-        for at, way in (((26., 170.), 0.), ((33.5, 172.5), 1.), ((-205., -12.), 2.), ((-206.5, -20.), .4), ((64., -286.), .8)):
+        for at, way in (((26., 170.), 0.), ((33.5, 172.5), 1.), ((-202.4, -12.), 2.), ((-202.8, -20.), .4), ((64., -286.), .8)):
             self.stop(at, (np.cos(way), np.sin(way)), 1.5, 1.5)
             self.set('Rick', lambda: garden.stack(dice(19)), at, (np.cos(way), np.sin(way)), dice(20, int(10*way)).uniform(.95, 1.15), .3)
         # Dung is carted out in heaps, a few steps from one to the next, before it is spread.
@@ -951,7 +1055,7 @@ class Outland:
         self.water()
         self.handed_on()
         said = self.dressed()
-        said |= dict(slices=self.slices(near), stooks=self.sheaves(near), trees=self.trees())
+        said |= dict(slices=self.slices(near), stooks=self.sheaves(near), corn=self.corn(), rick=self.rick(), trees=self.trees())
         self.turf(near)
         self.weeds(near)
         self.tufts(self.walk)
