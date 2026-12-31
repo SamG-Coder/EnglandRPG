@@ -155,12 +155,6 @@ impl Doors {
         let Some(site) = &scene.site else {
             return;
         };
-        let mut first = HashMap::new();
-        let mut before = 0;
-        for (name, rows) in &site.patches {
-            first.insert(name.as_str(), before);
-            before += rows.len();
-        }
         for (i, part) in scene.parts.iter().enumerate() {
             if part.kind == Kind::Object
                 && let Some((name, _)) = part.name.split_once(" turns ")
@@ -175,7 +169,7 @@ impl Doors {
             self.lofts.push(Arc::new(loft.clone()));
         }
         for door in &site.doors {
-            let Some(first) = first.get(door.leaf.as_str()) else {
+            let Some(first) = site.first.get(&door.leaf) else {
                 continue;
             };
             let along = Vec2::from_angle(door.yaw);

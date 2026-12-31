@@ -93,6 +93,7 @@ fn village() -> Result<Scene> {
         fires: vec![],
         portal: None,
         site: Some(Site {
+            first: Default::default(),
             place: Default::default(),
             lower: [-2.; 2],
             pitch: 4.,
