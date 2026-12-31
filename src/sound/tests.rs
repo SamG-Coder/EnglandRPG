@@ -167,6 +167,7 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
         swish: Swish::default(),
         blow: None,
         hour: 12.,
+        mouth: None,
     };
     mixer.update(update);
     for _ in 0..10000 {

@@ -1,6 +1,6 @@
 //! Somebody speaks. What his mouth does and when he stresses a word is read
-//! from the letters of his line, for nobody has recorded it yet. A recording
-//! can take the place of `Line` later and give the same answers.
+//! from the letters of his line, or heard from the line itself if there is a
+//! recording of it (sound/voice.rs).
 use super::{
     Frame, Rigid, Walk, carry::seen, digits, gaze, life::Nature, mouth::Bite, ramp, skeleton::*,
 };
@@ -14,6 +14,8 @@ const LETTER: f32 = 0.058;
 const GAP: f32 = 0.035;
 const COMMA: f32 = 0.24;
 const STOP: f32 = 0.46;
+/// Seconds from one look at a recorded line to the next.
+const LOOKS: f32 = 0.03;
 /// Radians that the jaw is open for the widest vowel.
 const WIDE: f32 = 0.082;
 /// A stressed word moves the head by this much, in radians, and the forearm.
@@ -94,6 +96,27 @@ impl Line {
         }
         it.seconds = now;
         it
+    }
+
+    /// A line that can be heard: how long it is, how far his mouth is open at a
+    /// moment of it, and when he stresses a word.
+    pub fn heard(seconds: f32, open: impl Fn(f32) -> f32, beats: &[f32]) -> Self {
+        let count = (seconds / LOOKS) as usize + 1;
+        let sounds = (0..count).map(|i| {
+            let at = i as f32 * LOOKS;
+            let open = open(at).clamp(0., 1.);
+            Sound {
+                at,
+                open,
+                // Lips part with the first breath of it and meet between words.
+                lips: ramp(0.02, 0.35, open),
+            }
+        });
+        Self {
+            sounds: sounds.collect(),
+            beats: beats.to_vec(),
+            seconds,
+        }
     }
 
     /// What his mouth does so many seconds after he has begun.
@@ -310,6 +333,23 @@ mod tests {
         let line = Line::of("aba");
         let b = line.sounds[1].at;
         assert!(line.mouth(b).lips < 0.05 && line.mouth(line.sounds[0].at).lips > 0.8);
+    }
+
+    #[test]
+    fn the_mouth_goes_with_a_line_that_is_heard() {
+        // Three syllables, and silence before the last one.
+        let open = |t: f32| match t {
+            t if t < 0.8 => (std::f32::consts::PI * t / 0.4).sin().abs(),
+            t if t > 1.2 => (std::f32::consts::PI * (t - 1.2) / 0.4).sin().max(0.),
+            _ => 0.,
+        };
+        let line = Line::heard(1.6, open, &[0.1]);
+        assert_eq!(line.seconds, 1.6);
+        assert!(line.mouth(0.2).jaw > 0.9 * WIDE && line.mouth(1.4).jaw > 0.9 * WIDE);
+        let quiet = line.mouth(1.);
+        assert!(quiet.jaw < 0.05 * WIDE && quiet.lips < 0.05);
+        assert!(line.beat(0.3) > 0.5 && line.beat(1.2) == 0.);
+        assert_eq!(line.mouth(1.8), Bite::default());
     }
 
     #[test]

@@ -1149,6 +1149,11 @@ impl Living {
     }
 
     /// The flames that he hears from here.
+    /// Who speaks now, if there is a recording of what he says.
+    pub fn says(&self) -> Option<crate::sound::voice::Speaker> {
+        self.systems.speech.says()
+    }
+
     pub fn heard(&self, ears: scene::Camera) -> crate::sound::Flame {
         self.systems.torch.heard(ears, self.systems.labour.burns())
     }

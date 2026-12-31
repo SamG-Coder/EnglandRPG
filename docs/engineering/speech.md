@@ -52,9 +52,9 @@ After sunset the game takes the colours out of everything and lays blue over it,
 
 ## Mouths and hands
 
-There are no recorded voices. A line lasts as long as somebody needs to say it, about four and a half syllables a second with a breath at each comma and stop. The light bodies of a crowd have kept the line between their lips, so they speak like everybody else. Lips meet for M, B and P, and the jaw opens for vowels, widest for A. A long word is stressed: head and forearm go with it. Whoever listens looks at the speaker and nods at the end of a long line. Nobody stares, and somebody who has to think first looks past the other one.
+Where there is a recording of a line it is heard in the speaker's own [voice](voices.md), and his mouth, his nods and his hand go with it. All other lines are silent. Such a line lasts as long as somebody needs to say it, about four and a half syllables a second with a breath at each comma and stop. The light bodies of a crowd have kept the line between their lips, so they speak like everybody else. Lips meet for M, B and P, and the jaw opens for vowels, widest for A. A long word is stressed: head and forearm go with it. Whoever listens looks at the speaker and nods at the end of a long line. Nobody stares, and somebody who has to think first looks past the other one.
 
-`people::speech::Line` is the place for a voice. A recording has to give its length, how far the mouth is open at a moment, and where the stress lies.
+`people::speech::Line` holds both kinds. A recording gives its length, how far the mouth is open at a moment, and where the stress lies.
 
 ## With whom, and when
 

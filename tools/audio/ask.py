@@ -51,28 +51,58 @@ def save(link, helper, path):
     print(f'{path.stem}: {path.stat().st_size} bytes', flush=True)
 
 
-def ask(takes, output):
+def saver():
+    """The plugin's own way to save a file behind a link."""
     scripts = Path.home() / '.codex/plugins/cache/openai-curated-remote/audiogen'
-    helper = max(scripts.glob('*/skills/generate-audio/scripts/save_track.py'))
+    return max(scripts.glob('*/skills/generate-audio/scripts/save_track.py'))
+
+
+def run(folder, text, heard):
+    """Has a request done in a folder without a file being written there. `heard`
+    gets what each tool was given and what it answered."""
+    command = [shutil.which('codex'), 'exec', '--ephemeral', '--no-read-memories', '--skip-git-repo-check',
+               '--sandbox', 'read-only', '--json', '--cd', str(folder), '-']
+    codex = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             encoding='utf-8')
+    codex.stdin.write(text)
+    codex.stdin.close()
+    for line in codex.stdout:
+        event = json.loads(line)
+        item = event.get('item') or {}
+        if event.get('type') in ('error', 'turn.failed'):
+            told = event.get('message') or (event.get('error') or {}).get('message', '')
+            print('stopped:', re.sub(r'\S*(://|sediment)\S*', '', told)[:200], flush=True)
+        if item.get('result') is not None:
+            given = item.get('arguments') or {}
+            given = json.loads(given) if isinstance(given, str) else given
+            heard(given if isinstance(given, dict) else {}, item['result'])
+    return codex.wait()
+
+
+def listen(folder, text):
+    """The answer of somebody who can hear to a request about the files of a
+    folder made for it. He has a copy of them there and nothing else."""
+    said = Path(folder) / 'said.txt'
+    subprocess.run([shutil.which('codex'), 'exec', '--ephemeral', '--no-read-memories', '--skip-git-repo-check',
+                    '--sandbox', 'workspace-write', '--cd', str(folder), '-o', str(said), '-'], input=text,
+                   encoding='utf-8', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return said.read_text(encoding='utf-8').strip() if said.exists() else 'nothing said'
+
+
+def ask(takes, output):
+    helper = saver()
     output.mkdir(parents=True, exist_ok=True)
     if there := [name for name in takes if (output / f'{name}.wav').exists()]:
         raise FileExistsError(f'Use a fresh folder for {", ".join(there)}')
     wanted = {name: arguments(take) for name, take in takes.items()}
-    command = [shutil.which('codex'), 'exec', '--ephemeral', '--no-read-memories', '--skip-git-repo-check',
-               '--sandbox', 'read-only', '--json', '--cd', str(output), '-']
-    codex = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             encoding='utf-8')
-    codex.stdin.write(ASK + json.dumps(wanted, indent=1))
-    codex.stdin.close()
-    for line in codex.stdout:
-        item = json.loads(line).get('item') or {}
-        given = item.get('arguments') or {}
-        seed = given.get('seed') if isinstance(given, dict) else None
-        name = next((name for name, take in takes.items() if take['seed'] == seed), None)
-        for link in links(item.get('result')) if name else ():
+
+    def heard(given, result):
+        name = next((name for name, take in takes.items() if take['seed'] == given.get('seed')), None)
+        for link in links(result) if name else ():
             if not (output / f'{name}.wav').exists():
                 save(link, helper, output / f'{name}.wav')
-    codex.wait()
+
+    run(output, ASK + json.dumps(wanted, indent=1), heard)
     if missing := [name for name in takes if not (output / f'{name}.wav').exists()]:
         raise SystemExit(f'Not made: {", ".join(missing)}')
 

@@ -1,0 +1,59 @@
+{
+ "delivery": "The same person alone from the first word to the last, who says a number of single lines to a neighbour a step away, with a silence of a second after each. An ordinary low speaking voice, talking as people do at home, with the small changes of pace and pitch of real talk, never as if reading, nothing performed or announced. Dry and close, no room, no music, no noise. Nobody else is there.",
+ "lead": "Well, that's how it is, and I've said so all along.",
+ "seconds": 67,
+ "quality": 3,
+ "voices": {
+  "young-man": {
+   "begins": "A young adult Geordie performer",
+   "seed": 260100,
+   "delivery": "A young man of about twenty-five who has always lived in a village in Yorkshire, with the soft northern accent of that place, short flat vowels and an easy everyday way of talking."
+  },
+  "old-man": {
+   "begins": "At seventy, he speaks Sheffield English",
+   "seed": 260200,
+   "delivery": "A man of about sixty from Yorkshire, slow and low."
+  },
+  "young-woman": {
+   "begins": "Ffion is thirty, with Swansea English",
+   "seed": 260300,
+   "delivery": "A young woman of about thirty from Yorkshire."
+  },
+  "old-woman": {
+   "begins": "An older seabird with the speaking age of a Yorkshire woman",
+   "seed": 260400,
+   "delivery": "A woman of about fifty-five from Yorkshire."
+  }
+ },
+ "pilot": {
+  "talks": [
+   "home-richard",
+   "home-margaret",
+   "home-table",
+   "first-work"
+  ],
+  "more": {
+   "young-man": [
+    "Can it wait a bit? I've got to have this done today.",
+    "Go on, I can hear you. I just can't leave this while it's hot.",
+    "Let me finish this one first, or I'll have to heat it all over again.",
+    "I'm going",
+    ", so you'll have to talk while I walk.",
+    "to the forge"
+   ],
+   "old-man": [
+    "Can it wait a bit? I've got to have this done today."
+   ],
+   "young-woman": [
+    "Can it wait a bit? I've got to have this done today.",
+    "Joan's ale is good this week. You should have tasted the last lot.",
+    "You're up early. I thought I was the only one.",
+    "Good night. Mind the ruts, you can't see them now.",
+    "Let me eat this first, I've had nothing since before it was light."
+   ],
+   "old-woman": [
+    "Can it wait a bit? I've got to have this done today."
+   ]
+  }
+ }
+}
