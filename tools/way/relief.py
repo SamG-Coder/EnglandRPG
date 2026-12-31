@@ -21,7 +21,7 @@ class Survey:
 
     def __init__(self):
         self.grids = [g.astype('f4')*.01-DATUM for g in wolds.load_detail()]
-        far = json.loads((HERE/'far.json').read_text())
+        far = json.loads((HERE/'far.json').read_text(encoding="utf8"))
         self.rings = np.array(far['rings'], float)
         z = np.array([[0. if v is None else v for v in row] for row in far['height']])
         self.far = np.concatenate([z, z[:, :1]], 1)-DATUM

@@ -32,7 +32,7 @@ def main():
     films = []
     for name in args.labels:
         path = args.scene/name
-        mode = json.loads((path/"report.json").read_text())["mode"]
+        mode = json.loads((path/"report.json").read_text(encoding="utf8"))["mode"]
         check(mode in ("Reference", "Analysis"), "unsupported film type")
         films.append(Film(path, mode))
     for f in films:

@@ -40,17 +40,17 @@ class Way:
 
     def __init__(self, folder, york, castle):
         files = {name: folder/name/f'{name}.json' for name in north.NAMES}|{'urquhart': castle}
-        site = {name: json.loads(Path(file).read_text())['site'] for name, file in files.items()}
+        site = {name: json.loads(Path(file).read_text(encoding="utf8"))['site'] for name, file in files.items()}
         self.names = ['york', *north.NAMES, 'urquhart']
-        self.zero = {name: np.array(json.loads((folder/name/'zero.json').read_text())) for name in self.names[:-1]}|{'urquhart': np.zeros(3)}
+        self.zero = {name: np.array(json.loads((folder/name/'zero.json').read_text(encoding="utf8"))) for name in self.names[:-1]}|{'urquhart': np.zeros(3)}
         street = np.array([np.array(p)+off*np.array([.65, .76]) for p, off in carriage.BOOTHAM])+self.zero['york'][:2]
         road = north.line()
         self.points = np.concatenate([street[:-1], road[10:]])
         self.metres = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(self.points, axis=0), axis=1))])
         self.metres -= self.metres[len(street)-1]-5.
         boxes = [self.shut(site[name]['barriers'], name) for name in self.names[1:]]
-        lane = json.loads((folder/'york'/'lane-n.json').read_text())
-        own = json.loads(Path(york).read_text())['site']['barriers']
+        lane = json.loads((folder/'york'/'lane-n.json').read_text(encoding="utf8"))
+        own = json.loads(Path(york).read_text(encoding="utf8"))['site']['barriers']
         self.street = self.opened(own, lane['open'])+np.tile(self.zero['york'][:2], 2)
         self.boxes = np.concatenate(boxes)
         # The hurdles in the gate of the dyke stand aside for whoever comes with a horse.

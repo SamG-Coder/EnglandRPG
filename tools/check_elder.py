@@ -65,7 +65,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exe", type=Path)
     folder = ROOT / "fixtures/elder"
-    meta = json.loads((folder/"recipe.json").read_text())
+    meta = json.loads((folder/"recipe.json").read_text(encoding="utf8"))
     check(meta["sha256"] == sha256((folder/"V01.treegen").read_bytes()).hexdigest(),
           "TreeGen pack differs from recorded recipe")
     with tempfile.TemporaryDirectory() as tmp:

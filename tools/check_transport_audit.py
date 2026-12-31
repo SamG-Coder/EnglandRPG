@@ -26,7 +26,7 @@ def unit(a):
 
 def source():
     """Read channels omitted by the independent cutout picker."""
-    recipe = json.loads(TREE.with_name("recipe.json").read_text())
+    recipe = json.loads(TREE.with_name("recipe.json").read_text(encoding="utf8"))
     require(sha256(TREE.read_bytes()).hexdigest() == recipe["sha256"], "changed V01")
     with TREE.open("rb") as f:
         f.seek(4)

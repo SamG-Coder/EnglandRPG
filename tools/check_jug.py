@@ -8,7 +8,7 @@ from check_room import check, l2, load_pfm, opaque_response
 
 
 def measure(root):
-    h = json.loads((root / "side.json").read_text())
+    h = json.loads((root / "side.json").read_text(encoding="utf8"))
     check(h["parts"][0]["name"].startswith("J01"), "wrong scene")
     with (root / "side.bin").open("rb") as f:
         points = np.fromfile(f, "<f4", h["vertices"]*16).reshape(-1, 16)[:, :3]
@@ -42,7 +42,7 @@ def compare(root):
     for tag, native in [("J01", "j-native"), ("grip", "j-grip")]:
         ref = load_pfm(root / (tag+".pfm"))
         raw = load_pfm(root / (native+".pfm"))
-        report = json.loads((root / (native+".json")).read_text())
+        report = json.loads((root / (native+".json")).read_text(encoding="utf8"))
         check(ref.shape == raw.shape and report["validation"], "mismatched run")
         err = l2(raw, ref)
         results[tag] = {"frame_l2": err, "difference_mean": (raw-ref).mean((0, 1)).tolist(),

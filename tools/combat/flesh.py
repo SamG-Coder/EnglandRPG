@@ -307,7 +307,7 @@ def vessels(work, bones):
                 run(np.array([under(c, unit(x + 0.3 * f), 3.8) for c, x, f in zip(main, across, front)]), 1.7, 2)
                 back = (main + other) / 2
                 run(np.array([under(c, -f, 4.2) for c, f in zip(back, front)]), 1.35, 2)
-    (work / "vessels.json").write_text(json.dumps(out))
+    (work / "vessels.json").write_text(json.dumps(out), encoding="utf8")
 
 
 def finish(group, work, man):
@@ -586,7 +586,7 @@ def block(work, coarse, corner, end):
     kind = np.where(who >= 0, tubes[np.load(work.parent / "blood.k.npy", "r")[np.maximum(who, 0)]], 0)
     row = np.full(shape, -1, np.int32)
     row[tuple(cells.T)] = np.arange(len(cells))
-    for a, b, radius, sort in json.loads((work / "vessels.json").read_text()):
+    for a, b, radius, sort in json.loads((work / "vessels.json").read_text(encoding="utf8")):
         a, b = np.array(a) - low, np.array(b) - low
         lo = np.maximum(np.floor(np.minimum(a, b) - radius - 7).astype(int), 0)
         hi = np.minimum(np.ceil(np.maximum(a, b) + radius + 8).astype(int), shape)
@@ -733,7 +733,7 @@ def bake(folder, residents, decoder, jobs, keep):
         for group, points, faces in pool.map(load, *zip(*[(folder, g, work, decoder) for g in GROUPS])):
             print(f"{group}: {points} points, {faces} faces", flush=True)
         for number, path in enumerate(residents):
-            doc = json.loads(path.read_text())
+            doc = json.loads(path.read_text(encoding="utf8"))
             h, spread = doc["motion"]["stature"], doc["motion"].get("spread", 0)
             man = work / f"man-{number}"
             man.mkdir()

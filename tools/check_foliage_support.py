@@ -36,7 +36,7 @@ def capture(exe, folder, name, steps, width=192, height=108, mode="analysis", sa
                         "--record", mode, "--width", str(width), "--height", str(height),
                         "--depth", "12", *opts], check=True, stdout=subprocess.DEVNULL)
     if mode == "timing":
-        data = json.loads((stem/"report.json").read_text())
+        data = json.loads((stem/"report.json").read_text(encoding="utf8"))
         require((data["width"], data["height"], data["samples"]) == (width, height, 1)
                 and len(data["frames"]) == 1 and data["validation"], "expected one timed frame")
         return data["frames"][0]["rays"]

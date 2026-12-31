@@ -294,7 +294,7 @@ class Scan(unittest.TestCase):
             rows = [[a, b, 0., 0., 1., 0., 0.] for a, b in zip(x.ravel().tolist(), y.ravel().tolist())]
             path.write_text(json.dumps(dict(
                 vertices=124, triangles=201, parts=[dict(name='Ground | field', role='surface', triangles=200), dict(name='Tuft', role='surface', triangles=1)],
-                site=dict(lower=[0., 0.], shape=[81, 81], pitch=.5, patches=dict(Tuft=rows)))))
+                site=dict(lower=[0., 0.], shape=[81, 81], pitch=.5, patches=dict(Tuft=rows)))), encoding="utf8")
             scan = bare.Scan(path)
             far = scan.bare()
             del scan.corners, scan.parts

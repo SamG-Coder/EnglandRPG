@@ -244,7 +244,7 @@ def run(line, args, log):
     watch = card_load.watch(line[len(shlex.split(args.front))])
     try:
         # Relative scene and fixture paths resolve from the prepared checkout.
-        with log.open("w") as out:
+        with log.open("w", encoding="utf8") as out:
             subprocess.run(line, cwd=args.project, check=True, stdout=out, stderr=subprocess.STDOUT)
     finally:
         load = watch and watch.close()
@@ -298,7 +298,7 @@ def measure(args):
                     begin = time.monotonic()
                     load = run(line, args, target.with_suffix(".log"))
                     note["others"][build][name] = load
-                    (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n")
+                    (folder / "bench.json").write_text(json.dumps(note, indent=2) + "\n", encoding="utf8")
                     busy = load["mean"] if load else 0
                     print(build, name, f"others {busy:.0f}%" if load else "", flush=True)
                     if not counts or busy <= QUIET or patience <= 0:

@@ -47,7 +47,7 @@ class Fit:
     """A finished blade, and everything that lies round it."""
 
     def __init__(self, name):
-        listed = json.loads((ARMS / "swords.json").read_text())
+        listed = json.loads((ARMS / "swords.json").read_text(encoding="utf8"))
         model = next(it["model"] for it in listed if it["id"] == name)
         steel = next(p for layer, p, _ in surfaces(ARMS / f"{model}.bin") if layer == "metal")
         x, y, z = np.abs(steel[:, 0]) * 1000, np.abs(steel[:, 1]) * 1000, steel[:, 2] * 1000

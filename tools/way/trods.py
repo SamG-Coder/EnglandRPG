@@ -359,7 +359,7 @@ def main(folder, village, strip_of=None):
         box = [(start-65., start+65.)]
         before, new = Old(village, box), Old(lane, box)
         pieces.append(('join', *joined(before, new, start, ahead)[:2]))
-        plants = grass(json.loads(lane.read_text())['patches'], site['patches'], before, start, ahead)
+        plants = grass(json.loads(lane.read_text(encoding="utf8"))['patches'], site['patches'], before, start, ahead)
         print('join', len(pieces[-1][1]), 'corners', sum(map(len, plants.values())), 'plants')
     for name, rows in colonies(village, site).items():
         plants[name] = plants.get(name, [])+rows
@@ -369,13 +369,13 @@ def main(folder, village, strip_of=None):
         f.append(face+at)
         at += len(row)
     v, f = np.concatenate(v), np.concatenate(f)
-    table = json.loads(village.with_suffix('.surfaces.json').read_text())['maps']
+    table = json.loads(village.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
     head = dict(version=1, vertices=len(v), triangles=len(f), maps=[['ground', table['ground']['sha256']]], charts=[],
                 parts=[dict(name=f'Ground | trod {name}', triangles=len(face), role='surface') for name, _, face in pieces],
                 # Feet stand on the old ground, a finger lower.
                 ground=dict(lower=site['lower'], shape=[2, 2], height_mm=[-400000]*4),
                 barriers=[], interiors=[], bare=bare, sunk=[], plants=[], patches=plants)
-    (Path(folder)/'trods.json').write_text(json.dumps(head))
+    (Path(folder)/'trods.json').write_text(json.dumps(head), encoding="utf8")
     with (Path(folder)/'trods.bin').open('wb') as out:
         out.write(v.astype('<f4').tobytes())
         out.write(f.astype('<u4').tobytes())

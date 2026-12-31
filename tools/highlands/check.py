@@ -39,7 +39,7 @@ def solid(site, z):
 
 def gaps(path):
     """Where the skin of the rock ends over the earth, so that one looks into it."""
-    head = json.loads(Path(path).read_text())
+    head = json.loads(Path(path).read_text(encoding="utf8"))
     many, file = head['vertices'], Path(path).with_suffix('.bin')
     corners = np.memmap(file, '<f4', 'r', shape=(many, 16))
     faces = np.memmap(file, '<u4', 'r', offset=64*many, shape=(head['triangles'], 3))
@@ -70,7 +70,7 @@ def gaps(path):
 
 
 def main(path):
-    site = json.loads(Path(path).read_text())['site']
+    site = json.loads(Path(path).read_text(encoding="utf8"))['site']
     nx, ny = site['shape']
     z = np.array(site['height_mm'], float).reshape(ny, nx)/1000. if site.get('height_mm') else np.fromfile(Path(path).with_suffix('.heights'), '<i2').reshape(ny, nx)/1000.
     lo, pitch = np.array(site['lower']), site['pitch']

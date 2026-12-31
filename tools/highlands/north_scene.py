@@ -428,7 +428,7 @@ class Piece(ride.Leg):
             v[:, :3] -= self.zero.astype('f4')
         super().write()
         # north_locks.py asks for it
-        (self.folder/'zero.json').write_text(json.dumps(self.zero.tolist()))
+        (self.folder/'zero.json').write_text(json.dumps(self.zero.tolist()), encoding="utf8")
 
 
 def main():

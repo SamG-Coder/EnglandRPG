@@ -298,12 +298,12 @@ def main():
     args = cli.parse_args()
     cv2.setNumThreads(1)
     root = args.folder
-    poses = [json.loads(line) for line in (root/"poses.ndjson").read_text().splitlines()]
+    poses = [json.loads(line) for line in (root/"poses.ndjson").read_text(encoding="utf8").splitlines()]
     fits = [json.loads(p.read_bytes())["motion"] for p in args.fits]
     paths = np.stack([arm(poses, fit, i) for i, fit in enumerate(fits)], axis=1)
     contacts = defaultdict(list)
     for src in args.contacts:
-        for line in src.read_text().splitlines():
+        for line in src.read_text(encoding="utf8").splitlines():
             row = json.loads(line)
             contacts[row["frame"]].append(row)
     ranges = args.window or [(16,47,66,0), (94,123,144,0), (308,340,359,1)]

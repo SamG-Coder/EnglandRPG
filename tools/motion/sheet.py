@@ -47,7 +47,7 @@ def turned(q, v):
 
 class Trace:
     def __init__(self, folder, who=0, stage=None):
-        head = json.loads((folder/'trace.json').read_text())
+        head = json.loads((folder/'trace.json').read_text(encoding="utf8"))
         rows = np.fromfile(folder/'trace.bin', '<f4').reshape(head['count'], -1)
         self.hz, self.pictures, joints = head['hz'], head['pictures'], head['joints']
         self.lens = rows[:, :7]

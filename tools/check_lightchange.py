@@ -18,7 +18,7 @@ from check_room import opaque_response
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENE = ROOT / "fixtures/slit/slit.json"
-SCENE_DATA = json.loads(SCENE.read_text())
+SCENE_DATA = json.loads(SCENE.read_text(encoding="utf8"))
 WIDTH, HEIGHT, FOV = 192, 128, 52.
 EYES = [[-.20, 1.84, 1.95], [.30, 1.70, 1.95]]
 FLOOR = .01
@@ -387,7 +387,7 @@ def main():
         for seed in LIVE_SEEDS:
             render(args.exe, path/f'live{seed}', steps, seed, 'analysis', CAP, args.nee)
         require(digest(args.exe) == build['sha256'], 'build changed during replay')
-    build, ref_build = [json.loads((p/'build.json').read_text()) for p in (path, ref)]
+    build, ref_build = [json.loads((p/'build.json').read_text(encoding="utf8")) for p in (path, ref)]
     require(build['scene_sha256'] == ref_build['scene_sha256'] == hashes, 'scene changed')
     target, uncertainty, direct, reference_gap, control = references(ref, shape)
     runs = []

@@ -220,7 +220,7 @@ def route(plan, height):
 def written(path, eye, ahead, t, fov, gain=None):
     rows = [dict(eye=[round(float(c), 5) for c in e], aim=[round(float(c), 5) for c in e+4.*a], fov=fov, cut=k == 0, time=dict(wind=round(20.+float(s), 5)),
                  **({} if gain is None else dict(gain=round(float(gain[k]), 5)))) for k, (e, a, s) in enumerate(zip(eye, ahead, t))]
-    path.write_text(json.dumps(rows, separators=(',', ':')))
+    path.write_text(json.dumps(rows, separators=(',', ':')), encoding="utf8")
 
 
 def engine(exe, scene, folder, size, dlss, how, log):

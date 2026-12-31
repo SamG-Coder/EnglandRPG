@@ -60,7 +60,7 @@ class Village:
     """Things that the prepared village lends, corner for corner."""
 
     def __init__(self):
-        head = VILLAGE.with_suffix('.json').read_text()
+        head = VILLAGE.with_suffix('.json').read_text(encoding="utf8")
         data = json.JSONDecoder()
         self.count, self.faces = (int(head[head.index(k)+len(k):].split(',')[0].strip(' :'))
                                   for k in ('"vertices"', '"triangles"'))
@@ -94,7 +94,7 @@ class City:
         self.folder, self.seed = Path(folder), seed
         self.rng = np.random.default_rng(seed)
         self.parts, self.patches, self.stock, self.lent = [], {}, {}, {}
-        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
+        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         kit.METRES.update({name: row['metres'] for name, row in table.items()})
         # how the copies look, and the roofs and fronts that stand already
         self.looks, self.tops, self.faces, self.gaps = {}, [], [], []
@@ -1222,7 +1222,7 @@ class City:
                 of.pop(name, None)
         folder = self.folder
         folder.mkdir(parents=True, exist_ok=True)
-        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text())['maps']
+        table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         source = np.memmap(VILLAGE.with_suffix('.maps'), '<u4', 'r')
         used = set()
         names = {row['address']: name for name, row in table.items()}
@@ -1259,7 +1259,7 @@ class City:
                 registry[name] = dict(row, address=cursor)
                 cursor += len(record)
         assert registry['ground']['address'] == 0 and registry['sward']['address'] == 2+3*2048**2
-        (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1))
+        (folder/f'{self.name}.surfaces.json').write_text(json.dumps(dict(maps=registry, parts={}), indent=1), encoding="utf8")
         doors.moving(self)
         light, emitter = self.village.light, self.village.part(None, 2)
         jobs = self.parts+[(name, mesh.arrays()) for name, mesh in sorted(self.stock.items())]+sorted(self.lent.items())
@@ -1303,7 +1303,7 @@ class City:
         roomy(cursor, folder/'trees', {t['species'] for t in site['plants']})
         data = dict(version=1, **view, fov=78., light=light, vertices=vertices,
                     triangles=triangles, parts=parts, maps=True, site=site)
-        (folder/f'{self.name}.json').write_text(json.dumps(data))
+        (folder/f'{self.name}.json').write_text(json.dumps(data), encoding="utf8")
         placed = {k: len(v) for k, v in self.patches.items()}
         print('triangles', triangles, 'vertices', vertices, 'parts', len(parts), 'copies', sum(placed.values()))
         print('triangles in sight, copies counted',

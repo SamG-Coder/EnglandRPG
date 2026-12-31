@@ -43,13 +43,13 @@ class York:
     """What the finished city says about itself."""
 
     def __init__(self, file):
-        self.site = json.loads(file.read_text())
+        self.site = json.loads(file.read_text(encoding="utf8"))
         self.parts = {p['name'] for p in self.site['parts']}
         site = self.site = self.site['site']
         high = site.get('height_mm') or np.fromfile(file.with_suffix('.heights'), '<i2')
         self.high = np.asarray(high).reshape(site['shape'][::-1])*.001
         self.low = np.array(site['lower'])
-        self.maps = json.loads(file.with_suffix('.surfaces.json').read_text())['maps']
+        self.maps = json.loads(file.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         self.words = np.memmap(file.with_suffix('.maps'), '<u4', 'r')
         self.trees = {q.stem for q in (file.parent/'trees').glob('*.treegen')}
 
@@ -197,11 +197,11 @@ def main():
     head = dict(version=1, vertices=len(v), triangles=len(f), maps=[[n, york.maps[n]['sha256']] for n in names], parts=parts, ground=field, barriers=[],
                 interiors=[], patches={k: np.round(r, 4).tolist() for k, r in sorted(patches.items())}, bare=[bare], sunk=[it.outline(HALF-INNER, 16., SHOWS-4.)],
                 plants=trees, open=np.round(open_, 3).tolist())
-    (folder/'lane-n.json').write_text(json.dumps(head))
+    (folder/'lane-n.json').write_text(json.dumps(head), encoding="utf8")
     with (folder/'lane-n.bin').open('wb') as out:
         out.write(v.astype('<f4').tobytes())
         out.write(f.astype('<u4').tobytes())
-    (folder/'zero.json').write_text(json.dumps(it.zero.tolist()))
+    (folder/'zero.json').write_text(json.dumps(it.zero.tolist()), encoding="utf8")
     print('lane N', len(v), 'corners', len(f), 'triangles', len(trees), 'plants', sum(map(len, patches.values())), 'copies', len(open_), 'openings', 'zero', it.zero.tolist())
 
 

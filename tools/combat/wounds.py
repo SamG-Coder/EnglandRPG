@@ -46,7 +46,7 @@ def limb(side, part):
 
 class Skin:
     def __init__(self, manifest):
-        item = next(i for i in json.loads(manifest.read_text())["items"] if i["slot"] == "body")
+        item = next(i for i in json.loads(manifest.read_text(encoding="utf8"))["items"] if i["slot"] == "body")
         path, n = manifest.with_name(item["asset"] + ".bin"), item["vertices"]
         first = item["sections"][0]["triangles"]
         faces = np.memmap(path, "<u4", "r", offset=64 * n, shape=(first, 3))
@@ -264,7 +264,7 @@ def main():
         data = CASES[args.case](Skin(wearer), args.man)
         data["fight"] |= args.fight
         path = args.folder / "case.json"
-        path.write_text(json.dumps(data, indent=1))
+        path.write_text(json.dumps(data, indent=1), encoding="utf8")
     else:
         path = Path(args.case)
     env = dict(os.environ, ENGLANDRPG_FLESH_REVIEW=str(path.resolve()))

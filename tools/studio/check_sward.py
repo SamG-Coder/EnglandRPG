@@ -220,7 +220,7 @@ def check(args):
                       'hue', [round(m['hue_degrees'], 1) if m['hue_degrees'] is not None else None
                               for m in samples], flush=True)
     args.output.parent.mkdir(exist_ok=True, parents=True)
-    args.output.write_text(json.dumps(results, allow_nan=False, indent=2)+'\n')
+    args.output.write_text(json.dumps(results, allow_nan=False, indent=2)+'\n', encoding="utf8")
 
 
 if __name__ == '__main__':

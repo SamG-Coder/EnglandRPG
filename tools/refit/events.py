@@ -102,7 +102,7 @@ def test_choice(pair, stable):
 
 
 def movie_film(path):
-    r = json.loads((path/"report.json").read_text())
+    r = json.loads((path/"report.json").read_text(encoding="utf8"))
     return SimpleNamespace(report=r, frames=r["frames"], w=r["width"], h=r["height"])
 
 

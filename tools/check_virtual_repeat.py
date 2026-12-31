@@ -77,9 +77,9 @@ def main():
         path = args.out/"repeat-route.json"
         steps = [step for i, step in enumerate(route("glass")) if i in FRAMES]
         if path.exists():
-            check(json.loads(path.read_text()) == steps, "changed route")
+            check(json.loads(path.read_text(encoding="utf8")) == steps, "changed route")
         else:
-            path.write_text(json.dumps(steps, indent=2)+"\n")
+            path.write_text(json.dumps(steps, indent=2)+"\n", encoding="utf8")
         subprocess.run([args.exe.resolve(), FIXTURES/"glass.json", "--route", path,
                         "--sequence", args.out/args.high, "--record", "reference", "--samples", "8192",
                         "--batch", "8", "--seed", "98001", "--width", "192", "--height", "192",
@@ -92,7 +92,7 @@ def main():
           and high.report['validation'] and control.report['validation'], "unexpected references")
     for label in args.analysis:
         metrics = compare(args.out, label, control, high)
-        (args.out/label/"repeat.json").write_text(json.dumps(metrics, indent=2, allow_nan=False)+"\n")
+        (args.out/label/"repeat.json").write_text(json.dumps(metrics, indent=2, allow_nan=False)+"\n", encoding="utf8")
         print(label, "jump +4 absolute", f"{metrics[JUMP]['jump_four_abs']:.3%}",
               "bias", f"{metrics[JUMP]['jump_four_bias']:+.3%}")
 

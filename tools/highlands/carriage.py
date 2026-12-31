@@ -147,7 +147,7 @@ def goes_round(line, boxes, room=ROOM, turns=4000, enough=1., keeps=False):
 
 
 def main():
-    york = json.loads(Path(sys.argv[1]).read_text())['site']
+    york = json.loads(Path(sys.argv[1]).read_text(encoding="utf8"))['site']
     high = york.get('height_mm') or np.fromfile(Path(sys.argv[1]).with_suffix('.heights'), '<i2')
     high = np.asarray(high).reshape(york['shape'][::-1])
     low, pitch = np.array(york['lower']), york['pitch']
@@ -169,7 +169,7 @@ def main():
             on = np.linspace(stretch.START, stretch.END, 80 if leg['by'] == 'pony' else 24)
             line = np.stack([np.interp(on, way.points[:, 1], way.points[:, 0]), on], 1)
             if leg['by'] == 'pony':
-                line = goes_round(line, np.array(json.loads(Path(sys.argv[2]).read_text())['site']['barriers'], float))
+                line = goes_round(line, np.array(json.loads(Path(sys.argv[2]).read_text(encoding="utf8"))['site']['barriers'], float))
             height = lambda p, land=land: float(land.height(*np.asarray(p)))
         line = np.round(np.asarray(line, float), 2)
         out.append(dict(leg, line=line.tolist(), levels=[round(height(line[0]), 3), round(height(line[-1]), 3)]))

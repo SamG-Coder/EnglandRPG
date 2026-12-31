@@ -107,7 +107,7 @@ class Scene:
     """Points of the scene by the axes of the things that stand there."""
 
     def __init__(self, path, land=None):
-        site = json.loads(Path(path).read_text())['site']
+        site = json.loads(Path(path).read_text(encoding="utf8"))['site']
         self.seats = {s['id']: s for s in site['seats']}
         self.known = {s['house'] for s in site['seats']}
         self.land = land or glen.Glen()
