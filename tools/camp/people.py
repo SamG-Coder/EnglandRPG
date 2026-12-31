@@ -35,7 +35,7 @@ STORY = {
     'adam': ('he is ill in the morning', [(-.4, 'camp-bed-side'), (6., 'camp-with-blades')]),
 }
 #: The one who pays them: his name, how old he is, and his day.
-CLERK = ('Richard Norton', 44, ('he counts the money under the cloth in the evening, and in the morning he rides ahead', [(-.4, 'camp-ahead'), (6., 'camp-counts')]))
+CLERK = ('Edmund Wykford', 44, ('he counts the money under the cloth in the evening, and in the morning he rides ahead', [(-.4, 'camp-ahead'), (6., 'camp-counts')]))
 KEPT = 'gillecrist'          # somebody of the list whose record shows its fields
 
 
