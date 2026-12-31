@@ -1139,7 +1139,7 @@ impl Speech {
             let place = talk.stands.get(&talk.with).filter(|_| talk.calls.is_some());
             let there = place.is_none_or(|[it, _]| at.distance(Vec2::from(*it)) < 0.4);
             // In a small house he can be in the way himself.
-            let near = far < calls(&talk).unwrap_or(BEGINS);
+            let near = far < calls(talk).unwrap_or(BEGINS);
             self.waited = if near && !there {
                 self.waited + now.dt
             } else {
