@@ -501,8 +501,11 @@ impl Horses {
                 now.parish.left.remove(&own.id);
             }
             let Some(stands) = now.parish.stands(own) else {
-                if (first || self.all[i].stands.is_some()) && unseen(now, here) {
-                    self.all[i].goes_away(now.floor);
+                // One that he has let go stays until nobody sees her.
+                let horse = &mut self.all[i];
+                let away = horse.last.is_none() || now.unseen(here.extend(now.view.eye.z - EYE));
+                if horse.dress != GONE && away {
+                    horse.goes_away(now.floor);
                 }
                 continue;
             };
