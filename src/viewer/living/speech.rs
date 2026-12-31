@@ -1058,7 +1058,8 @@ impl Speech {
             let other = now.parish.folk.get(who);
             let most = PARTS + it.talk.near.map_or(0., |near| near - NEAR);
             let far = other.is_none_or(|it| Vec2::from(it.at).distance(him) > most);
-            let far = far && !it.seated;
+            // Whoever only listens may stand where he likes.
+            let far = far && !it.seated && !it.talk.may.contains(who);
             far || now.parish.is_dead(who) || now.parish.hidden.contains(who)
         };
         now.fights()

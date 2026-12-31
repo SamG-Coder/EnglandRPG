@@ -111,8 +111,11 @@ impl Favours {
             let far = face.distance(eye);
             (free && far < CALLS && now.floor.in_sight(face, eye)).then_some(far)
         };
+        // Whoever has a place in a scene of the story now asks for nothing else.
+        let stands = now.parish.who_stands();
         let all = now.parish.asks().into_iter();
         let all = all.filter(|(_, who)| self.called.get(who) != Some(&day));
+        let all = all.filter(|(_, who)| stands.iter().all(|(it, ..)| it != who));
         let all = all.filter_map(|(favour, who)| Some((near(who)?, favour, who)));
         if let Some((_, favour, who)) = all.min_by(|a, b| a.0.total_cmp(&b.0)) {
             now.tell(who, &favour.calls);
