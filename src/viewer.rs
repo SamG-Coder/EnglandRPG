@@ -20,9 +20,8 @@ mod combat_review;
 mod controller;
 mod experiment;
 mod flesh_review;
-mod input;
-// Not every system uses all of it yet.
 mod grounds;
+mod input;
 mod living;
 mod locks;
 mod lost;
@@ -38,8 +37,7 @@ pub(crate) mod preferences;
 pub(crate) mod priority;
 mod review;
 mod road;
-/// Nobody sends for another place yet. The locks on the way will.
-#[cfg_attr(not(test), allow(dead_code))]
+mod shows;
 mod stream;
 mod swim;
 mod understudy;
@@ -1188,148 +1186,16 @@ impl Live {
         if let Some(wader) = &mut self.wader {
             wader.show(&mut pose);
         }
-        if let Some(audio) = &mut self.audio {
-            audio.motion = crate::sound::Travel {
-                eye: control.eye,
-                ahead: control.forward,
-                seconds: dt,
-                grounded: self.grounded
-                    && !swinging
-                    && panel.is_none()
-                    && !self.living.as_ref().is_some_and(|living| living.wades())
-                    && !self.wader.as_ref().is_some_and(|wader| wader.wades()),
-                loaded: keys.loaded,
-                timing,
-            };
-            if let Some(living) = &mut self.living {
-                audio.hour = living.parish.now.hour() as f32;
-                let fights = (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard());
-                audio.mood = living.mood(fights);
-                audio.flame = living.heard(control);
-                let (swish, blow) = living.strikes(control);
-                (audio.swish, audio.blow) = (swish, blow.or(audio.blow));
-            }
-            if let Some(wader) = &mut self.wader {
-                audio.blow = wader.heard(control).or(audio.blow);
-            }
-        }
+        let grounded = self.grounded && !swinging && panel.is_none();
+        self.hears(control, dt, grounded, keys.loaded, timing);
+        let r = &mut self.renderer;
         if let Some(experiment) = &self.playback.experiment {
             experiment.apply(&mut pose)?;
         }
         r.set_pose(pose);
-        let clear = self.grounded && panel.is_none() && self.close.is_none();
-        r.mark = (self.bout.as_ref())
-            .filter(|_| clear)
-            .filter(|_| self.living.as_ref().is_none_or(|it| it.lens.is_none()))
-            .and_then(|bout| bout.mark());
-        let week = self.work.as_ref().map(|work| &work.week);
-        let living = self.living.as_deref();
-        let playing = o.smoke == 0 && !self.pacing.reviewing() && o.check_generation.is_none();
-        r.dot = living
-            .filter(|_| clear && playing && !fights)
-            .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
-            .and_then(|it| it.dot(control.eye, r.dot, whole));
-        // It goes in a fight, in a talk and while somebody is asleep.
-        let points = living
-            .filter(|it| clear && !fights && (playing || it.shows_points))
-            .filter(|_| !self.playback.blackout && r.settings.debug_view == 0)
-            .filter(|it| it.lens.is_none() && !it.speaks() && it.dark() == 0. && !it.is_dead());
-        let step = whole / 0.3;
-        self.points.share = match points {
-            Some(it) => {
-                self.points.signs = it.signs(control.eye);
-                (self.points.share + step).min(1.)
-            }
-            None => (self.points.share - step).max(0.),
-        };
-        self.points.heading = control.heading();
-        r.points(Some(&self.points))?;
-        r.fades(whole);
-        r.darken(living.map_or(week.map_or(0., Week::dark), living::Living::dark));
-        if let Some(panel) = panel {
-            r.menu(panel)?;
-        } else if r.outdoor() || self.bout.is_some() {
-            use crate::legend::Text;
-            let free = self.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-            let mut hint = self
-                .errand
-                .as_ref()
-                .filter(|_| self.grounded && week.is_none_or(Week::works))
-                .map_or("", |job| match job.hint(control) {
-                    lift if !free && lift.starts_with('X') => "You need both hands for the trough",
-                    hint => hint,
-                });
-            if self.grounded
-                && let Some(gate) = &self.gate
-            {
-                let loaded = self.errand.as_ref().is_some_and(bread::Errand::busy);
-                let prompt = gate.hint(control, loaded);
-                if !prompt.is_empty() {
-                    hint = prompt;
-                }
-            }
-            // The key does this first (press_living).
-            let offer = living.filter(|_| self.grounded).map_or("", |l| l.hint());
-            if !offer.is_empty() {
-                hint = offer;
-            }
-            // At peace his work comes first. When they call on him to give up he
-            // can do so in a fight as well.
-            if let Some(bout) = &self.bout
-                && (hint.is_empty() || bout.duel.on_guard() || bout.duel.down())
-            {
-                let own = bout.duel.hint();
-                if !(own.is_empty() && living.is_some_and(living::Living::is_called)) {
-                    hint = own;
-                }
-            }
-            let duel = self.bout.as_ref().map(|bout| &bout.duel);
-            let drowned = living.is_some_and(living::Living::has_drowned);
-            let fallen = drowned || duel.is_some_and(|duel| duel.down());
-            if let Some(living) = living.filter(|_| fallen) {
-                // Most of the time he gets up by himself.
-                let stays = duel.is_some_and(|duel| duel.helpless());
-                hint = if stays || living.is_dead() {
-                    living.fallen()
-                } else {
-                    ""
-                };
-            }
-            if let Some(work) = &self.work
-                && !fallen
-                && (hint.is_empty() || work.seen.spoken_to())
-            {
-                let word = work.week.hint(work.seen);
-                hint = if word.is_empty() { hint } else { word };
-            }
-            // A new line waits until the one in the last picture is gone.
-            let waits = r.is_fading();
-            let (text, alpha) = if r.settings.debug_view != 0 || waits {
-                (Text::Hidden, 0.)
-            } else if let Some((line, alpha)) =
-                (week.and_then(Week::line)).or(living.and_then(living::Living::line))
-            {
-                (Text::Line(line), alpha)
-            } else if let Some((page, chosen)) = living.and_then(living::Living::spoken) {
-                (Text::Speech(page, chosen), 1.)
-            } else if living.is_some_and(living::Living::speaks) {
-                (Text::Hidden, 0.)
-            } else if self.help {
-                (Text::Help, 1.)
-            } else if self.cue.1 > 0. {
-                (Text::Message(self.cue.0), (self.cue.1 * 2.5).min(1.))
-            } else if !hint.is_empty() {
-                (Text::Message(hint), 1.)
-            } else {
-                (Text::Hidden, 0.)
-            };
-            r.notice(text, alpha)?;
-            if !waits {
-                self.cue.1 = (self.cue.1 - whole).max(0.);
-            }
-        } else {
-            r.notice(crate::legend::Text::Hidden, 0.)?;
-        }
+        self.points_out(o, control, panel.is_none(), whole)?;
+        self.tells(control, panel, whole)?;
+        let r = &mut self.renderer;
         let record = Instant::now();
         self.chain.mark(Marker::SimulationEnd);
         self.chain.mark(Marker::RenderStart);
@@ -1382,37 +1248,8 @@ impl Live {
             ]);
         }
         if self.frames.is_multiple_of(15) && (o.smoke > 0 || self.pacing.gpu_ms.is_some()) {
-            let view = r.mode().label();
-            let channel = [
-                "",
-                "   sample",
-                "   spatial",
-                "   age",
-                "   motion",
-                "   direct diffuse",
-                "   indirect diffuse",
-                "   glossy",
-            ][r.settings.debug_view as usize];
-            let p = &self.playback;
-            let playback = if p.follow {
-                "guided"
-            } else if self.grounded {
-                "walking"
-            } else {
-                "free"
-            };
-            let state = if p.running && panel.is_none() {
-                ""
-            } else {
-                " paused"
-            };
-            let gpu = self
-                .pacing
-                .gpu_ms
-                .unwrap_or_else(|| times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms);
-            let hint = self.errand.as_ref().map_or("", |job| job.hint(r.camera));
-            self.window.set_title(&format!("EnglandRPG    {hint}    |    {} × {}    |    {playback}{state}    |    {view}{channel}    |    {:.2} ms GPU    |    EV {:+.2}    |    Esc  Menu",
-                width,height,gpu,r.settings.exposure));
+            let own = times.iter().sum::<f64>() + r.update_ms + r.reconstruct_ms;
+            self.writes_title(self.pacing.gpu_ms.unwrap_or(own), panel.is_none());
         }
         self.frames += 1;
         if o.smoke == 0 {
@@ -1547,8 +1384,7 @@ impl ApplicationHandler for App {
                 }
                 // Keep navigation and renderer controls out of the movement
                 // key map. Inspection shortcuts remain in the standalone lab.
-                if !l.pause.open()
-                    && l.input.focused
+                if l.input.focused
                     && !is_synthetic
                     && !event.repeat
                     && event.state.is_pressed()
@@ -1565,7 +1401,7 @@ impl ApplicationHandler for App {
                 let known = Input::movement_key(k)
                     || (l.living.is_some() && living::Living::takes(k))
                     || answers;
-                if l.pause.open() || (l.renderer.outdoor() && !known) {
+                if l.renderer.outdoor() && !known {
                     return;
                 }
                 if !l.input.key(k, event.state, is_synthetic, event.repeat) {
