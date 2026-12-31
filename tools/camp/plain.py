@@ -40,24 +40,66 @@ class Country:
         return z.reshape(shape)
 
 
+class Street(strone.Way):
+    """The street and the road, as soft as dry dust lies. The sun of a summer evening
+    stands three to nine degrees high, so whatever is steeper than a slope of about 0.08
+    throws a shadow, and whatever is shorter than four cells of the net throws one with
+    the corners of the net. So there are only broad waves here and wide wheel marks, and
+    all that is smaller is in the map of the dust (adobe.py)."""
+
+    def cut(self, x, y, z, look):
+        if self.level is None:
+            return z
+        on, off, run = self.near(x, y, self.half+5.)
+        if not len(on):
+            return z
+        p = np.stack([x[on], y[on], 0.*off], 1)
+        half = self.half*(1.+.62*(blots(p, 7., self.seed)-.5)+.26*(blots(p, 1.9, self.seed+1)-.5))
+        out = abs(off)-half
+        end = smooth(np.minimum(run, self.metres[-1]-run)/3.)
+        level = np.interp(run, self.metres, self.level)-.10*self.used
+        bed = level+.016*(noise(p, 1.1, self.seed+2)-.5)+.030*np.clip(off/half, -1., 1.)**2
+        # Far from where anybody walks the net is too wide for wheel marks, and their colour is enough.
+        fine = smooth((62.-np.hypot(p[:, 0]-8., p[:, 1]-2.))/14.)
+        for side, much in ((0., 1.), (.62*np.sin(run/23.+self.seed), .55)):
+            line = off-side-.35*(noise(np.stack([run, 0.*run, 0.*run], 1), 9., self.seed+7)-.5)
+            # Each wheel has a line of its own, now deep, now worn away.
+            own = p+np.sign(line)[:, None]*[17., 5., 0.]
+            line = line+.07*(noise(own, .85, self.seed+12)-.5)
+            wide = .215*(.80+.40*noise(own, 1.6, self.seed+14))
+            rut = np.exp(-((abs(line)-.73)/wide)**2)
+            worn = smooth((.6*noise(own, 3.4, self.seed+8)+.4*noise(own, 1.2, self.seed+15)-.24)/.46)
+            bed -= fine*self.wheels*much*worn*(rut-.25*np.exp(-((abs(line)-.73-1.9*wide)/wide)**2))
+            look['wet'][on] = np.maximum(look['wet'][on], rut*much*smooth((blots(p, 4.1, self.seed+9)-.38)/.34)*smooth(-out/.5))
+        w = smooth(1.-out/np.maximum(2.2+.8*abs(z[on]-level), .5))*end
+        z = z.copy()
+        z[on] += w*(bed+.55*np.maximum(out, 0.)*np.sign(z[on]-bed)*smooth(abs(z[on]-bed)/.3)-z[on])*smooth((6.-out)/.5)
+        # From the bare middle it fades through earth that is trodden now and then into the grass.
+        bare = smooth((.95-out+1.0*(noise(p, .85, self.seed+4)-.5)+.75*(noise(p, .27, self.seed+5)-.5)+.4*(noise(p, .10, self.seed+10)-.5))/(1.1+.55*self.half))*self.used
+        look['bare'][on] = np.maximum(look['bare'][on], bare*end)
+        look['way'][on] = np.minimum(look['way'][on], out)
+        look['wet'][on] = np.maximum(look['wet'][on], smooth((blots(p, 3.3, self.seed+6)*.75+noise(p, .8, self.seed+11)*.25-.50)/.38)*bare**2)
+        return z
+
+
 class Plain(stretch.Stretch):
     name, seed = 'camp', 7
     # clay with much sand, pale when it is dry
     soil = np.array([[.500, .390, .268], [.300, .222, .148]])
     grass = np.array([[.285, .222, .105], [.385, .305, .160]])
-    wheels, half, stones = .055, 2.15, 0.
+    wheels, half, stones = .021, 2.15, 0.
     turf, lush, close, broad = 7., .30, .95, (9., 20.)
 
     def __init__(self):
         self.leg, self.rock, self.steads = Country(), stretch.NoRock(), []
-        self.ways = [strone.Way(STREET, self.half, .62, 300+self.seed, self.wheels)]
+        self.ways = [Street(STREET, self.half, .62, 300+self.seed, self.wheels)]
         # where the walls stand: the middle of each and half of its thickness, for the earth at their feet
         self.feet = []
 
     def lie(self, x, y, z):
         p = flat(x, y)
         near = smooth((1500.-np.hypot(x, y))/900.)
-        return near*(.30*(noise(p, 47., 13)-.5)+.16*(noise(p, 13., 14)-.5)+.085*(blots(p, 3.4, 15)-.5)+.040*(blots(p, 1.1, 16)-.5)+.018*(blots(p, .38, 17)-.5))
+        return near*(.30*(noise(p, 47., 13)-.5)+.16*(noise(p, 13., 14)-.5)+.045*(blots(p, 4.2, 15)-.5)+.010*(blots(p, 1.4, 16)-.5))
 
     def inside(self, x, y):
         """How deep in the village a place lies, in metres, and less than nought outside."""
@@ -91,16 +133,9 @@ class Plain(stretch.Stretch):
         return np.stack([np.floor(across/17.)*7.3+bundle*3.1, bundle*5.7, 0.*across], 1)
 
     def churned(self, p, look):
-        """Heels and hooves have pressed small hollows into dust that was mud once."""
-        out = np.zeros(len(p))
-        on = np.where((look['bare'] > .35) & (np.hypot(p[:, 0], p[:, 1]) < 90.))[0]
-        if len(on):
-            q = p[on]
-            # In the middle feet have ground it smooth, and beside that single prints are left.
-            calm = .45+.55*smooth((blots(q, 2.6, 34)-.42)/.2)
-            print_ = smooth((blots(q, .23, 32)-.66)/.09)
-            out[on] = look['bare'][on]*(.010*(blots(q, .19, 31)-.5)-.013*calm*print_+.009*(noise(q, .09, 33)-.5))
-        return out
+        """Heels and hooves have pressed soft hollows into the dust. Single prints are too
+        small for the net and lie in its map."""
+        return look['bare']*.007*(noise(p, .62, 31)-.5)*(np.hypot(p[:, 0], p[:, 1]) < 90.)
 
     def cover(self, x, y, look, steep):
         tone, share, rough, kind = super().cover(x, y, look, steep)

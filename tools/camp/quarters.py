@@ -8,6 +8,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parent/q) for q in ('highlands', 'city', 'way')]
+import drape  # noqa: E402
 import furniture as made  # noqa: E402
 import kit  # noqa: E402
 import tackle  # noqa: E402
@@ -223,40 +224,144 @@ def jar(rng, size):
     return mesh
 
 
+LINE = .0035
+
+
+def shirt(net, rng, at, high, over, cell=.0135):
+    """A shirt as it was cut, a body and two sleeves, front and back sewn at their edges,
+    thrown over the line so that so much of its lower end hangs behind. Gives back the
+    row that lies on the line, and from which point each other one hangs."""
+    half, long, arm = .5*rng.uniform(.62, .68), rng.uniform(.95, 1.04), rng.uniform(.48, .54)
+    lean = rng.uniform(-.05, .05)
+    nb, na, m, ms = int(half/cell), int(arm/cell), int(long/cell), int(.205/cell)
+    i, j = np.meshgrid(np.arange(-nb-na, nb+na+1), np.arange(m+1), indexing='ij')
+    out = np.maximum(abs(i)-nb, 0)/na
+    body = abs(i) <= nb
+    y = np.where(body, j/m*long, j/ms*(.205-.080*out))
+    # Gores in the sides make it wider below.
+    x = np.where(body, i/nb*(half+.045*smooth((y-.45)/.5)), np.sign(i)*(half+arm*out))
+    on = body | (j <= ms)
+    seam = ((j == 0) & (abs(x) > .105)) | (~body & (j == ms)) | ((abs(i) == nb) & (j >= ms))
+    ends, laid = [], None
+    first = net.count
+    for layer, dip in enumerate((.085, .02)):
+        flat_y = y+dip*np.sqrt(np.clip(1.-(x/.105)**2, 0., 1.))*np.clip(1.-j/14., 0., 1.)*body
+        down = (long-over)-flat_y+lean*x
+        r = LINE+.004+.007*layer
+        turn = np.clip(down/r, -.5*np.pi, .5*np.pi)
+        px = at+x*.95+.011*np.sin(31.*x+at)
+        q = np.stack([px, -r*np.sin(turn), high(px)+r*np.cos(turn)-np.maximum(abs(down)-.5*np.pi*r, 0.)], -1)
+        ids = net.sheet(on, np.stack([x, flat_y, 0.*x], -1), q, 1.5e-3, 1.-2.*layer, None if laid is None else np.where(seam & on, laid, -1))
+        laid = ids if laid is None else laid
+        ends.append((ids, down))
+    held, tied = [], np.zeros(net.count-first, int)
+    for ids, down in ends:
+        row = np.argmin(np.where(body, abs(down), 9.), 1)
+        for k in np.where(body[:, 0])[0]:
+            top = ids[k, row[k]]
+            held.append(top)
+            tied[ids[k][ids[k] >= 0]-first] = top
+        for k in np.where(~body[:, 0])[0]:
+            tied[ids[k][ids[k] >= 0]-first] = ids[na if k < na else na+2*nb, ms]
+    front = np.zeros(net.count-first)
+    for ids, down in ends:
+        front[ids[on]-first] = down[on]
+    line = np.zeros(net.count-first)
+    for ids, _ in ends:
+        line[ids[seam & on]-first] = 1.
+        line[ids[on & (j >= m-1)]-first] = .8
+        line[ids[on & (abs(i) >= nb+na-1)]-first] = .8
+        line[ids[on & (abs(i) == nb)]-first] = 1.
+    return held, tied, front, line
+
+
+def spread(net, rng, at, high, wide, long, over, cell=.0145):
+    """A sheet thrown over the line, a little aslant."""
+    n, m = int(wide/cell), int(long/cell)
+    x, y = np.meshgrid(np.linspace(-.5*wide, .5*wide, n), np.linspace(0., long, m), indexing='ij')
+    first = net.count
+    down = (long-over)-y+.045*x
+    r = LINE+.003
+    turn = np.clip(down/r, -.5*np.pi, .5*np.pi)
+    px = at+x*.94+.014*np.sin(17.*x+1.)+.006*np.sin(41.*x)
+    q = np.stack([px, -r*np.sin(turn), high(px)+r*np.cos(turn)-np.maximum(abs(down)-.5*np.pi*r, 0.)], -1)
+    ids = net.sheet(np.ones((n, m), bool), np.stack([x, y, 0.*x], -1), q, 1.5e-3)
+    top = ids[np.arange(n), np.argmin(abs(down), 1)]
+    rim = np.minimum(np.minimum(x+.5*wide, .5*wide-x), np.minimum(y, long-y)) < 1.5*cell
+    return list(top), np.repeat(top, m), down.ravel(), .8*rim.ravel()
+
+
 def washing(rng, long=3.6):
-    """Linen that somebody has washed at the well, on a line between two poles: three
-    shirts and two cloths. The line runs along x at the height of a raised hand."""
+    """Linen that somebody has washed at the well, on a line between two poles: two
+    shirts, one over its lower end and one over its middle, and a sheet between them. The
+    line runs along x at the height of a raised hand."""
     mesh = Mesh()
     pole = kit.paint(GREY*1.2, rng, 2, .10, .02)
-    high = lambda x: 1.78-.13*(1.-(2.*x/long)**2)
+    high = lambda x: 1.80-.13*(1.-(2.*x/long)**2)
     for k, side in enumerate((-1., 1.)):
-        made.leg(mesh, [side*(.5*long+.10), .02, -.05], [side*.5*long, 0., 1.86], .030, pole[k], rng, swell=.04, tip=.75, around=10)
+        made.leg(mesh, [side*(.5*long+.10), .02, -.05], [side*.5*long, 0., 1.88], .030, pole[k], rng, swell=.04, tip=.75, around=10)
     x = np.linspace(-.5*long, .5*long, 30)
-    made.tube(mesh, np.stack([x, 0.*x, high(x)], 1), .0050, CORD, 'cord', 6, caps=False)
-    at = -.5*long+.18
-    for kind, wide, drop in (('shirt', .56, .92), ('cloth', .44, .60), ('shirt', .54, .86), ('cloth', .38, .74), ('shirt', .58, .95)):
+    made.tube(mesh, np.stack([x, 0.*x, high(x)], 1), LINE, CORD, 'cord', 6, caps=False)
+    for k, hung in enumerate((lambda net: shirt(net, rng, -1.19, high, .13), lambda net: spread(net, rng, -.02, high, 1.12, 1.86, .84), lambda net: shirt(net, rng, 1.17, high, .43))):
+        net = drape.Net()
+        held, tied, down, seam = hung(net)
+        net.close(.030, k)
+
+        def keep(p, last, down=down):
+            # The line is round, and what hangs before it does not get behind it.
+            z = p[:, 2]-high(p[:, 0])
+            d = np.maximum(np.hypot(p[:, 1], z), 1e-9)
+            put = np.maximum(LINE+.002-d, 0.)/d
+            p[:, 1] += p[:, 1]*put
+            p[:, 2] += z*put
+            p[:, 1] = np.where(down > .03, np.minimum(p[:, 1], -.003), np.where(down < -.03, np.maximum(p[:, 1], .003), p[:, 1]))
+            p[:, 2] = np.maximum(p[:, 2], .06)
+            return p
+        net.hang(held, keep, 5., .0045, tied=tied)
+        q = net.p
         tone = kit.paint([.56, .515, .415], rng, 1, .07, .02)[0]
-        n, m = 30, 44
-        u, v = np.meshgrid(np.linspace(0., 1., n), np.linspace(-1., 1., m), indexing='ij')
-        w = rng.uniform(0., 6.28, 4)
-        # Half of it hangs before the line and half behind, and the wet hem is heavy.
-        fall = abs(v)**1.02*(drop if kind == 'shirt' else drop*.62)
-        fold = .020*np.sin(9.*u+w[0]+1.2*np.sin(3.*u+w[1]))+.010*np.sin(21.*u+w[2])
-        px = at+wide*u+.02*np.sin(3.*fall+w[3])*fall
-        py = np.sign(v)*(.010+.030*np.minimum(fall/.2, 1.)*(.6+.4*np.sin(5.*u+w[1])))+fold*np.minimum(fall/.15, 1.)
-        pz = high(px)+.006-fall
-        q = np.stack([px, py, pz], -1)
-        wares.cloth(mesh, q, wares.aged(u.shape, tone, rng, q, .10), 'linen', .0022, back=2)
-        if kind == 'shirt':
-            for side in (0., 1.):
-                s, t = np.meshgrid(np.linspace(0., 1., 22), np.linspace(-1., 1., 14), indexing='ij')
-                away = -1. if side == 0. else 1.
-                sx = at+wide*side+away*(.02+.10*np.sin(np.pi*np.clip(s*.8, 0., 1.)))+.075*t
-                sz = high(at+wide*side)-.10-.50*s
-                sy = .022*np.sin(7.*s+w[0])+.030*np.sqrt(np.clip(1.-t*t, 0., 1.))
-                q = np.stack([sx, sy, sz+0.*t], -1)
-                wares.cloth(mesh, q[:, ::int(-away)], wares.aged(s.shape, tone, rng, q, .10), 'linen', .0022, back=2)
-        at += wide+rng.uniform(.10, .20)
+        shade = wares.aged((len(q), 1), tone, rng, q[:, None], .10)[:, 0]
+        net.lay(mesh, shade*(1.-.13*seam)[:, None], 'linen', .0012, through=.22)
+    return mesh
+
+
+def cloak(rng, dye, long=1.10, folds=3.7):
+    """A cloak on its peg. The wall is at y .03 and the peg at the origin. It hangs from
+    the middle of its collar, and the rest of the cloth falls from there."""
+    mesh = Mesh()
+    r0, span = .30, np.radians(rng.uniform(60., 68.))
+    n, m = 101, 80
+    a, r = np.meshgrid(np.linspace(-.5, .5, n), np.linspace(r0, r0+long, m), indexing='ij')
+    flat = np.stack([r*np.sin(a*span), r*np.cos(a*span), 0.*a], -1)
+    t = (r-r0)/long
+    wide = .10+.60*t**.8
+    w = rng.uniform(0., 6.28, 3)
+    phase = 2.*np.pi*folds*(a+.035*np.sin(9.*a+w[1]))+w[0]
+    # As deep as it takes to bring so much cloth into so little width.
+    size = np.sqrt(np.maximum((r*span)**2-wide**2, 0.))/(4.*folds)
+    at = np.stack([wide*a, .012-size*(1.+np.cos(phase)), .012-.97*long*t-.20*abs(a)*(1.-t)], -1)
+    net = drape.Net()
+    ids = net.sheet(np.ones((n, m), bool), flat, at, 6e-5)
+    held = list(ids[abs(a[:, 0]) < .09, 0])
+    net.close(.006, float(w[2]))
+    for q in held:
+        net.at[q] = [.6*net.at[q, 0], np.clip(net.at[q, 1], -.045, -.005), .014-.10*abs(net.at[q, 0])]
+
+    def keep(p, last):
+        on = p[:, 1] > .026
+        p[:, 1] = np.minimum(p[:, 1], .026)
+        # Wool stays where it touches the mud wall.
+        p[on, 0] += .6*(last[on, 0]-p[on, 0])
+        p[:, 1] += np.clip(-.070-p[:, 1], 0., .10)*.004
+        return p
+    net.hang(held, keep, 5., .015, tied=np.full(net.count, ids[n//2, 0]))
+    q = net.p
+    tone = kit.paint(dye, rng, 1, .10, .03)[0]
+    shade = wares.aged((len(q), 1), tone, rng, q[:, None], .16)[:, 0]
+    mud = np.clip(1.-(1.-t.ravel())/.14, 0., 1.)*noise(q*3.+w, .2)
+    shade = shade+(np.array([.16, .115, .07])-shade)*(.5*mud)[:, None]
+    hem = (r-r0 < .03) | (abs(a) > .485)
+    net.lay(mesh, shade*(1.-.12*hem.ravel())[:, None], 'wool', .0045)
     return mesh
 
 
