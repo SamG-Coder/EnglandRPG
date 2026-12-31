@@ -499,11 +499,12 @@ fn a_wound_costs_him_his_sword_and_the_skin_of_his_back() {
         ("alan", HIM, Did::GaveUp),
     ];
     let wounded = || BTreeMap::from([("nicholas".to_owned(), What::Wounded)]);
-    assert_eq!(done(&news(&all)), wounded());
-    assert_eq!(done(&news(&all[..1]))["nicholas"], What::Struck);
+    assert_eq!(done(&news(&all), None), wounded());
+    assert_eq!(done(&news(&all[..1]), None)["nicholas"], What::Struck);
+    assert!(done(&news(&all[..1]), Some("nicholas")).is_empty());
     let killed = (HIM, "alan", Did::Killed);
-    assert_eq!(done(&news(&[killed, all[1]])).len(), 2);
-    assert_eq!(done(&[]), BTreeMap::new());
+    assert_eq!(done(&news(&[killed, all[1]]), None).len(), 2);
+    assert_eq!(done(&[], None), BTreeMap::new());
 
     let mut it = stage();
     stands(&mut it, BEFORE, Vec3::new(2., -14., 1.5));

@@ -11,7 +11,7 @@
 - **R** Eighteen holdings, five of three oxgangs and thirteen of two. It is the simplest way to divide 41.
 - **R** Rent of nine shillings an oxgang, as recorded in 1323 (W1 p. 325). The two shillings for a cottage are a guess (**C**).
 - **R** Trades and first names are mixed as in East Riding tax lists of 1379, that of [Howden](https://www.blunham.com/big/eng/YKS/ERY/Howden/HowdenSubsidyRoll.html) for one. Thirteen of the 48 men and boys are called John. The beasts stay within the grazing limits of nearby villages (W1 p. 317).
-- **R** More than half of the households lost somebody in the pestilence of 1361 and 1362. That is why there are 23 children of six and younger and only 13 between seven and thirteen.
+- **R** More than half of the households lost somebody in the pestilence of 1361 and 1362. That is why there are 23 children of six and younger and only 12 between seven and thirteen.
 - **C** Every household and every person, what they want, what they know and who dies.
 
 Tenants whose names were written down in 1368 are left out on purpose, so that nobody takes our people for them. A byname proves nothing about a trade. The wright is called Webster. The man who thatches is called Hobson, and Theker makes hurdles.
@@ -21,7 +21,7 @@ Tenants whose names were written down in 1368 are left out on purpose, so that n
 | Houses on the roll | 30, of them 24 lived in |
 | Oxgangs | 41, of them 35 with a living tenant |
 | Rent on the roll | £19 13s a year, £3 of it for empty houses |
-| People | 95, of them 58 over fourteen, the age at which the tax of 1377 began |
+| People | 95, of them 60 over fourteen, the age at which the tax of 1377 began |
 | Household | 1 to 8 people, 3.9 on average |
 
 In the tables the number after a name is the age, and land is counted in oxgangs. West Row 5 is `west-5` in the register.
@@ -36,8 +36,8 @@ Along the upper side of the green, counted from the church path northwards. Will
 | 2 | 3 | Thomas Hudson 52, his second wife Alice 33, his children John 21, Emma 17, Joan 5 and Robert 3 | Ploughing, fifty sheep, dairy | Wife and grown son want the same three oxgangs. An orphan in East Row wants the brass pot over their fire. It was her mother's. |
 | 3 | cottage | Joan Brewster 44, her daughter Isabel 19, Isabel's son Robert 2 | Ale | The boy is Robert Dobson's. Isabel will not take Alan while Robert may be alive. |
 | 4 | 2 | John Carter 39, his wife Beatrice 34, William 11, Emma 5, Henry 1 | Carrying, ploughing | Under the cart seat lies a box of presents for Robert Dobson. John has heard that a Robert of Wharram was killed at Beverley. |
-| 5 | 2 | Margaret Wedow 49, a widow, William 23, Cecily 13 | Land worked on halves by Walter, geese | William's home. The rent is 36s behind, and 8s lie under a hearth-slab. |
-| 6 | cottage | Juliana Kemster 36, a widow, and her son Hugh 14 | Combing wool, carrying the holy water | Hugh is learning to read. Two of the fleeces his mother combed in July were stolen. |
+| 5 | 2 | Margaret Wedow 49, a widow, William 23, Cecily 18 | Land worked on halves by Walter | William's home. The rent is 36s behind, and 8s lie under a hearth-slab. |
+| 6 | cottage | Juliana Kemster 36, a widow, and her son Hugh 18 | Combing wool, carrying the holy water | Hugh is learning to read. Two of the fleeces his mother combed in July were stolen. |
 | 7 | 3 | Walter Colynson 45, his wife Emma 37, Henry 12, Agnes 6, Alice 4, Richard 1, the ploughman Robert Perysman 24, the dairymaid Alice Gibdoghter 18 | Ploughing for himself and others, eighty sheep | Walter has asked for all the empty land. His ploughman stole two fleeces, and Emma suspects her eldest. |
 | 8 | 2 | *Empty, see below* |  |  |
 | 9 | 2 | John Adamson 34, his wife Christian 31, Joan 6, William 3 | Ploughing, guarding the corn | John took fourpence to leave Walter's oxen out of his report. Christian has spent it. |
@@ -141,18 +141,18 @@ Maud also asks for grass for one cow to each cottage. Grazing goes with the oxga
 
 | Who | From | When they are met | What for |
 |---|---|---|---|
-| Master Gilbert of Seamer 48 | Seamer | 3 October 1368, and a year later | Under-steward of the new lord. Holds the court and sets the terms for Margaret's land. On 13 November he takes the rent at Malton. |
+| Master Gilbert of Seamer 48 | Seamer | 3 October 1368, and a year later | Under-steward of the new lord. Holds the court and sets the terms for Margaret's land. On 13 November he takes the rent at York. |
 | Simon of Cottingham 40 | Cottingham | The same afternoon | Bailiff of the prior of Haltemprice. Comes for the tithe corn with two wains and is too late. |
 | Peter of Driffield 35 | Driffield | The same afternoon | Clerk of the king's escheator. Seals the tithe barn for the king, and knows Sir Thomas from school. |
 | Master Giles of Weaverthorpe 55 | Weaverthorpe | The same afternoon | The archbishop's sequestrator. Puts a second seal on the barn. |
-| Stephen of Duggleby 31 | Duggleby | Spain in July 1367, Pocklington market on 16 September 1368, the inn at Malton on 13 November, then May and September 1369 | Led William's twenty archers. Gets him out of trouble, comes for one archer, and then for the corn. |
-| William Palmer of Fimber 46 | Fimber | Pocklington market, 16 September | Agnes's master. He wants her back until Martinmas, or money for the barley he lost. |
+| Stephen of Duggleby 31 | Duggleby | Spain in July 1367, the Thursday Market at York on 16 September 1368, the inn at York on 13 November, then May and September 1369 | Led William's twenty archers. Gets him out of trouble, comes for one archer, and then for the corn. |
+| William Palmer of Fimber 46 | Fimber | The Thursday Market at York, 16 September | Agnes's master. He wants her back until Martinmas, or money for the barley he lost. |
 | Thomas Couper of Burdale 47 | Burdale | Any day | Father of the dairymaid Joan. He has promised her wage for a cow. |
 | John Warde of Birdsall 36 | Birdsall | Any day | Hayward. Holds the three ewes for sixpence. Alice Hudson is his sister. |
 | Thomas Merser of Malton 44 | Malton | Market days | Buys combed wool. Owes Juliana 18d. |
-| Mariota Ostiler of Malton 39 | Malton | Market days | Lets beds and stables. Two men have asked her when the villages bring their rent. Stephen dices at her fire. |
+| Mariota Ostiler of York 39 | York, Goodramgate | Market days | Lets beds and stables. Two men have asked her when the villages bring their rent. Stephen dices at her fire. |
 | Alice Dune of Raisthorpe 51 | Raisthorpe | Any day | Her son marched with William and has not come home. |
-| John Dune of Raisthorpe 22 | Raisthorpe | Spain in July 1367, then in fog on the Malton road, 13 November | That son. He robs carts. |
+| John Dune of Raisthorpe 22 | Raisthorpe | Spain in July 1367, then in fog on the road over the wold, 13 November | That son. He robs carts. |
 | John atte Milne of Wharram le Street 42 | Wharram le Street | Any day | Works the mill below Roger's and wants more water. |
 | Henry Bonde of Settrington 33 | Settrington | When timber is needed | A wright. He would like to marry Ellen, and he saw Richard sell more barley than three oxgangs can grow. |
 | William Chapman of Pocklington 34 | Pocklington | Every few weeks | Pedlar. Carries messages between Henry and Ellen and is paid by both. |
@@ -195,11 +195,11 @@ Fourteen people carry most of the story. Figures for four of them exist. The ord
 | 5 | Walter Colynson 45 | Hires William on the second day. Ten scenes | Well fed, good cloth, hood thrown back |
 | 6 | Richard Dobson 57 | Twelve scenes, more than anybody after William | The first old body. Grey, a little bent, keys and a bundle of tallies. One was tried in a red cote, and the cloth caught under his arms |
 | 7 | Sir Thomas 38 | Six scenes, until July 1369 | Long dark gown, shaven crown |
-| 8 | Hugh, Juliana's son 14 | Six scenes. He reads the pardon | A boy's body, which the other boys of eleven to fourteen can share |
-| 9 | John Carter 39 | Market, the Malton road, the box, the first death | Short cote, long boots, whip |
+| 8 | Hugh, Juliana's son 18 | Six scenes. He reads the pardon | A slight young man, a short dark cote |
+| 9 | John Carter 39 | Market, the road over the wold, the box, the first death | Short cote, long boots, whip |
 | 10 | Henry Rogerson 48 | Six scenes. Constable | Hood, staff, a good dark coat that is too tight |
-| 11 | Alan Magotson 20 | The butts, the Malton road, the levy | Exists: fair curls, freckles, grey cote. The bow is missing |
-| 12 | Master Gilbert of Seamer 48 | Both courts, and the rent at Malton | Dyed cloth, riding boots, a satchel |
+| 11 | Alan Magotson 20 | The butts, the road over the wold, the levy | Exists: fair curls, freckles, grey cote. The bow is missing |
+| 12 | Master Gilbert of Seamer 48 | Both courts, and the rent at York | Dyed cloth, riding boots, a satchel |
 | 13 | Margaret Wedow 49 | Eleven scenes, his return and the last one among them | Needs a woman's body |
 | 14 | Agnes of Fimber 22 | Five scenes, and the reaping | The same body, younger and stronger |
 

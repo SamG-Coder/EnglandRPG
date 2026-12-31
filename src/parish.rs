@@ -32,8 +32,10 @@ mod place;
 mod road;
 mod rounds;
 pub mod route;
+mod scenes;
 mod sentence;
 mod skill;
+mod spend;
 mod stages;
 pub mod story;
 mod things;
@@ -72,10 +74,11 @@ pub use people::{PEOPLE, Somebody};
 pub use place::Place;
 pub use road::{Edge, Road};
 pub use rounds::{Days, Due, Rounds, local};
+pub use scenes::Prop;
 pub use sentence::{Doom, Judged, Sentence};
 pub use skill::{About, Skill};
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
-pub use time::{DAY, Date, Heavens, Moment};
+pub use time::{DAY, Date, Heavens, MORNING, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
 pub use watch::{GUARDS, LORD, Post, from_barn};
 pub use wet::FIRE;
@@ -192,6 +195,9 @@ pub struct Parish {
     /// What somebody has just given him, for him to read.
     #[serde(skip)]
     pub gained: Option<String>,
+    /// He is in a talk now.
+    #[serde(skip)]
+    pub speaks: bool,
     /// Both his hands are full, and with what.
     #[serde(skip)]
     pub laden: Option<&'static str>,
@@ -331,6 +337,7 @@ impl Parish {
             greeted: None,
             favours: favour::Favours::default(),
             gained: None,
+            speaks: false,
             laden: None,
             fetched: false,
             left: BTreeMap::new(),
@@ -384,6 +391,7 @@ impl Parish {
         self.carts(before);
         self.wither(seconds);
         self.serves_on();
+        self.minds_the_sword();
         self.hauls_on();
         if seconds > UNSEEN {
             // He has washed.

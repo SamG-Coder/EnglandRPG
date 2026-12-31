@@ -5,6 +5,7 @@
  "kind": "story",
  "known": {"by": "terms", "why": "They go round for the rent together at Martinmas."},
  "with": "richard",
+ "after": "terms",
  "days": ["1368-11-11", "1368-11-14"],
  "comes": 8,
  "parts": {

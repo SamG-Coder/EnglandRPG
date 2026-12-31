@@ -1,0 +1,87 @@
+{
+ "id": "first-bout-after",
+ "arc": "work",
+ "basis": "C",
+ "kind": "favour",
+ "known": {"by": "first-fight", "why": "They have just put the sticks down."},
+ "with": "alan",
+ "after": "first-bout",
+ "days": ["1368-09-05", "1368-09-15"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"go": "won", "if": ["first-bout=won"]},
+   {"go": "lost", "if": ["first-bout=lost"]},
+   {"go": "left"}
+  ],
+  "won": [
+   {"who": "alan", "say": "All right, stop, I'm down, and I didn't even see where that one came from.", "shot": "both"},
+   {"who": "alan", "say": "Who showed you how to do that?", "hand": "open"},
+   {"ask": [{"say": "Adam did, behind our barn, before we went.", "then": "barn"}, {"say": "You were watching the stick, and you should watch my feet.", "then": "feet"}, {"say": "It was luck, and you owe me a cup of ale for it.", "then": "ale"}]}
+  ],
+  "lost": [
+   {"who": "alan", "say": "Are you hurt? I didn't mean that one to land as hard as it did.", "shot": "both"},
+   {"who": "alan", "say": "Robert Perysman and I have done this every evening since midsummer, because there's not much else to do here."},
+   {"ask": [{"say": "It shows, and you keep lower than you used to.", "then": "low"}, {"say": "I had the sun in my eyes when you came at me.", "then": "sun"}, {"say": "Then I suppose I'm paying for the ale.", "then": "pay"}]}
+  ],
+  "left": [
+   {"who": "alan", "say": "Is that all? I'd only just got warm, and I've cut the sticks for nothing.", "shot": "both"},
+   {"ask": [{"say": "I can't lift my arms any more, not after a day of that.", "then": "arms"}, {"say": "I've done this for two years, Alan, and I've had enough of it.", "then": "years"}]}
+  ],
+  "barn": [
+   {"who": "alan", "say": "He used to do it to me too, and then he told everybody that I'd slipped."},
+   {"go": "adam"}
+  ],
+  "feet": [
+   {"who": "alan", "say": "Your Adam told me that once. As soon as I looked down he hit me on the ear, and then he told my mother that I'd walked into a post."},
+   {"go": "adam"}
+  ],
+  "ale": [
+   {"who": "alan", "say": "On Sunday, at Joan's. But you've got to tell them that I kept you busy for a while before I went down."},
+   {"go": "adam"}
+  ],
+  "low": [
+   {"who": "alan", "say": "That's how Adam showed it to me, the winter before you both went."},
+   {"go": "adam"}
+  ],
+  "sun": [
+   {"who": "alan", "say": "It's behind you, Will. It's been behind you the whole time."},
+   {"go": "adam"}
+  ],
+  "pay": [
+   {"who": "alan", "say": "On Sunday, when Isabel's there, because I'd like her to hear what it's for."},
+   {"go": "adam"}
+  ],
+  "arms": [
+   {"who": "alan", "say": "I can't either, if I'm honest. I was hoping that you'd say it first."},
+   {"go": "adam"}
+  ],
+  "years": [
+   {"who": "alan", "say": "I hadn't thought of it like that. I'll put the sticks in the thatch, and we'll leave it there."},
+   {"go": "adam"}
+  ],
+  "adam": [
+   {"wait": 1.0, "who": "alan", "shot": "close", "looks": "down"},
+   {"who": "alan", "say": "My mother says I'm to leave you alone about it. But what happened to Adam, Will?", "shot": "close"},
+   {"ask": [
+    {"say": "He's dead. He had a bed, and a priest came to him.", "if": ["home=bed"], "then": "bed"},
+    {"say": "He was too sick to walk, and the rest of us marched.", "if": ["home=sick"], "then": "sick"},
+    {"say": "I don't know. Half of us got lost on the way back.", "if": ["home=unknown"], "then": "unknown"},
+    {"say": "Then do as your mother says, and leave me alone about it.", "then": "mother"}
+   ]}
+  ],
+  "bed": [
+   {"wait": 1.2, "who": "alan", "looks": "down"},
+   {"who": "alan", "say": "I lent him my good knife for the road. I kept thinking that he'd bring it back, and I'm sorry that I ever minded."}
+  ],
+  "sick": [
+   {"who": "alan", "say": "So he could still come up the lane one evening, and we'd all be sitting there with our mouths open."}
+  ],
+  "unknown": [
+   {"who": "alan", "say": "It's like that with Robert Dobson. He's been gone for three years, and Isabel still looks round whenever a gate goes."}
+  ],
+  "mother": [
+   {"who": "alan", "say": "All right, I will. But they're all going to ask you before the week's out, so you'd better have something to tell them."}
+  ]
+ }
+}

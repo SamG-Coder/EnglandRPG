@@ -27,6 +27,8 @@ pub enum Place {
     Tay,
     Mounth,
     Ness,
+    /// The street in Spain where his company lay in the summer of 1367.
+    Camp,
 }
 
 impl Place {
@@ -47,6 +49,7 @@ impl Place {
             Self::Tay => 56.4,
             Self::Drumochter | Self::Mounth => 56.9,
             Self::Ness | Self::Urquhart => 57.32,
+            Self::Camp => 41.65,
         }
     }
 

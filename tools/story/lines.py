@@ -91,6 +91,34 @@ def talks(arc):
             yield Line(f"talk.{talk['id']}.hint", talk["hint"], "shown", needs=needs, **common)
 
 
+def staged():
+    """What the scenes in files show and what people say of them: the name of each
+    scene, what he does there and reads of it, and the lines of the neighbours."""
+    called = scene_of()
+    for path in sorted((STORY / "scenes").glob("*.json")):
+        play, file = read(path), f"assets/story/scenes/{path.name}"
+        begins = play.get("when", [""])[0]
+        common = dict(file=file, scene=called(play["arc"]), talk=play["id"], begins=begins, ends=play.get("until", begins))
+        own, needs = f"stage.{play['id']}", list(play.get("if", ()))
+        yield Line(f"{own}.name", play["name"], "shown", part="stage", needs=needs, **common)
+        if "missed" in play:
+            yield Line(f"{own}.missed", play["missed"]["says"], "told", part="stage", needs=needs, **common)
+        for act in play["acts"]:
+            first, last = act.get("days", (common["begins"], common["ends"]))
+            here = {**common, "begins": first, "ends": last or "", "needs": needs + list(act.get("if", ()))}
+            for key, kind in (("line", "shown"), ("name", "shown"), ("says", "told")):
+                if key in act:
+                    yield Line(f"{own}.{act['id']}.{key}", act[key], kind, part="stage", **here)
+        for news in play["news"]:
+            first, last = news.get("days", (common["begins"], common["ends"]))
+            here = {**common, "begins": first, "ends": last or "", "needs": needs + list(news.get("if", ()))}
+            for who in news["who"] or [""]:
+                name = f"news.{news['id']}" + (f".{who}" if len(news["who"]) > 1 else "")
+                yield Line(name, news["say"], "said", speaker=who, listener="william", part="news", **here)
+            if "ask" in news:
+                yield Line(f"news.{news['id']}.ask", news["ask"], "chosen", speaker="william", listener=(news["who"] or [""])[0], part="news", **here)
+
+
 def steps():
     """What the compass says where nobody waits to speak with him."""
     file = "assets/story/steps.json"
@@ -125,6 +153,8 @@ def told(arc):
                 yield Line(f"{own}.fight.{key}", fight[key], "told", **common)
         if "lost" in fight:
             yield Line(f"{own}.fight.lost", fight["lost"]["text"], "told", **common)
+        if "missed" in scene:
+            yield Line(f"{own}.missed", scene["missed"]["text"], "told", **common)
         if "lesson" in scene:
             yield Line(f"{own}.lesson.lost", scene["lesson"]["lost"], "told", **common)
     last = arc["scenes"][-1]["date"]
@@ -278,9 +308,10 @@ QUIET = {
     "assets/story/claims.json": None,
     "assets/story/moments.json": None,
     "assets/story/facts.json": None,
-    "assets/story/arc.json": {"place", "title", "parts", "outside", "facts", "promises", "derived", "village", "corn", "voices_from", "if", "needs", "sets", "dies", "asks", "people", "signs", "tells"},
+    "assets/story/arc.json": {"place", "title", "parts", "outside", "facts", "promises", "derived", "village", "corn", "beside_from", "by", "if", "needs", "sets", "dies", "asks", "people", "signs", "tells"},
     "assets/story/beginnings.json": {"events", "usual", "lessons", "place", "middle", "first", "if", "sets", "people", "because"},
     "assets/story/rounds.json": None,
+    "assets/story/scenes": {"place", "object", "arc", "by", "over", "with", "if", "after", "before", "days", "when", "until", "sets", "gives"},
     "assets/life/rounds.json": None,
     "assets/life/york-rounds.json": None,
     "assets/life/seats.json": None,
@@ -416,7 +447,7 @@ def people():
 
 def everything():
     arc = read(STORY / "arc.json")
-    all_of = [*beginnings(), *told(arc), *talks(arc), *steps(), *written(arc), *street(), *road(), *work()]
+    all_of = [*beginnings(), *told(arc), *talks(arc), *staged(), *steps(), *written(arc), *street(), *road(), *work()]
     taken = {line.file for line in all_of}
     all_of += [*rest(taken), *program()]
     ids = set()
@@ -435,7 +466,7 @@ def missing(lines):
     for folder in (STORY, LIFE):
         for path in sorted(folder.rglob("*.json")):
             file = path.relative_to(ROOT).as_posix()
-            quiet = QUIET.get(file, ())
+            quiet = QUIET.get(file, QUIET["assets/story/scenes"] if "story/scenes/" in file else ())
             if quiet is None:
                 continue
             for way, text in leaves(read(path)):

@@ -150,11 +150,13 @@ fn is_lane(at: Vec2) -> bool {
             .any(|it| near(LIVES)(it.at))
 }
 
-/// What the player has done to others, the worst of it to each.
-fn done(news: &[News]) -> BTreeMap<String, What> {
+/// What the player has done to others, the worst of it to each. Whoever has
+/// agreed to a bout with him has asked for the blows.
+fn done(news: &[News], agreed: Option<&str>) -> BTreeMap<String, What> {
     let mut all = BTreeMap::new();
     for it in news.iter().filter(|it| it.by == HIM) {
         let what = match it.did {
+            Did::Struck if Some(it.to.as_str()) == agreed => continue,
             Did::Struck => What::Struck,
             Did::Wounded => What::Wounded,
             Did::Killed => What::Killed,
@@ -401,7 +403,8 @@ impl Law {
     /// Whatever somebody asks him for, with a blow he refuses it. Whoever
     /// wanted to take him along has to get the better of him first.
     fn strikes(&mut self, now: &mut Now) {
-        if done(&now.parish.fight.news).is_empty() || self.led.is_some() {
+        if done(&now.parish.fight.news, now.parish.story.agreed()).is_empty() || self.led.is_some()
+        {
             return;
         }
         match now.parish.asked.as_ref().map(|it| &it.wants) {
@@ -424,7 +427,7 @@ impl Law {
     /// He has struck somebody, or worse.
     fn blows(now: &mut Now) {
         let time = now.parish.now;
-        for (to, what) in done(&now.parish.fight.news) {
+        for (to, what) in done(&now.parish.fight.news, now.parish.story.agreed()) {
             let same = |it: &Deed| {
                 let him = it.what == what && it.to.as_ref() == Some(&to);
                 him && it.is_open() && time.since(it.when) < SAME

@@ -60,6 +60,23 @@
       "to": "bed"
      }
     ]
+   },
+   {
+    "id": "guests-of-the-market",
+    "basis": "C, they come with the carter for a market day and go home with him",
+    "legs": [
+     {
+      "from": 2.5,
+      "to": [
+       "market-talk-1",
+       "market-talk-5"
+      ]
+     },
+     {
+      "from": 11.5,
+      "to": "bed"
+     }
+    ]
    }
   ],
   "rounds": [
@@ -69,8 +86,36 @@
     "rest": "stephen",
     "lodges": "york-1",
     "days": [
-     "08-14",
-     "08-22"
+     [
+      "08-14",
+      "08-22"
+     ],
+     [
+      "09-16",
+      "09-17"
+     ]
+    ],
+    "away": "to-petergate"
+   },
+   {
+    "who": "agnes",
+    "work": "guests-of-the-market",
+    "rest": "guests-of-the-market",
+    "lodges": "york-1",
+    "days": [
+     "09-16",
+     "09-17"
+    ],
+    "away": "to-petergate"
+   },
+   {
+    "who": "william-palmer",
+    "work": "guests-of-the-market",
+    "rest": "guests-of-the-market",
+    "lodges": "york-1",
+    "days": [
+     "09-16",
+     "09-17"
     ],
     "away": "to-petergate"
    }

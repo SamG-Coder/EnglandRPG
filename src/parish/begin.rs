@@ -5,6 +5,8 @@ use glam::Vec2;
 use serde::Deserialize;
 use std::sync::LazyLock;
 
+const FILE: &str = include_str!("../../assets/story/beginnings.json");
+
 #[derive(Debug, Deserialize)]
 pub struct Beginning {
     pub id: String,
@@ -18,6 +20,9 @@ pub struct Beginning {
     hour: f64,
     /// Without it nobody can begin there yet.
     first: Option<First>,
+    /// The beginning before which this one is played.
+    #[serde(default)]
+    then: Option<String>,
 }
 
 /// What he has when it begins, and where he is.
@@ -39,9 +44,22 @@ pub fn beginnings() -> &'static [Beginning] {
         struct Book {
             beginnings: Vec<Beginning>,
         }
-        let file = include_str!("../../assets/story/beginnings.json");
-        let book: Book = serde_json::from_str(file).expect("the beginnings of the story");
+        let book: Book = serde_json::from_str(FILE).expect("the beginnings of the story");
         book.beginnings
+    });
+    &ALL
+}
+
+/// What is played before one of them, in another place and year.
+fn before() -> &'static [Beginning] {
+    static ALL: LazyLock<Vec<Beginning>> = LazyLock::new(|| {
+        #[derive(Deserialize)]
+        struct Book {
+            #[serde(default)]
+            before: Vec<Beginning>,
+        }
+        let book: Book = serde_json::from_str(FILE).expect("what is before the beginnings");
+        book.before
     });
     &ALL
 }
@@ -50,9 +68,27 @@ impl Beginning {
     pub fn is_ready(&self) -> bool {
         self.first.is_some()
     }
+
+    /// What is played before it, and in which place.
+    pub fn before(&self) -> Option<(&'static Self, Place)> {
+        let follows = |it: &&Self| it.then.as_ref() == Some(&self.id);
+        let it = before().iter().find(follows)?;
+        Some((it, it.first.as_ref()?.place))
+    }
 }
 
 impl Parish {
+    /// He goes on at another beginning, with what he has said and learnt until
+    /// then.
+    pub fn begins_again(&self, kinds: &Kinds, id: &str) -> Option<Self> {
+        let it = beginnings().iter().find(|it| it.id == id)?;
+        let mut next = Self::begins(kinds, it)?;
+        next.story = self.story.clone();
+        next.man.skills = self.man.skills.clone();
+        next.open = self.open.clone();
+        Some(next)
+    }
+
     /// Nothing of the story has happened yet, and it begins there. Nothing if
     /// nobody can begin there so far.
     pub fn begins(kinds: &Kinds, it: &Beginning) -> Option<Self> {
@@ -61,6 +97,8 @@ impl Parish {
         parish.now = Moment::at(Date::read(&it.date), it.hour);
         parish.story.who.clone_from(&it.who);
         parish.place = first.place;
+        // On the next morning there is bread and ale again.
+        parish.laid = Some(parish.now);
         let [at, to] = first.at.map(Vec2::from);
         parish.stood = Some([at.extend(0.), (to - at).extend(0.)].map(Into::into));
         let man = &mut parish.man;
@@ -117,6 +155,10 @@ mod tests {
         // Richard is the first with something to say, and nobody else before.
         let due: Vec<_> = it.who_is_due().map(|talk| talk.id.as_str()).collect();
         assert_eq!(due, ["home-richard"]);
+        assert!(!it.table_waits());
+        it.now = first;
+        assert!(it.table_waits());
+        it.now = Moment::at(Date::read("1368-09-04"), 19.);
         it.has_had("home-richard");
         it.has_had("home-margaret");
         assert_eq!(it.talk_with("margaret").unwrap().id, "home-table");

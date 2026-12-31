@@ -27,6 +27,7 @@ alway
 always
 among
 and
+angry
 ankle
 another
 answer
@@ -42,6 +43,7 @@ april
 arch
 are
 aren't
+argue
 arm
 ashe
 aside
@@ -110,6 +112,7 @@ blew
 block
 blood
 blow
+blowing
 blue
 board
 boat
@@ -125,6 +128,7 @@ bottle
 bottom
 bought
 bound
+bout
 box
 boy
 bray
@@ -182,6 +186,7 @@ catch
 cattle
 change
 changed
+charge
 chase
 cheap
 cheaper
@@ -200,6 +205,7 @@ chosen
 city
 clean
 clear
+cleared
 climb
 closely
 closer
@@ -215,13 +221,17 @@ coming
 company
 complain
 complained
+conscience
+cook
 cooked
+cooking
 cool
 copied
 copy
 corn
 corner
 cost
+costing
 cough
 coughing
 could
@@ -269,8 +279,10 @@ deserve
 dew
 did
 didn't
+die
 died
 dig
+dirt
 ditch
 doe
 doesn't
@@ -282,6 +294,8 @@ door
 down
 downhill
 dozen
+drag
+dragged
 draw
 drawn
 drew
@@ -319,6 +333,7 @@ eating
 edge
 edward
 eighth
+eightpence
 either
 elbow
 elevenpence
@@ -353,6 +368,7 @@ fall
 family
 far
 fare
+farmer
 farther
 fast
 faster
@@ -506,6 +522,7 @@ herdsmen
 here
 herself
 hide
+hiding
 high
 hill
 hilt
@@ -523,6 +540,7 @@ hole
 home
 honest
 hope
+hoping
 horn
 horses'
 hot
@@ -616,6 +634,7 @@ leaving
 left
 leg
 lend
+length
 less
 lesson
 let
@@ -643,6 +662,7 @@ loaded
 loan
 loch
 locked
+loft
 long
 longer
 look
@@ -652,6 +672,7 @@ loose
 loosely
 lord
 lose
+losing
 lost
 lot
 loud
@@ -688,9 +709,11 @@ midnight
 might
 mild
 mind
+minded
 mine
 miss
 misse
+missed
 missing
 moment
 monday
@@ -737,6 +760,7 @@ noise
 none
 noon
 north
+nose
 not
 notch
 notched
@@ -805,6 +829,7 @@ place
 play
 played
 player
+playing
 please
 pleased
 plot
@@ -813,6 +838,7 @@ point
 pole
 poles
 polite
+post
 pot
 practise
 practised
@@ -825,6 +851,7 @@ promised
 prop
 proper
 properly
+psalm
 pull
 pulled
 push
@@ -841,6 +868,7 @@ quickly
 quiet
 quieter
 quietly
+quite
 rack
 rail
 rain
@@ -935,6 +963,7 @@ served
 set
 settle
 settled
+sevenpence
 sewed
 shadow
 shaft
@@ -975,12 +1004,14 @@ shout
 shouted
 shouting
 show
+showed
 shower
 shown
 shut
 shutter
 sick
 side
+sight
 silent
 sill
 since
@@ -995,6 +1026,7 @@ sky
 sleep
 sleet
 slept
+slipped
 slow
 slower
 slowly
@@ -1002,6 +1034,7 @@ small
 smaller
 smell
 snail
+sneeze
 snore
 snow
 so'
@@ -1284,6 +1317,7 @@ wind
 winter
 wipe
 wiping
+wiser
 wish
 wished
 with
@@ -1307,6 +1341,7 @@ worth
 would
 wouldn't
 wound
+wrap
 wrapped
 wrist
 write

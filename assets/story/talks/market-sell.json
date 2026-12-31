@@ -1,0 +1,86 @@
+{
+ "id": "market-sell",
+ "arc": "market",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "market-wool", "why": "His mother has told him about the clothier who buys wool in the Thursday Market."},
+ "with": "york-ralph-raskelf",
+ "if": ["wool=taken"],
+ "days": ["1368-09-16", "1368-09-16"],
+ "comes": 4,
+ "stands": {"york-ralph-raskelf": [[-217.06, -357.87], [-219.2, -355.6]]},
+ "parts": {
+  "start": [
+   {"who": "york-ralph-raskelf", "say": "Is that wool in your sack? Put it down here on the board, and let me have a look at it.", "shot": "both"},
+   {"who": "william", "say": "It's my mother's, from Wharram on the wolds. There are eight fleeces, and they were shorn in June."},
+   {"wait": 1.4, "who": "york-ralph-raskelf", "shot": "hands", "looks": "down"},
+   {"who": "york-ralph-raskelf", "say": "She knows how to wash it. I'd call that a stone, and I've been giving three shillings for a stone the whole morning.", "hand": "open"},
+   {"ask": [
+    {"say": "All right, three shillings.", "pence": 36, "gives": {"wool": -1}, "sets": {"wool": "low"}, "then": "low"},
+    {"say": "You gave Thomas Hudson three and eightpence.", "if": ["buyer=known"], "then": "hudson"},
+    {"say": "Weigh it, please. I think there's more than a stone in there.", "then": "weigh"},
+    {"say": "Then I'll ask somebody else first.", "then": "walk"}
+   ]}
+  ],
+  "hudson": [
+   {"who": "york-ralph-raskelf", "say": "That was at midsummer, when I had four looms standing idle and nothing to put on them."},
+   {"who": "york-ralph-raskelf", "say": "I could make it three and fourpence for you, because you've come a long way with it and it's clean."},
+   {"ask": [
+    {"say": "I'll take three and fourpence.", "pence": 40, "gives": {"wool": -1}, "sets": {"wool": "fair"}, "then": "fair"},
+    {"say": "Three and eight, or I'm taking it home again.", "then": "hold"}
+   ]}
+  ],
+  "hold": [
+   {"wait": 1.6, "who": "york-ralph-raskelf", "shot": "close"},
+   {"who": "york-ralph-raskelf", "say": "You'd carry that sack all the way back to the wolds, just for fourpence?", "shot": "close"},
+   {"ask": [
+    {"say": "I don't have to carry it. I've got a seat on a cart.", "pence": 44, "gives": {"wool": -1}, "sets": {"wool": "good"}, "then": "good"},
+    {"say": "No, you're right. Give me the three and fourpence.", "pence": 40, "gives": {"wool": -1}, "sets": {"wool": "fair"}, "then": "fair"}
+   ]}
+  ],
+  "weigh": [
+   {"wait": 1.6, "who": "york-ralph-raskelf", "shot": "hands", "looks": "down"},
+   {"who": "york-ralph-raskelf", "say": "There, you can see it for yourself. It's a stone if I leave the string on, so it's still three shillings."},
+   {"ask": [
+    {"say": "All right, three shillings.", "pence": 36, "gives": {"wool": -1}, "sets": {"wool": "low"}, "then": "low"},
+    {"say": "You gave Thomas Hudson three and eightpence.", "if": ["buyer=known"], "then": "hudson"},
+    {"say": "Then I'll ask somebody else first.", "then": "walk"}
+   ]}
+  ],
+  "walk": [
+   {"who": "york-ralph-raskelf", "say": "Do that. There are two others who buy here on a Saturday, and they'll tell you the same."},
+   {"ask": [
+    {"say": "Then give me the three shillings.", "pence": 36, "gives": {"wool": -1}, "sets": {"wool": "low"}, "then": "low"},
+    {"say": "(Pick up the sack and go.)", "then": "back"}
+   ]}
+  ],
+  "back": [
+   {"wait": 1.2, "who": "york-ralph-raskelf", "shot": "close"},
+   {"who": "york-ralph-raskelf", "say": "Wait a bit! You needn't run off like that."},
+   {"who": "york-ralph-raskelf", "say": "It's clean wool, and I've had nothing but dirt on this board since it got light. I'll give you three and fourpence."},
+   {"ask": [
+    {"say": "I'll take three and fourpence.", "pence": 40, "gives": {"wool": -1}, "sets": {"wool": "fair"}, "then": "fair"},
+    {"say": "Make it three and six.", "then": "six"}
+   ]}
+  ],
+  "six": [
+   {"who": "york-ralph-raskelf", "say": "No. I've come up by fourpence already, and by the time it's cloth I'll be glad if I've got that much out of it."},
+   {"ask": [{"say": "Then I'll take three and fourpence.", "pence": 40, "gives": {"wool": -1}, "sets": {"wool": "fair"}, "then": "fair"}]}
+  ],
+  "low": [
+   {"who": "york-ralph-raskelf", "say": "Good. It isn't often that somebody says yes before I've finished asking."},
+   {"go": "end"}
+  ],
+  "fair": [
+   {"who": "york-ralph-raskelf", "say": "Count it while you're standing here, please, so that nobody has to come back."},
+   {"go": "end"}
+  ],
+  "good": [
+   {"who": "york-ralph-raskelf", "say": "You should have said that at the beginning. Three and eightpence it is, but tell Hudson that he talks too much."},
+   {"go": "end"}
+  ],
+  "end": [
+   {"who": "york-ralph-raskelf", "say": "Is that girl over there with you, the one with the basket? A man's been walking round after her since you came.", "shot": "over"}
+  ]
+ }
+}

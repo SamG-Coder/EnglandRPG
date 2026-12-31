@@ -1020,8 +1020,13 @@ impl Speech {
     fn sends(&mut self, now: &mut Now) -> Option<Arc<Talk>> {
         self.rests -= now.dt;
         let him = now.view.eye.truncate();
-        // Whom the law needs has no time for this.
-        let calm = now.at_peace() && !now.parish.is_accused();
+        // Whom the law needs has no time for this, nor whoever is led away or
+        // has to answer somebody.
+        let parish = &now.parish;
+        let bound = parish.asked.is_some() || parish.is_held() || parish.led.is_some();
+        // What comes of a bout that they have agreed on comes after it.
+        let bound = bound || parish.story.bout.is_some();
+        let calm = now.at_peace() && !parish.is_accused() && !bound && now.passage.is_none();
         let free = calm && now.parish.mounted.is_none();
         let mut sent = vec![];
         let mut begins = None;
@@ -1029,7 +1034,9 @@ impl Speech {
         for talk in due {
             let gone = |who: &String| {
                 // Whoever drives today has no time for it until he is back.
-                !now.cast.contains(who) || now.parish.is_on_the_road(who)
+                let parish = &now.parish;
+                let drives = parish.is_on_the_road(who) && !parish.waits_with_his_cart(who);
+                !now.cast.contains(who) || drives
             };
             if talk.cast().any(gone) {
                 continue;
@@ -1156,6 +1163,7 @@ impl System for Speech {
         if self.on.as_ref().is_some_and(Scene::is_over) {
             self.ends(true, now);
         }
+        now.parish.speaks = self.on.is_some();
         let Some(scene) = &mut self.on else {
             return Ok(());
         };

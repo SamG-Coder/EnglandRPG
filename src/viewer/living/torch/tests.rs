@@ -786,6 +786,7 @@ fn he_lights_it_at_a_hearth_and_it_burns_down_over_the_hours() {
     let mut passage = Passage {
         seconds: 3600.,
         asleep: false,
+        days: false,
         age: 0.,
         line: "",
     };

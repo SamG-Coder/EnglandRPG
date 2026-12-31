@@ -35,10 +35,20 @@ const MONTHS: [&str; 12] = [
     "November",
     "December",
 ];
+/// He gets up at this hour.
+pub const MORNING: f64 = 5.;
 const NUMBERS: [&str; 13] = [
     "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
     "twelve",
 ];
+
+/// "Eleven", or the figures from thirteen on, as a sentence begins.
+pub(super) fn count(n: usize) -> String {
+    NUMBERS.get(n).map_or_else(
+        || n.to_string(),
+        |word| word[..1].to_uppercase() + &word[1..],
+    )
+}
 
 /// Seconds since the midnight before 1 September 1368.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Serialize, Deserialize)]

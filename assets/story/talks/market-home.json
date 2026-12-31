@@ -1,0 +1,61 @@
+{
+ "id": "market-home",
+ "arc": "market",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "market-wool", "why": "She is waiting for the money for her wool."},
+ "with": "margaret",
+ "after": "market-sell",
+ "days": ["1368-09-16", "1368-09-20"],
+ "hours": [15.5, 22],
+ "comes": 5,
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "There you are at last, I've been listening for that cart since I took the bread out.", "shot": "both"},
+   {"who": "margaret", "say": "Did he take the wool?"},
+   {"who": "william", "say": "He took all of it, and he said that you know how to wash a fleece."},
+   {"ask": [
+    {"say": "(Give her the three shillings.)", "if": ["wool=low", "shilling!=gone"], "pence": -36, "sets": {"rest": "given"}, "then": "low"},
+    {"say": "(Give her the three and fourpence.)", "if": ["wool=fair", "shilling!=gone"], "pence": -40, "sets": {"rest": "given"}, "then": "fair"},
+    {"say": "(Give her the three and eightpence.)", "if": ["wool=good", "shilling!=gone"], "pence": -44, "sets": {"rest": "given"}, "then": "good"},
+    {"say": "(Give her three shillings, and keep the rest.)", "if": ["wool=fair|good", "shilling!=gone"], "pence": -36, "sets": {"rest": "kept"}, "then": "kept"},
+    {"say": "Here's two shillings. A man wanted one of them for his barley.", "if": ["market=paid"], "pence": -24, "sets": {"rest": "barley"}, "then": "barley"},
+    {"say": "Here's two shillings. Somebody hit me and took the other one.", "if": ["shilling=gone", "market!=paid"], "pence": -24, "sets": {"rest": "barley"}, "then": "hit"},
+    {"say": "I haven't got the money any more, Mother.", "sets": {"rest": "spent"}, "then": "spent"}
+   ]}
+  ],
+  "low": [
+   {"who": "margaret", "say": "Three shillings. Thomas got more for his, but then he'd argue with the priest about the length of a psalm."},
+   {"go": "end"}
+  ],
+  "fair": [
+   {"who": "margaret", "say": "That's not bad at all. Your father never brought home more than three for a stone in his life."},
+   {"go": "end"}
+  ],
+  "good": [
+   {"who": "margaret", "say": "Three and eightpence! Then Thomas can stop telling me how it's done."},
+   {"go": "end"}
+  ],
+  "kept": [
+   {"wait": 1.2, "who": "margaret", "shot": "hands", "looks": "down"},
+   {"who": "margaret", "say": "Three shillings. I thought that you might get a little more out of him, once he'd seen how clean it was."},
+   {"go": "end"}
+  ],
+  "barley": [
+   {"who": "margaret", "say": "We've got barley of our own. Why did you want his?"},
+   {"who": "william", "say": "It was lying on his field, because Agnes ran away from him. I paid him so that he'd leave her alone."},
+   {"go": "end"}
+  ],
+  "hit": [
+   {"who": "margaret", "say": "Come over to the light and let me see. It wants cold water on it, and you should have given it to him."},
+   {"go": "end"}
+  ],
+  "spent": [
+   {"wait": 1.6, "who": "margaret", "shot": "close"},
+   {"who": "margaret", "say": "That was eight fleeces, Will. What am I supposed to show the lord at Michaelmas?"}
+  ],
+  "end": [
+   {"who": "margaret", "say": "I'll put it away with what there is. You and I have to talk about Michaelmas, but it'll keep until you've slept."}
+  ]
+ }
+}

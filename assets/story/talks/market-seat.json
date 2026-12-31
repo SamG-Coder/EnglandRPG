@@ -1,0 +1,40 @@
+{
+ "id": "market-seat",
+ "arc": "work",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "market-wool", "why": "His mother has told him that John Carter drives to York on Saturday."},
+ "with": "john-carter",
+ "after": "market-wool",
+ "days": ["1368-09-11", "1368-09-15"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"who": "john-carter", "say": "Your mother tells me that I'm taking you and her wool to York on Saturday.", "shot": "both"},
+   {"who": "john-carter", "say": "I leave from the west end, two hours after the sun's up. It's a penny for you, and I don't charge for the sack."},
+   {"who": "john-carter", "say": "Agnes wants a place as well. I asked her what she's going for, and she wouldn't say."},
+   {"go": "ask"}
+  ],
+  "ask": [
+   {"ask": [{"say": "Where do I go with the wool?", "then": "where"}, {"say": "Can I take my sword along?", "if": ["sword!=sold"], "then": "sword"}, {"say": "Then keep a seat for me.", "then": "seat"}, {"say": "I'd rather walk there, John.", "then": "walk"}]}
+  ],
+  "where": [
+   {"who": "john-carter", "say": "In at Monk Bar, and then straight on until you can't move for people. That's the Thursday Market.", "hand": "open"},
+   {"who": "john-carter", "say": "They have it on a Tuesday and a Saturday as well, but nobody's ever changed the name."},
+   {"go": "last"}
+  ],
+  "sword": [
+   {"who": "john-carter", "say": "It can lie under the straw, but it stays there until we're home. Nobody's allowed a blade in the market, and they'd lock you up for it."},
+   {"go": "last"}
+  ],
+  "last": [
+   {"ask": [{"say": "All right, then keep a seat for me.", "then": "seat"}, {"say": "I'd rather walk there, John.", "then": "walk"}]}
+  ],
+  "seat": [
+   {"who": "john-carter", "say": "Good. But don't be late, because I want to be there while they've still got room for the horses at the bar."}
+  ],
+  "walk": [
+   {"who": "john-carter", "say": "As you like. It's a long way, so if you'd sooner ride home afterwards, I'll be outside Monk Bar until the ninth hour."}
+  ]
+ }
+}
