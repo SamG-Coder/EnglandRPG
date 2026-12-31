@@ -1,0 +1,153 @@
+{
+ "holm-oak": [
+  "Holm Oak",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "seed": 6121,
+   "height": 6.4,
+   "radius": 0.3,
+   "start": 0.22,
+   "spread": 0.62,
+   "lift": 0.3
+  }
+ ],
+ "holm-oak-old": [
+  "Holm Oak",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "seed": 9907,
+   "height": 7.6,
+   "radius": 0.46,
+   "start": 0.2,
+   "spread": 0.74,
+   "lift": 0.18
+  }
+ ],
+ "field-elm": [
+  "Field Elm",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "seed": 4180,
+   "height": 12.5,
+   "radius": 0.38,
+   "start": 0.2,
+   "spread": 0.48,
+   "leafSize": 0.095,
+   "density": 1.6
+  }
+ ],
+ "white-poplar": [
+  "White Poplar",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "seed": 1367,
+   "height": 15.5,
+   "radius": 0.3,
+   "start": 0.12,
+   "spread": 0.24,
+   "lift": 0.74,
+   "leafSize": 0.105,
+   "density": 1.9
+  }
+ ],
+ "white-poplar-thin": [
+  "White Poplar",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "seed": 7730,
+   "height": 13.0,
+   "radius": 0.2,
+   "start": 0.1,
+   "spread": 0.2,
+   "lift": 0.8,
+   "leafSize": 0.1,
+   "density": 1.9
+  }
+ ],
+ "almond": [
+  "Almond Tree",
+  {
+   "organ": "none",
+   "organDensity": 0,
+   "trunkNoise": 0.125,
+   "seed": 522,
+   "height": 4.6,
+   "radius": 0.14,
+   "start": 0.24,
+   "spread": 0.56
+  }
+ ],
+ "stone-pine": [
+  "Italian Stone Pine",
+  {
+   "seed": 3127,
+   "height": 11.5,
+   "radius": 0.32
+  }
+ ],
+ "vine": [
+  "Grapevine",
+  {
+   "seed": 81
+  }
+ ],
+ "eryngo": [
+  "Field Eryngo",
+  {
+   "seed": 12,
+   "height": 0.4
+  }
+ ],
+ "mullein": [
+  "Great Mullein",
+  {
+   "seed": 93,
+   "height": 1.45
+  }
+ ],
+ "mallow": [
+  "Common Mallow",
+  {
+   "seed": 31,
+   "height": 0.52
+  }
+ ],
+ "fennel": [
+  "Fennel",
+  {
+   "seed": 17,
+   "height": 1.35
+  }
+ ],
+ "brome": [
+  "Cheatgrass",
+  {
+   "seed": 5,
+   "height": 0.42
+  }
+ ],
+ "feather-grass": [
+  "European Feather Grass",
+  {
+   "seed": 6,
+   "height": 0.55
+  }
+ ],
+ "chicory": [
+  "Chicory",
+  {
+   "seed": 8,
+   "height": 0.72
+  }
+ ]
+}

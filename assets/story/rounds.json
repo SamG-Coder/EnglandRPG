@@ -464,5 +464,24 @@
     "lodges": "garrison"
    }
   ]
+ },
+ "camp": {
+  "places": [
+   {
+    "id": "camp-street",
+    "at": [
+     0.8,
+     -8.0
+    ],
+    "faces": [
+     0,
+     1
+    ],
+    "does": "work",
+    "basis": "C, the middle of the street where the archers lie. Whoever is there goes where the scene sends him"
+   }
+  ],
+  "days": [],
+  "rounds": []
  }
 }
