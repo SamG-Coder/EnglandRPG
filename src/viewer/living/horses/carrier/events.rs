@@ -309,7 +309,7 @@ impl Happens {
                 let line = match now.parish.is_held_to_his_word() {
                     Ok(()) => "So you did bring that horse back. Most of the men who swear it never do.".to_owned(),
                     Err(0) => {
-                        "You swore that you'd bring the horse back, and you haven't even got a penny? Get out of here, before I think it over."
+                        "You swore that you'd bring that horse home again, and your purse is empty as well? Get out of here, before I think it over."
                             .to_owned()
                     }
                     Err(sum) => format!(
