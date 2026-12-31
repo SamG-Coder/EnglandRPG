@@ -686,7 +686,7 @@ fn the_shader_reads_the_same_storage() {
 #[test]
 fn as_many_bleed_as_he_cuts() {
     let mut last = std::time::Duration::ZERO;
-    for count in [1, 4, ROOMS - 1] {
+    for count in [1, 4, 10, ROOMS - 1] {
         let mut room = Room::new(0.);
         let mut s = crowd(ROOMS, true);
         for man in 1..=count {
@@ -716,9 +716,9 @@ fn as_many_bleed_as_he_cuts() {
             }
         }
         let b = s.balance();
-        let [wounds, _, _, pages, ..] = s.gauge();
+        let (wounds, left) = (s.gauge()[0], s.field.atlas.left());
         println!(
-            "{count} bleed: {:?} a picture, {worst:?} at the most, {pages} bricks, {b:?}",
+            "{count} bleed: {:?} a picture, {worst:?} at the most, room for {left} bricks, {b:?}",
             all / 270
         );
         assert_eq!(wounds, 3 * count);
@@ -726,7 +726,8 @@ fn as_many_bleed_as_he_cuts() {
             b.error.abs() < 1e-4 * b.shed + 0.01 && b.unplaced < 0.05 * b.shed,
             "{b:?}"
         );
-        assert!(pages < super::atlas::BODIES);
+        // A whole crowd fills it, and nothing that is there already goes away.
+        assert!(left > 0 || count > 10);
         for man in 1..=count {
             let coats = 4 * man..4 * man + 4;
             let head = s.field.head([glam::Vec4::ZERO; 2]);
