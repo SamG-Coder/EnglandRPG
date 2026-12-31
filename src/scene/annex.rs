@@ -281,14 +281,17 @@ impl Annex {
         for &hole in &self.header.open {
             opens(&mut site.barriers, hole);
         }
-        for (name, rows) in &self.header.patches {
-            if let Some(old) = site.patches.get_mut(name) {
-                old.extend(rows);
-                if let Some(looks) = site.looks.get_mut(name) {
-                    looks.resize(old.len(), 0);
-                }
+        // Whatever stays in the list has a mesh that comes with the added places.
+        self.header.patches.retain(|name, rows| {
+            let Some(old) = site.patches.get_mut(name) else {
+                return true;
+            };
+            old.append(rows);
+            if let Some(looks) = site.looks.get_mut(name) {
+                looks.resize(old.len(), 0);
             }
-        }
+            false
+        });
         site.plants.append(&mut self.header.plants);
         // A mesh without a place would lie where it was made.
         let gone = site.patches.iter().find(|(_, rows)| rows.is_empty());
@@ -334,12 +337,12 @@ impl Annex {
         if !scene.wind.is_empty() {
             scene.wind.resize(scene.vertices.len(), 0);
         }
-        for (name, rows) in self.header.patches {
-            if site.patches.contains_key(&name) {
-                continue;
-            }
-            let mut parts = scene.parts[own..].iter();
-            let prototype = own + parts.position(|p| p.name == name).context(name.clone())?;
+        for (name, mut rows) in self.header.patches {
+            // Its own mesh, or one that another added place has brought.
+            let mut parts = scene.parts.iter();
+            let prototype = (parts.position(|p| p.name == name))
+                .filter(|&at| at >= own || site.patches.contains_key(&name))
+                .with_context(|| format!("no mesh for {name}"))?;
             for &row in &rows {
                 let matrix = drape(row)?;
                 site.instances.push(Placement {
@@ -348,7 +351,7 @@ impl Annex {
                     look: 0,
                 });
             }
-            site.patches.insert(name, rows);
+            site.patches.entry(name).or_default().append(&mut rows);
         }
         let sunk = Outlines::new(&self.header.sunk);
         for field in std::iter::once(&self.header.ground).chain(&self.header.fields) {
@@ -671,6 +674,30 @@ mod tests {
     }
 
     #[test]
+    fn a_place_can_use_the_mesh_that_another_one_brings() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-pair-{}", std::process::id()));
+        let (mut site, first) = files(&folder, |_| {});
+        let (_, second) = files(&folder, |yard| {
+            yard["parts"][0]["name"] = json!("Trough");
+            yard["patches"] = json!({"Hurdle": [[5, 1, 0, 0, 1, 0, 0]]});
+            yard["bare"] = json!([]);
+        });
+        let mut both = [first.unwrap(), second.unwrap()];
+        for annex in &mut both {
+            annex.clear(&mut site).unwrap();
+        }
+        let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        let hurdle = scene.parts.len();
+        for annex in both {
+            annex.append(&mut scene, &mut site).unwrap();
+        }
+        assert_eq!(site.patches["Hurdle"].len(), 2);
+        assert!(site.instances.iter().all(|it| it.prototype == hurdle));
+        assert_eq!(site.instances.len(), 2);
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn ground_with_a_corner_that_is_not_there_is_an_error_that_names_the_file() {
         let folder = std::env::temp_dir().join(format!("englandrpg-harm-{}", std::process::id()));
         let _ = files(&folder, |yard| {
@@ -789,7 +816,9 @@ mod tests {
         scene.wind.clear();
         let strip = (0..8).flat_map(|i| [i, i + 1, i + 2]);
         scene.indices = strip.collect();
-        annex.unwrap().append(&mut scene, &mut site).unwrap();
+        let mut annex = annex.unwrap();
+        annex.clear(&mut site).unwrap();
+        annex.append(&mut scene, &mut site).unwrap();
         let heights: Vec<_> = (0..10).map(|i| scene.vertices[i].position.z).collect();
         assert_eq!(heights[..4], [0.5; 4]);
         for z in &heights[4..6] {
@@ -839,7 +868,9 @@ mod tests {
         fs::write(folder.join("paint.maps"), bytemuck::cast_slice(&record)).unwrap();
         let (mut site, annex) = files(&folder, paint);
         let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
-        annex.unwrap().append(&mut scene, &mut site).unwrap();
+        let mut annex = annex.unwrap();
+        annex.clear(&mut site).unwrap();
+        annex.append(&mut scene, &mut site).unwrap();
         let at = scene.vertices.last().unwrap().uv.z as usize;
         assert_eq!(scene.maps[at..], record);
         assert!(scene.parts.last().unwrap().layer == Some(Layer::Plaster));
