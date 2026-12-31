@@ -22,7 +22,7 @@ No village is meant by name, and none of that time is known house by house. What
 | Coat | **E** *Trullado*, a coat of mud and chopped straw, on both kinds of wall, so that one cannot tell them apart. It has to be made new every few years (4) | The same, and it has fallen where rain splashes, at corners and under the eaves. There the bricks are seen. **R** Four houses have had a thin coat of lime, and the mud comes through |
 | Foot | **R** A foot of field stones keeps the damp out | 24 to 44 cm high |
 | Roof | **E** Two slopes, over one floor or two (4). **E** The potters of Valladolid made roof tiles too, perhaps from the beginning of the 13th century (5), and discs cut from tiles were found with their pots of the 13th to 15th century (6) | **R** Curved tiles in mud, one that carries the water and one that covers the gap, on round poles that stand out at the eaves. **Hold** Poor houses in villages may well have had straw. **C** The pitch of 23 degrees |
-| Plan | **E** The house stands at the street. Behind it is a yard with stables and straw, with a wall and large wooden gates to the street. Houses stand as they came, without order (4) | Eleven houses of one floor, the last one with a loft, and ten yard walls. None of them can be entered |
+| Plan | **E** The house stands at the street. Behind it is a yard with stables and straw, with a wall and large wooden gates to the street. Houses stand as they came, without order (4) | Eleven houses of one floor, the last one with a loft, and twelve walls. None of them can be entered. **C** A lane goes out to the fields in the west, and through it the low sun falls on the street on summer evenings |
 | Doors and windows | **R** Few and small, for the heat and the cold are great | Boards on ledges, two leaves in a gate, sticks in the windows. **C** All sizes |
 | Well | **E** Water came from wells, for the rivers there run dry (4) | A curb of stone with a windlass, the same as in York. **Hold** Its form in that country |
 
@@ -32,17 +32,29 @@ There is no dovecote. They are the sign of that country today, but most of them 
 
 - **E** Woods on the high plains round Valladolid were of holm oak and other oaks, with stone pine on sand. Wood, firewood and charcoal of holm oak came from the hills of Torozos. In the 15th century the oak woods went back and the pines stayed (7, 8).
 - **R** So holm oaks stand alone in the fields, one stone pine and some almonds in the yards, elms and white poplars where there is water below. **Hold** the almonds and the poplars.
-- **R** In the last week of July all corn is cut there. The fields are stubble and fallow, and all grass is dead. Only mallow and fennel are green, with thistle, field eryngo, mullein and chicory at the foot of the walls. **C** where each of them stands.
+- **R** In the last week of July all corn is cut there. The fields are stubble and fallow, and all grass is dead. Only mallow is still green at the foot of the walls. **C** where it stands.
 - **R** Pale dust from clay and sand in the street, trodden by feet and hooves. It has not rained since they came. That is what the story says, and it is likely.
 - **R** Flat-topped hills far off are what the rivers have left of the high plain.
 
 ## The archers
 
-- **R** Each has a blanket, a bundle and his bow in a bag, for a string and a stave must stay dry. Arrows go in bags of linen. **C** All of these forms, and the pot over the fire.
+- **C** Ten of them have names of the kind that people on the Wolds had. Two have the flux and lie on their straw, one looks after the pot, the others sit by the fire, watch the bout or wait for their pay, and pack in the morning ([people.py](../../tools/camp/people.py)).
+- **R** Each has a blanket, a bundle and his bow in a bag, for a string and a stave must stay dry. Arrows go in bags of linen. **C** All of these forms, the crutches, the cloaks on pegs, the washing by the well and the pot over the fire.
 - **C** Pence in piles of ten on the clerk's table.
 - No horses are seen, though the army had many. The story has only people here.
 
 No photograph was copied. Pictures of today's villages of the Tierra de Campos were only looked at for how walls of earth wear away.
+
+## The scene
+
+```
+node tools/way/trees.mjs TREEGEN out/camp/trees tools/camp/trees.json
+python tools/camp/camp.py out/camp/camp out/holding/village
+python tools/camp/people.py out/camp/camp/camp.json
+EnglandRPG.exe CAST.json --pack-crowd
+```
+
+It takes a minute and a half, has 8.5 million triangles and 327 MiB of maps, and can be walked from x -24 to 40 and from y -52 to 56 metres. [plain.py](../../tools/camp/plain.py) has the land, [adobe.py](../../tools/camp/adobe.py) walls, roofs and wood, [quarters.py](../../tools/camp/quarters.py) what the archers have, and [camp.py](../../tools/camp/camp.py) says where everything stands. `spots.json` beside the scene lists the places of the story and all seats.
 
 ## Sources
 

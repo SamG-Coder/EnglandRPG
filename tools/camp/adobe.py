@@ -20,6 +20,7 @@ from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from surfaces import register  # noqa: E402
 import evenly  # noqa: E402
+import glen  # noqa: E402
 from weather import smooth  # noqa: E402
 
 BRICK, COURSE = .38, .12667                # from one mud brick to the next, and from course to course
@@ -146,7 +147,8 @@ def dust():
         tone[q] += (np.array([.56, .455, .245])*np.exp(rng.normal(0., .2))-tone[q])*(.8*on)[..., None]
         high[q] += .7*on
     record, row = grain.packed(np.clip(tone, .01, .9), floor.normals(high, metres, .75), np.clip(.95+.02*fine, .7, 1.), metres)
-    return record, dict(row, layer='soil')
+    # The ground counts its metres finer than they are, and this map is to lie in its true size.
+    return record, dict(row, layer='soil', metres=[metres*glen.FINER]*2)
 
 
 register('gravel', dust, 2.1)
@@ -388,7 +390,7 @@ def bench(rng, long, deep, high):
         mid = np.array([ring[:, 0].mean(), ring[:, 1].mean()+.05, .5*high])
         k = len(ring)
         side = np.array([1. if end else -1., 0., 0.])
-        f = np.stack([np.arange(k-1), np.arange(1, k), np.full(k-1, k)], 1)
+        f = np.stack([np.arange(k), (np.arange(k)+1) % k, np.full(k, k)], 1)
         pts = np.vstack([ring, mid])
         if np.cross(pts[f[5, 1]]-pts[f[5, 0]], pts[f[5, 2]]-pts[f[5, 0]])@side < 0.:
             f = f[:, ::-1]

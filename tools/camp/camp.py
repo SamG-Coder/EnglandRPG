@@ -21,7 +21,6 @@ sys.path[:0] = [str(HERE), *(str(HERE.parent/q) for q in ('highlands', 'city', '
 import adobe  # noqa: E402
 import build as city_build  # noqa: E402
 import furniture as made  # noqa: E402
-import glen  # noqa: E402
 import ground as city_ground  # noqa: E402
 import kit  # noqa: E402
 import market  # noqa: E402
@@ -35,7 +34,6 @@ import urquhart  # noqa: E402
 import wares  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
-from kit import UP  # noqa: E402
 from path import dice  # noqa: E402
 from quick import blots, noise  # noqa: E402
 from weather import smooth  # noqa: E402

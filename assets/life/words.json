@@ -1,6 +1,17 @@
 {
   "about": "What people say when somebody speaks to them or is in their way. Each case has lines for anybody, and some people have their own in their own manner, as assets/story/residents.json tells it. A hole in braces is filled when the line is said, and a line whose hole stays empty is left out. {who} is somebody else, {he} and {him} stand for that one, {at} is where he is and {until} for how long. {to} is where the speaker goes himself. A capital letter in a hole gives one in the line. A place has two names: where somebody goes, and where he is. A case has the name of a place, of what is done there or of what has happened. One about a thing begins with its kind and goes on with where it is, such as long for sale. What the player asks is by the case that answers it. All of it is C.",
   "places": {
+    "camp-sick": ["back to the straw", "on the straw, sick"],
+    "camp-straw": ["to lie down", "on the straw by the wall"],
+    "camp-fire": ["to the fire", "sitting by the fire"],
+    "camp-pot": ["to the pot", "at the pot over the fire"],
+    "camp-bout": ["to watch the two with the blades", "where the two of them fight for sport"],
+    "camp-bench": ["to the bench", "on the bench by the white house"],
+    "camp-bed-side": ["to his bed", "on the bench beside his bed"],
+    "camp-with-blades": ["to the wooden blades", "in the street with a wooden blade"],
+    "camp-road": ["out to the road", "where the road goes out"],
+    "camp-pay": ["to the clerk", "before the clerk's cloth"],
+    "camp-pack": ["to pack", "packing by the wall"],
     "bootham-cart": ["to my cart", "at his cart before Bootham Bar"],
     "road-seat": ["on", "on the road"],
     "cross-door": ["to the house by the cross", "at the door of the house by the cross"],
