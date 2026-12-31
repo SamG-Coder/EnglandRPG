@@ -36,7 +36,7 @@ struct Controls {
     /// long the others take to read.
     turn: AtomicU32,
     rate: AtomicU32,
-    /// How many devices have begun so far.
+    /// How many devices have begun to play so far.
     devices: AtomicU32,
     /// The sounds of a place that he comes to, and those of one that he has
     /// left. The callback neither makes nor frees any.
@@ -167,6 +167,7 @@ fn play(device: &Device, controls: &Arc<Controls>) -> Result<Playing> {
         fmt => bail!("unsupported audio format {fmt:?}"),
     };
     stream.play()?;
+    controls.devices.fetch_add(1, Ordering::AcqRel);
     println!(
         "Audio  {} Hz, {} channels, {:?}",
         config.sample_rate,
@@ -373,7 +374,6 @@ fn build<T: SizedSample + FromSample<f32>>(
     let place = controls.place.lock().unwrap().clone();
     let mut mixer = Mixer::new(config.sample_rate, place)?;
     controls.rate.store(config.sample_rate, Ordering::Release);
-    controls.devices.fetch_add(1, Ordering::AcqRel);
     let channels = config.channels as usize;
     let stream = device.build_output_stream(
         config,
