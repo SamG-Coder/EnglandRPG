@@ -14,6 +14,7 @@ import numpy as np
 from scipy import ndimage
 
 import together
+import walkable
 
 BODY = .22                       # half the width of him
 LOW, HIGH = .30, 1.60            # what lies lower one steps over, what hangs higher one passes
@@ -37,9 +38,7 @@ class Place:
         path = Path(path)
         self.head = json.loads(path.read_text(encoding='utf8'))
         site = self.head['site']
-        nx, ny = site['shape']
-        z = site['height_mm'] if 'height_mm' in site else np.fromfile(path.with_suffix('.heights'), '<i2')
-        self.z = np.array(z, 'f8').reshape(ny, nx)/1000.
+        self.z = np.array(walkable.millimetres(path, site), 'f8')/1000.
         self.lower, self.pitch, self.eye = np.array(site['lower']), site['pitch'], np.array(self.head['eye'][:2])
         self.boxes = [np.array(site['barriers'], float).reshape(-1, 4)]
         self.wet = [np.array(site.get('deep', []), float).reshape(-1, 4)[:, :4]]

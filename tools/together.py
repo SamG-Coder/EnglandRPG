@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+import walkable
+
 UNDER = 4.                       # metres that the old ground sinks where a new one takes its place
 NEW = 14                         # the number in a corner that says which map it has
 
@@ -75,11 +77,11 @@ def raised(site, field, sunk):
     h, w = new.shape
     old = site['height_mm'][j:j+h, i:i+w]
     x, y = np.meshgrid(field['lower'][0]+np.arange(w)*site['pitch'], field['lower'][1]+np.arange(h)*site['pitch'])
-    if field.get('only'):
-        only = new > -3e5
-    else:
-        only = sunk.hold(np.stack([x.ravel(), y.ravel()], 1)).reshape(h, w)
-        only &= (field.get('step', 1) == 1) | (new > -3e5)
+    # Two holdings can lie so close that the box of one reaches into the house
+    # of the other. What it does not name stays as it is (raise in annex.rs).
+    only = new > -3e5
+    if not field.get('only'):
+        only &= sunk.hold(np.stack([x.ravel(), y.ravel()], 1)).reshape(h, w)
     old[:] = np.where(only, new, np.maximum(new, old))
 
 
@@ -92,8 +94,7 @@ class Whole:
         self.maps = json.loads(self.path.with_suffix('.surfaces.json').read_text(encoding='utf8'))
         self.corners = [np.array(np.memmap(self.path.with_suffix('.bin'), '<f4', 'r', shape=(n, 16)))]
         self.faces = [np.array(np.memmap(self.path.with_suffix('.bin'), '<u4', 'r', offset=64*n, shape=(m, 3)))]
-        heights = site['height_mm'] if 'height_mm' in site else np.fromfile(self.path.with_suffix('.heights'), '<i2')
-        site['height_mm'] = np.array(heights, int).reshape(site['shape'][::-1])
+        site['height_mm'] = np.array(walkable.millimetres(self.path, site), int)
         self.count = n
 
     def add(self, file):
@@ -161,6 +162,8 @@ class Whole:
 
     def write(self, out):
         out = Path(out)
+        if out.with_suffix('').resolve() == self.path.with_suffix('').resolve():
+            raise SystemExit(f'{out} is the scene itself, choose another place')
         out.parent.mkdir(parents=True, exist_ok=True)
         site = self.head['site']
         empty = [name for name, rows in site['patches'].items() if not rows]

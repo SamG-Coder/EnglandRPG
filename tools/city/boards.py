@@ -16,6 +16,8 @@ import numpy as np
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.append(str(ROOT/'tools'))
+import walkable  # noqa: E402
 LIFE = ROOT/'assets/life'
 # How far a board is looked at to both sides of him who sells, and before him.
 WIDE, NEAR, FAR = 1.35, .10, 1.75
@@ -220,7 +222,7 @@ def main(folder):
     spots = np.array([places[to]['at'] for to in where.values()], float)
     base = scene.near(spots, 2.4)
     head = json.loads((Path(folder)/'york.json').read_text(encoding='utf8'))['site']
-    heights = np.memmap(Path(folder)/'york.heights', '<i2', 'r').reshape(head['shape'][::-1])
+    heights = walkable.millimetres(Path(folder)/'york.json', head)
     boards, none, taken = [], [], set()
     for (who, to), at, faces in zip(where.items(), spots, base):
         d = np.array(places[to]['faces'], float)

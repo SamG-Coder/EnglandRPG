@@ -12,9 +12,10 @@ import numpy as np
 from scipy import ndimage
 
 HERE = Path(__file__).parent
-sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import nets  # noqa: E402
 import strone  # noqa: E402
+import walkable  # noqa: E402
 
 RADIUS = .22
 # where one has to come: a point, and how high its floor lies, if that says something
@@ -33,7 +34,7 @@ def solid(site, z):
     for a, b, c, d in np.array(site['barriers']+site.get('deep', []), float):
         i0, j0 = np.ceil((np.array([a, b])-RADIUS-lo)/pitch).astype(int)
         i1, j1 = np.floor((np.array([c, d])+RADIUS-lo)/pitch).astype(int)
-        out[max(j0, 0):j1+1, max(i0, 0):i1+1] = True
+        out[max(j0, 0):max(j1+1, 0), max(i0, 0):max(i1+1, 0)] = True
     return out
 
 
@@ -71,8 +72,7 @@ def gaps(path):
 
 def main(path):
     site = json.loads(Path(path).read_text(encoding="utf8"))['site']
-    nx, ny = site['shape']
-    z = np.array(site['height_mm'], float).reshape(ny, nx)/1000. if site.get('height_mm') else np.fromfile(Path(path).with_suffix('.heights'), '<i2').reshape(ny, nx)/1000.
+    z = np.asarray(walkable.millimetres(path, site), float)/1000.
     lo, pitch = np.array(site['lower']), site['pitch']
     free = ~solid(site, z)
     # He goes with dry feet: what can only be waded to counts as shut off.

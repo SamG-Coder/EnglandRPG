@@ -15,9 +15,10 @@ import numpy as np
 from scipy import ndimage
 
 HERE = Path(__file__).parent
-sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import glen  # noqa: E402
 import strone  # noqa: E402
+import walkable  # noqa: E402
 
 LIFE = HERE.parents[1]/'assets/life'
 # Id, name, what they call him, sex, age, house, and his trade.
@@ -113,11 +114,7 @@ class Scene:
         self.land = land or glen.Glen()
         lo, self.pitch = np.array(site['lower']), site['pitch']
         self.lower, nx, ny = lo, *site['shape']
-        high = site.get('height_mm')
-        if high is None:
-            high = Path(path).with_suffix('.heights')
-            high = np.fromfile(high, '<i2' if high.stat().st_size == 2*nx*ny else '<i4')
-        self.z = np.array(high, float).reshape(ny, nx).T/1000.
+        self.z = np.array(walkable.millimetres(path, site), float).T/1000.
         shut = np.zeros((nx, ny), bool)
         for a, b, c, d in np.array(site['barriers']+site.get('deep', []), float):
             i, j = np.maximum(np.floor((np.array([a, b])-lo)/self.pitch).astype(int), 0), np.ceil((np.array([c, d])-lo)/self.pitch).astype(int)

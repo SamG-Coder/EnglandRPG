@@ -19,6 +19,7 @@ import kit  # noqa: E402
 import north  # noqa: E402
 import north_scene  # noqa: E402
 import tread  # noqa: E402
+import walkable  # noqa: E402
 import wood  # noqa: E402
 from weather import smooth  # noqa: E402
 
@@ -46,8 +47,7 @@ class York:
         self.site = json.loads(file.read_text(encoding="utf8"))
         self.parts = {p['name'] for p in self.site['parts']}
         site = self.site = self.site['site']
-        high = site.get('height_mm') or np.fromfile(file.with_suffix('.heights'), '<i2')
-        self.high = np.asarray(high).reshape(site['shape'][::-1])*.001
+        self.high = walkable.millimetres(file, site)*.001
         self.low = np.array(site['lower'])
         self.maps = json.loads(file.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
         self.words = np.memmap(file.with_suffix('.maps'), '<u4', 'r')

@@ -15,9 +15,10 @@ import numpy as np
 
 HERE = Path(__file__).parent
 ROOT = HERE.parent.parent
-sys.path[:0] = [str(HERE), str(HERE.parent/'city'), str(HERE.parent/'way')]
+sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent/'city'), str(HERE.parent/'way')]
 import glen  # noqa: E402
 import stretch  # noqa: E402
+import walkable  # noqa: E402
 
 # Bootham, from the gate to where the road goes on into the fields: the middle of
 # the street, and how far to the right of it the cart keeps, for people stand about
@@ -148,8 +149,7 @@ def goes_round(line, boxes, room=ROOM, turns=4000, enough=1., keeps=False):
 
 def main():
     york = json.loads(Path(sys.argv[1]).read_text(encoding="utf8"))['site']
-    high = york.get('height_mm') or np.fromfile(Path(sys.argv[1]).with_suffix('.heights'), '<i2')
-    high = np.asarray(high).reshape(york['shape'][::-1])
+    high = walkable.millimetres(sys.argv[1], york)
     low, pitch = np.array(york['lower']), york['pitch']
     in_york = lambda p: float(high[tuple(np.rint((np.asarray(p)-low)/pitch).astype(int)[::-1])])*.001
     out = []
