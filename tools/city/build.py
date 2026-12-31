@@ -85,13 +85,25 @@ SIGHT = 95.                      # how far one compares two fronts
 MOUTH = 'mouth'                  # why a house is gone
 
 
-class City:
+class Numbers:
+    """Random numbers that belong to one thing each, whatever is built before it."""
+
+    def __init__(self, seed=1368):
+        self.seed = seed
+
+    def lone(self, *words):
+        """Random numbers for one place or thing that no other one gets."""
+        return np.random.default_rng([self.seed, zlib.crc32(' '.join(map(str, words)).encode())])
+
+
+class City(Numbers):
     # what its files are called
     name = 'york'
     PLAIN = 36                   # kinds of houses that are only seen from afar
 
     def __init__(self, folder, seed=1368):
-        self.folder, self.seed = Path(folder), seed
+        super().__init__(seed)
+        self.folder = Path(folder)
         self.rng = np.random.default_rng(seed)
         self.parts, self.patches, self.stock, self.lent = [], {}, {}, {}
         table = json.loads(VILLAGE.with_suffix('.surfaces.json').read_text(encoding="utf8"))['maps']
@@ -130,10 +142,6 @@ class City:
     def own(self, *words):
         """Random numbers that stay the same when something else changes."""
         return np.random.default_rng([self.seed]+[sum(map(ord, str(w))) for w in words])
-
-    def lone(self, *words):
-        """Random numbers for one place or thing that no other one gets."""
-        return np.random.default_rng([self.seed, zlib.crc32(' '.join(map(str, words)).encode())])
 
     def look(self, at, reach=55., boards=.05):
         """What the roof of a house there is made of. Those round it differ."""

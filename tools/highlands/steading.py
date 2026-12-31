@@ -72,14 +72,28 @@ def settle(place):
     farmland.stones_of(place, place.land.burns)
 
 
+def is_hut(k):
+    return len(strone.HOMES) <= k < len(strone.HOMES)+len(strone.HUTS)
+
+
+def dice(place, k):
+    """The random numbers of a house. Its height comes first, then its door."""
+    return place.lone('house', k if k < 7 else (f'hut {k}' if is_hut(k) else 'adam'))
+
+
+def door(rng, long):
+    """Where the door is along the house."""
+    return rng.uniform(-.17, -.04)*long
+
+
 def house(place, k, at, d, level, long, deep, seed):
-    hut = len(strone.HOMES) <= k < len(strone.HOMES)+len(strone.HUTS)
+    hut = is_hut(k)
     who = strone.WHO.get(k) if k < len(strone.HOMES) else (None if hut else 'adam')
-    rng = place.lone('house', k if k < 7 else (f'hut {k}' if hut else 'adam'))
+    rng = dice(place, k)
     side = np.array([-d[1], d[0]])
     there = lambda u, v: at+u*d+v*side
     high = rng.uniform(1.36, 1.52)*(.9 if hut else 1.)
-    h = croft.House(rng, long, deep, high, (3.5 if hut else 4.3 if long < 10. else 4.6) if long < 15. else 5.3, rng.uniform(-.17, -.04)*long, seed, who in strone.ENTER)
+    h = croft.House(rng, long, deep, high, (3.5 if hut else 4.3 if long < 10. else 4.6) if long < 15. else 5.3, door(rng, long), seed, who in strone.ENTER)
     low = lambda u, v: float(place.land.height(*there(u, v)))-level
     mesh = h.build(low)
     place.part(f'House {k+1}', mesh.placed((*at, level), d))
