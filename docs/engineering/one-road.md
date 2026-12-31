@@ -26,7 +26,7 @@ python tools/highlands/north_people.py out/highlands/road
 
 `north.py` has the whole land in one measure, that of the castle: one line for the road, one function for the height of a spot and one for what covers it. A scene is a window on it. So two neighbours have the same ground, the same trees and the same tufts at their lock, for both ask for them at the same place, and nothing had to be fitted. Only when it is written does a scene get a zero of its own. `test_north.py` compares the neighbours at every lock.
 
-**Each country has its survey.** Its middle lies in the middle of its piece, turned so that its valley runs with the road, and lifted so that the road goes from one into the next on a level. Within 150 m of the road the countries go over into each other by the metres of the road. Beyond 330 m a scene sees only its own, for no hill of Drumochter may stand behind the Tay.
+**Each country has its survey.** Its middle lies in the middle of its piece, turned so that its valley runs with the road, and lifted so that the road goes from one into the next on a level. Within 150 m of the road the countries go over into each other by the metres of the road. Beyond 330 m a scene sees only its own, for no hill of Drumochter may stand behind the Tay. Where the road leaves the piece it would run through the hills of that survey in a cutting. So the survey rises from the road as a hillside at the most, and 500 m from the piece it has closed over the road (`eased` and `gone`).
 
 **The view is shut at the locks.** What stands on the horizon changes there, so a bank with a wood on it stands round each lock with a gap for the road, and the road bends within it. At York two hedges do that, at the castle the wood that grows on the hill.
 
@@ -36,7 +36,7 @@ python tools/highlands/north_people.py out/highlands/road
 
 ## What stands beside it
 
-`stops.py` builds four houses with a bed, a fire, a trough and a pen: two of crucks and straw, two of turf. `crossings.py` has a bridge of stone over the Wear, one of oak over the Tay, a flat boat for carts on the Tweed, and the gravel, stones, rushes and alders of all banks. `roadside.py` has weeds, brambles, flocks and the cairns of the pass. `underwood.py` and `wildwood.py` do the rest as at the castle.
+`stops.py` builds four houses with a bed, a fire, a trough and a pen: two of crucks and straw, two of turf. `crossings.py` has a bridge of stone over the Wear, one of oak over the Tay, a flat boat for carts on the Tweed, and the gravel, stones, rushes and alders of all banks. A weir of wattle stands across each river some fifty metres from its crossing, so nobody wades along it out of the scene. `roadside.py` has weeds, brambles, flocks and the cairns of the pass, and the thicket that stops him when he leaves the road too far: `rim` says where it begins, for the bushes and for what blocks him alike. `underwood.py` and `wildwood.py` do the rest as at the castle.
 
 ## The days
 

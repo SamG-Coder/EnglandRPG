@@ -10,12 +10,12 @@ the horizon changes with the scene."""
 import copy
 import sys
 import threading
-from functools import cached_property
+from functools import cached_property, lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.interpolate import PchipInterpolator, RegularGridInterpolator
 from scipy.spatial import cKDTree
 
 HERE = Path(__file__).parent
@@ -51,6 +51,9 @@ LOCKS = np.array([130., 790., 1450., 2110., 2770., 3350., 4155.])
 CHANGE = 75.
 # So near to the road the land is that of the road, so far from it that of the scene.
 NEAR, FAR = 150., 330.
+# Seen from its scene the road is there for so many metres beyond the lock, and the
+# hills of the scene have closed over it after so many.
+SHUT, OVER = 170., 500.
 
 
 class Stop(NamedTuple):
@@ -80,6 +83,23 @@ def line():
     a = np.radians(PchipInterpolator([*TURNS[:, 0], LONG], [*TURNS[:, 1], way])(s))
     p = np.cumsum(np.stack([np.sin(a), np.cos(a)], 1)*.5, 0)
     return np.concatenate([(p-p[-1]+last[0])[:-1], last])
+
+
+@lru_cache(1)
+def beyond():
+    """How far along the road a spot beside it lies, on a net of eight metres. Within a
+    bend the nearest point of the road jumps from one side of it to the other. This is
+    the mean of all points that are nearly as near, so the land has no step there."""
+    p = line()
+    s = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    p, s = p[::12], s[::12]
+    x, y = (np.arange(p[:, k].min()-520., p[:, k].max()+528., 8.) for k in (0, 1))
+    out = np.empty((len(x), len(y)))
+    for i, a in enumerate(x):
+        d = np.sqrt((a-p[:, 0])**2+(y[:, None]-p[:, 1])**2)
+        w = np.exp((d.min(1, keepdims=True)-d)/30.)
+        out[i] = (w@s)/w.sum(1)
+    return RegularGridInterpolator((x, y), out, bounds_error=False, fill_value=None), (x[0], y[0]), (x[-1], y[-1])
 
 
 class Road(strone.Way):
@@ -415,6 +435,8 @@ class North(stretch.Stretch):
         self.ways = [road]
         self.burns = [River(road, *row) for row in RIVERS]
         road.rivers = [q for q in self.burns if q.over]
+        # Everything beside the road lies the same in all scenes.
+        self.scene = None
         for q in self.burns:
             q.settle(self.plain)
         self.steads = [self.home_of(stop) for stop in STOPS]
@@ -424,10 +446,11 @@ class North(stretch.Stretch):
             there = lambda u, v, at=at, d=d, side=side: at+u*d+v*side
             step = there((-.13 if stop.kind == 'croft' else -.17)*long, -.5*deep-.7)
             out = self.beside_road(stop.s-4., .8*np.sign(stop.off))
-            self.ways.append(strone.Way([out, .5*(out+step)+.9*d, step], .62, .85, 500+seed))
+            self.ways.append(strone.Way([out, .5*(out+step)+.9*d, step], .85, 1., 500+seed))
             self.ways.append(strone.Way([step+.6*d, there(.18*long, -.5*deep-1.7), there(.5*long+1.6, -.5*deep-1.5), there(.5*long+3.6, -.5*deep+1.9)], .8, .8, 520+seed))
         for way in self.ways:
             way.settle(self.height)
+        self.scene = scene
 
     def beside_road(self, s, off):
         """A point so far to the right of the road after so many metres."""
@@ -477,13 +500,34 @@ class North(stretch.Stretch):
         road = self.ways[0]
         return np.array([road.points[min(int(np.searchsorted(road.metres, s)), len(road.points)-1)] for s in LOCKS])
 
+    @cached_property
+    def own(self):
+        """The road through the part of this scene, a point every twenty metres."""
+        road = self.ways[0]
+        s = np.arange(LOCKS[self.scene], LOCKS[self.scene+1]+1., 20.)
+        return np.stack([np.interp(s, road.metres, road.points[:, k]) for k in (0, 1)], 1)
+
+    def gone(self, x, y):
+        """One far from the part of this scene: nobody sees the road there, and the hills
+        close over it."""
+        far = np.zeros(len(x))
+        if self.scene is not None:
+            for k in range(0, len(x), 100000):
+                a, b = x[k:k+100000, None], y[k:k+100000, None]
+                far[k:k+100000] = np.sqrt(((a-self.own[:, 0])**2+(b-self.own[:, 1])**2).min(1))
+        return smooth((far-SHUT)/(OVER-SHUT))
+
     def mixed(self, x, y):
         """How much each country has of a point: near the road by the metres along
         it, far from it that of the scene."""
         d, s = self.ways[0].at(x, y)
+        net, low, high = beyond()
+        aside = net(np.clip(np.stack([x, y], 1), low, high)) if len(d) else s
+        # On the road itself and at both its ends it is the metre there.
+        s = s+(aside-s)*smooth((d-40.)/60.)*smooth(s/60.)*smooth((LOCKS[-1]-s)/200.)
         w = shares(s)
         if self.scene is not None:
-            far = smooth((d-NEAR)/(FAR-NEAR))[:, None]
+            far = np.maximum(smooth((d-NEAR)/(FAR-NEAR)), self.gone(x, y))[:, None]
             w = w*(1.-far)
             w[:, self.scene] += far[:, 0]
         return d, s, w
@@ -523,8 +567,30 @@ class North(stretch.Stretch):
     def plain(self, x, y):
         """The land without its waters and its road."""
         x, y = np.asarray(x, float), np.asarray(y, float)
-        _, _, w = self.mixed(x, y)
-        return self.each(w, lambda kind, a, b: kind.base(a, b), x, y)+self.screens(x, y)
+        d, s, w = self.mixed(x, y)
+        return self.each(w, lambda kind, a, b, *at: self.eased(kind, kind.base(a, b), *at), x, y, d, s, self.gone(x, y))+self.screens(x, y)
+
+    @cached_property
+    def middle(self):
+        """How high the land lies under the road, every eight metres."""
+        road = self.ways[0]
+        s = np.arange(0., road.metres[-1], 8.)
+        x, y = (np.interp(s, road.metres, road.points[:, k]) for k in (0, 1))
+        z = self.each(shares(s), lambda kind, a, b: kind.base(a, b), x, y)
+        near = np.exp(-(np.arange(-20, 21)*8./60.)**2)
+        return s, np.convolve(np.pad(z, 20, mode='edge'), near/near.sum(), 'valid')
+
+    def eased(self, kind, z, d, s, gone):
+        """Heights so far from the road that they rise from it as a hillside, and never
+        as a wall: beyond its own part it goes through the hills of the survey."""
+        e = np.maximum(d-NEAR, 0.)
+        most = 30.+.30*e+.00035*e*e
+        if kind.k == 5:
+            # The shore of the loch is as steep as it is, and the same at the castle.
+            most = most+2000.*smooth((s-LOCKS[5]+70.)/70.)
+        most = most+2000.*gone*gone
+        level = np.interp(s, *self.middle)
+        return level+(z-level)/(1.+((z-level)/most)**6)**(1./6.)
 
     def form(self, x, y):
         x, y = (np.asarray(v, float).ravel() for v in np.broadcast_arrays(x, y))
@@ -532,22 +598,38 @@ class North(stretch.Stretch):
         look = {k: np.zeros(len(x)) for k in keys}
         look['way'] = np.full(len(x), 99.)
         d, s, w = self.mixed(x, y)
-        up = self.screens(x, y)
+        up, gone = self.screens(x, y), self.gone(x, y)
 
-        def made(kind, a, b, c):
+        def made(kind, a, b, c, *at):
             own = {k: np.zeros(len(a)) for k in keys}
             own['way'] = np.full(len(a), 99.)
-            z = kind.shaped(a, b, kind.base(a, b)+c, own)
+            z = kind.shaped(a, b, self.eased(kind, kind.base(a, b), *at)+c, own)
             return (z, own['way'], *(own[k] for k in keys))
-        z, look['way'], *rest = self.each(w, made, x, y, up)
+        z, look['way'], *rest = self.each(w, made, x, y, up, d, s, gone)
         look.update(zip(keys, rest))
+        keep = 1.-smooth(2.*gone)
         for q in self.burns:
-            z = q.cut(x, y, z, look)
+            if self.scene is None or LOCKS[self.scene]-200. < q.s < LOCKS[self.scene+1]+200.:
+                was = {k: look[k].copy() for k in ('stream', 'wet')}
+                z = z+(q.cut(x, y, z, look)-z)*keep
+                for k, v in was.items():
+                    look[k] = v+(look[k]-v)*keep
         # Nothing grows on the stones of a river.
         look['bare'] = np.maximum(look['bare'], look['stream'])
-        z = glen.Glen.levelled(self, x, y, z, look)
-        for way in self.ways:
-            z = way.cut(x, y, z, look)
+        z = np.where(gone < .5, glen.Glen.levelled(self, x, y, z.copy(), look), z)
+        # Where the hills have closed over the road there is none.
+        there = gone < .5
+        if there.all():
+            for way in self.ways:
+                z = way.cut(x, y, z, look)
+        elif there.any():
+            part, own = {k: v[there] for k, v in look.items()}, z[there]
+            for way in self.ways:
+                own = way.cut(x[there], y[there], own, part)
+            z = z.copy()
+            z[there] += (own-z[there])*smooth((.5-gone[there])/.2)
+            for k, v in part.items():
+                look[k][there] = v
         z = z+self.each(w, lambda kind, p, bare, way, wet: kind.churned(p, dict(bare=bare, way=way, wet=wet)), flat(x, y), look['bare'], look['way'], look['wet'])
         if self.damp is not None:
             look['wet'] = np.maximum(look['wet'], self.damp.at(x, y))
