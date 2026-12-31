@@ -498,9 +498,8 @@ impl Village {
             if lies && !leap && !carried() {
                 continue;
             }
-            if !now.parish.buried.contains(&man.who) {
-                now.parish.comes_out(&man.who);
-            }
+            // One who was killed in another place is found there and not here.
+            now.parish.comes_out(&man.who);
             now.parish.bury(&man.who);
             match (&man.feet, &mut now.bout) {
                 (Feet::Neighbour(n), _) => self.others.bury(*n, now.floor),

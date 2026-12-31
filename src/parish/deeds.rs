@@ -339,10 +339,11 @@ impl Parish {
         self.deeds.len() - 1
     }
 
-    /// He has been killed.
+    /// He has been killed, in whatever place.
     pub fn is_dead(&self, who: &str) -> bool {
         let killed = |it: &Deed| it.what == What::Killed && it.to.as_deref() == Some(who);
-        self.buried.contains(who) || self.deeds.iter().any(killed)
+        let mut all = self.deeds.iter().chain(self.cases.values().flatten());
+        self.buried.contains(who) || all.any(killed)
     }
 
     /// He no longer lies where he fell, and nobody meets him again.
