@@ -35,8 +35,10 @@ vec2 clothFacing(uint i) {
 // was measured can be taken out of the glossy record. Under a lamp each sample
 // comes from another part of it, so stay lower there.
 vec3 hideShine(uint i) {
-    if(clothLayer(i)!=21u || reflection[i].x==NO_COAT)return vec3(0.);
     vec2 coat=unpackHalf2x16(hitInfo[i].w); // roughness, reflectance
+    // A hide mirrors half at most, see fabricCoat. What mirrors more on the same
+    // piece is gilt. It has no matte light that could foretell its shine.
+    if(clothLayer(i)!=21u || coat.y>.5 || reflection[i].x==NO_COAT)return vec3(0.);
     vec3 n=guide[i].xyz,view=-clothRay(i),light;
     float a2=max(.01,coat.x*coat.x),share=.85;
     a2*=a2;
