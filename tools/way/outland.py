@@ -298,11 +298,13 @@ class Outland:
         wide = np.maximum(half+LIP+.42*n(3.1, 734)+.20*n(.9, 735), .3)
         base = self.lie(self.base, x, y)
         within = np.clip(1.-(off/wide)**2, 0., 1.)
-        bed = stands-(WATER+.10*n(6.5, 736))*(1.-.35*ford)*within**1.4
+        bed = stands-(WATER+.10*n(6.5, 736))*(1.-.35*ford)*within**1.2
         bank = stands+np.maximum(base-stands, .05)*smooth((off-wide)/(SLOPES+1.9*ford))
+        # Level with the water it would shine through in spots, so it rises from the edge on.
+        bank = np.maximum(bank, stands+.10*np.clip(off-wide, 0., .22))
         z = np.where(off < wide, bed, bank)
         # Gravel is never even, and turf hangs over the edge here and there.
-        z = z+.024*n(.38, 737)*smooth((wide+.5-off)/.4)+.05*n(.7, 738)*smooth((off-wide-.12)/.2)*smooth((wide+SLOPES+.3-off)/.3)
+        z = z+.024*n(.38, 737)*smooth((wide-.12-off)/.2)+.05*n(.7, 738)*smooth((off-wide-.12)/.2)*smooth((wide+SLOPES+.3-off)/.3)
         # At its rim the strip lies on the ground beside it.
         rest = smooth((off-reach+ROOM)/.3)
         return z+(base-z)*rest, off, stands, wide, reach
@@ -334,7 +336,9 @@ class Outland:
         silt = smooth((n(2.3, 741)+.35*n(.8, 742)-.13)/.10)*smooth((-above-.09)/.06)
         gravel = np.array([1.06, .985, .85])*np.exp(.55*n(.45, 743)+.35*n(3.7, 744))[:, None]
         gravel += (np.array([.50, .435, .335])-gravel)*(.75*silt)[:, None]
-        gravel *= (1.-.22*smooth((above+.005)/.03)*(1.-turf))[:, None]
+        # One sees the bed through little water, and there it is brightest. Wet earth beside it is darker.
+        gravel *= (1.+.55*smooth((above+.13)/.09)*smooth((.004-above)/.006))[:, None]
+        gravel *= (1.-.30*smooth((above-.001)/.008)*smooth((.05-above)/.03)*(1.-turf))[:, None]
         own = self.lie(self.share, *p.T)*turf
         out[:, 7] = np.where(turf > .5, .009, .016)
         out[:, 8:11] = np.clip(gravel+(self.lie(self.tone, *p.T)-gravel)*turf[:, None], .01, 1.7)
@@ -375,7 +379,7 @@ class Outland:
         at, way = self.stream[on], self.flows[on]
         level = (self.level-self.deep_brook+WATER)[on]
         t = np.linspace(-1., 1., 17)
-        reach = (self.half_brook[on]+LIP+.42)[:, None]*t
+        reach = (self.half_brook[on]+LIP+.46)[:, None]*t
         side = np.stack([-way[:, 1], way[:, 0]], 1)
         p = (at[:, None]+side[:, None]*reach[..., None]).reshape(-1, 2)
         ground = self.surface(*p.T)[0]
@@ -589,7 +593,7 @@ class Outland:
         for seed, (apart, big, lo, hi) in enumerate(((2.45, 1., -9., 34.), (3.1, 1.15, 34., 110.), (4.6, 1.5, 110., 230.), (7.5, 2.1, 230., 420.))):
             x, y = self.points(apart, seed)
             far = self.at(near, x, y)
-            on = (far >= lo) & (far < hi) & (self.at(self.out, x, y) > 2.2) & (self.at(self.bare, x, y) < .45) & (self.at(self.dug, x, y) < .2) & self.clear(x, y, .85*big)
+            on = (far >= lo) & (far < hi) & (self.at(self.out, x, y) > 2.2) & (self.at(self.bare, x, y) < .45) & (self.at(self.dug, x, y) < .2) & self.clear(x, y, .85*big) & (self.at(self.brook, x, y) > 1.1+1.5*big)
             x, y = x[on], y[on]
             use = self.at(self.use, x, y)
             rng = dice(5, seed)
@@ -639,7 +643,7 @@ class Outland:
         far = self.at(near, x, y)
         rng = dice(8)
         use = self.at(self.use, x, y)
-        on = (far < 40.) & (self.at(self.out, x, y) > 1.4) & (self.at(self.bare, x, y) < .5) & self.clear(x, y, .2) & (rng.random(len(x)) < np.select([use == PLOUGHED, use == STUBBLE, use == FALLOW], [.03, .22, .6], .5)*np.interp(far, [0., 40.], [1., .5]))
+        on = (far < 40.) & (self.at(self.out, x, y) > 1.4) & (self.at(self.bare, x, y) < .5) & self.clear(x, y, .2) & (self.at(self.brook, x, y) > 1.75) & (rng.random(len(x)) < np.select([use == PLOUGHED, use == STUBBLE, use == FALLOW], [.03, .22, .6], .5)*np.interp(far, [0., 40.], [1., .5]))
         x, y = x[on], y[on]
         long = rng.random(len(x)) < np.clip(.24+1.6*(noise(np.column_stack([x, y, 0.*x]), 9., 661)-.5), .04, .75)
         self.put('Sward | Rough tuft', x[long], y[long])

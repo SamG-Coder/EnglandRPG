@@ -640,7 +640,7 @@ class Wharram(city_build.City):
         p = p[free]
         # Beyond the hedge they stand on the new ground, and on no way and in no water.
         out = self.beyond.at(self.beyond.out, *p.T) > outland.FIRST
-        p = p[~out | self.beyond.clear(*p.T, .45)]
+        p = p[~out | self.beyond.clear(*p.T, .45) & (self.beyond.at(self.beyond.brook, *p.T) > 2.)]
         out = self.beyond.at(self.beyond.out, *p.T) > outland.FIRST
         row = self.land.old.at(p)
         z, dx, dy = self.beyond.top(*p[out].T)
@@ -658,6 +658,8 @@ class Wharram(city_build.City):
                 here = np.flatnonzero(which == k)
                 for i, v in zip(here, rng.integers(many, size=len(here))):
                     up = r[i, 4:7]
+                    if up[2] < .64:               # nothing holds on to the wall of a pit
+                        continue
                     self.lend(f'{name} {v+1:02}', [*q[i], r[i, 2], rng.uniform(0., 6.28), rng.uniform(.85, 1.2), *(-up[:2]/max(up[2], .2))])
         print('tufts', sum(len(v) for k, v in self.patches.items() if k not in self.stock))
 

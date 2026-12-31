@@ -51,6 +51,15 @@ def dyke(rng, k):
                 m.add(p, n, uv, tone+(np.array([.066, .078, .026])-tone)*(.7*moss), 'crag', own, .9)
                 x += w-.02
             z += rise
+    # Where it ends one sees no way in: a stone lies across in every course.
+    for end in (-1., 1.):
+        for row in range(rows):
+            rise = (high+.12)/rows
+            v = np.sign(d)*abs(d)**.62*np.array([.20, rng.uniform(.26, .32), .54*rise])*(1.+.40*(noise(d+5.*k+row+end, .7, 1515)-.5))[:, None]
+            v += [end*(.5*LONG-.19), rng.normal(0., .02), -.12+(row+.5)*rise]
+            p, n, uv, own = boulders.skin(v, f, rng, 1.)
+            tone = rubble.TONES[rng.choice(len(rubble.TONES), p=rubble.SHARE)]*np.exp(.5*(noise(p, .09, 1503)-.5))[:, None]
+            m.add(p, n, uv, tone, 'crag', own, .9)
     sods(m, rng, k, high)
     return m
 
@@ -107,16 +116,19 @@ def march(place):
     rng = place.lone('march')
     at, way = line(strone.MARCH, LONG-.12)
     gate = np.asarray(strone.MARCH_GATE)
+    # Two pieces that meet are equally high there, however uneven the ground is.
+    seams = np.concatenate([at[:1]-way[:1]*.5*LONG, .5*(at[1:]+at[:-1]), at[-1:]+way[-1:]*.5*LONG])
+    foot = np.array([np.mean([place.land.height(*(p+np.array([-d[1], d[0]])*u)) for u in (-.3, 0., .3)]) for p, d in zip(seams, np.concatenate([way[:1], way]))])
     last = []
-    for q, d in zip(at, way):
+    for i, (q, d) in enumerate(zip(at, way)):
         if np.hypot(*(q-gate)) < 2.1 or place.land.height(*q) < .15:
             continue
         k = int(rng.choice([v for v in range(KINDS) if v not in last[-5:]]))
         last.append(k)
-        dx, dy = place.land.slope(*q, .8)
+        dx, dy = d*(foot[i+1]-foot[i])/np.hypot(*(seams[i+1]-seams[i]))
         yaw = float(np.arctan2(d[1], d[0]))+np.pi*int(rng.integers(2))
         place.prototype(f'Dyke {k}', lambda k=k: dyke(place.own('dyke', k), k)).append(
-            [*q, float(place.land.height(*q))-.06, yaw, rng.uniform(.985, 1.03), float(np.clip(dx, -1.35, 1.35)), float(np.clip(dy, -1.35, 1.35))])
+            [*q, float(.5*(foot[i]+foot[i+1]))-.08, yaw, rng.uniform(.985, 1.03), float(np.clip(dx, -1.35, 1.35)), float(np.clip(dy, -1.35, 1.35))])
         place.solid.append(city_ground.rectangle(q, d, (.5*LONG+.1, .42)))
     # Two hurdles shut the road at night and when beasts are about. By day they stand
     # back beside it, and a rider has room between them.
