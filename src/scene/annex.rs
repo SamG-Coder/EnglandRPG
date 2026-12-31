@@ -27,8 +27,8 @@ use std::{
 
 /// People have buffers of their own, so what their loader keeps free behind
 /// the village has room for so much.
-const VERTICES: usize = 5_000_000;
-const TRIANGLES: usize = 8_000_000;
+const VERTICES: usize = 6_000_000;
+const TRIANGLES: usize = 9_000_000;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,6 +85,9 @@ struct Header {
 
 /// So far below its place the old ground lies there, where nobody sees it.
 const UNDER: f32 = 4.;
+/// Along the edge it goes only so far beneath the new one. Its faces there have
+/// corners on both sides, and a deep one would leave a hole beside each of them.
+const JUST: f32 = 0.03;
 
 /// Heights at the points of the village's own field, which grows if it does not
 /// reach so far. Where the village is higher it stays as it is.
@@ -139,6 +142,20 @@ impl Field {
         let [a, b, c, d] = corners.map(|z| z as f32);
         let mean = (a * (n - u) + b * u) * (n - v) + (c * (n - u) + d * u) * v;
         (mean / (n * n)).round() as i32
+    }
+
+    /// The lowest of its own points round a place, in millimetres.
+    fn least(&self, p: Vec2, pitch: f32) -> Option<i32> {
+        let at = (p - Vec2::from(self.lower)) / (pitch * self.step as f32);
+        let end = Vec2::from(self.shape.map(|n| n as f32)) - 1.;
+        if at.cmplt(Vec2::ZERO).any() || at.cmpge(end).any() {
+            return None;
+        }
+        let [i, j] = at.to_array().map(|v| v as usize);
+        let first = j * self.shape[0] + i;
+        let corners = [0, 1, self.shape[0], self.shape[0] + 1];
+        let heights = corners.map(|k| self.height_mm[first + k]);
+        heights.into_iter().filter(|z| *z > NOTHING).min()
     }
 }
 
@@ -270,7 +287,7 @@ impl Annex {
 
     /// Add it behind everything that the village itself has.
     pub fn append(mut self, scene: &mut Scene, site: &mut Site) -> Result<()> {
-        self.sink(scene);
+        self.sink(scene, site.pitch);
         let start = scene.vertices.len() as u32;
         let old = scene.indices.len() / 3;
         let mut face = old;
@@ -344,7 +361,7 @@ impl Annex {
 
 impl Annex {
     /// The old ground goes out of sight where the new one replaces it.
-    fn sink(&self, scene: &mut Scene) {
+    fn sink(&self, scene: &mut Scene, pitch: f32) {
         if self.header.sunk.is_empty() {
             return;
         }
@@ -354,16 +371,36 @@ impl Annex {
                 continue;
             }
             let corners = 3 * part.first as usize..3 * (part.first + part.count) as usize;
-            let mut own = scene.indices[corners].to_vec();
+            let mut own = scene.indices[corners.clone()].to_vec();
             own.sort_unstable();
             own.dedup();
-            for id in own {
-                let at = &mut scene.vertices[id as usize].position;
-                if sunk.hold(at.truncate().truncate()) {
-                    at.z -= UNDER;
+            let at = |id: u32| scene.vertices[id as usize].position.truncate();
+            let goes: Vec<bool> = (own.iter())
+                .map(|&id| sunk.hold(at(id).truncate()))
+                .collect();
+            let slot = |id: u32| own.binary_search(&id).unwrap();
+            let mut edge = vec![false; own.len()];
+            for face in scene.indices[corners].chunks_exact(3) {
+                let face = [face[0], face[1], face[2]].map(slot);
+                if face.iter().any(|&k| goes[k]) && !face.iter().all(|&k| goes[k]) {
+                    face.iter().for_each(|&k| edge[k] = goes[k]);
                 }
             }
+            for (k, &id) in own.iter().enumerate().filter(|(k, _)| goes[*k]) {
+                let at = &mut scene.vertices[id as usize].position;
+                let new = self
+                    .level(at.truncate().truncate(), pitch)
+                    .filter(|_| edge[k]);
+                at.z = new.map_or(at.z - UNDER, |new| at.z.min(new - JUST));
+            }
         }
+    }
+
+    /// How high the new ground is near a point, if it has any there.
+    fn level(&self, p: Vec2, pitch: f32) -> Option<f32> {
+        let fields = std::iter::once(&self.header.ground).chain(&self.header.fields);
+        let near = fields.filter_map(|field| field.least(p, pitch));
+        near.min().map(|z| z as f32 * 1e-3)
     }
 }
 
@@ -487,8 +524,9 @@ fn raise(site: &mut Site, field: &Field, sunk: &Outlines) -> Result<()> {
         for (column, old) in site.height_mm[first..first + w].iter_mut().enumerate() {
             let new = field.height(column, row);
             let at = Vec2::new(column as f32, row as f32) * site.pitch + Vec2::from(field.lower);
-            let some = field.step == 1 && !field.only || new > NOTHING;
-            let only = some && (field.only || sunk.hold(at));
+            // Two holdings can lie so close that the box of one reaches into the
+            // house of the other. What it does not name stays as it is.
+            let only = new > NOTHING && (field.only || sunk.hold(at));
             *old = if only { new } else { new.max(*old) };
         }
     }
@@ -652,9 +690,42 @@ mod tests {
             let ground = scene.indices[own.clone()].contains(&(id as u32));
             let outline = Outline::new(&[[-9., -1.], [0.5, -1.], [0.5, 9.], [-9., 9.]]);
             let within = outline.holds(old.position.truncate().truncate());
-            let down = if ground && within { UNDER } else { 0. };
-            assert_eq!(old.position.z - down, new.position.z);
+            assert_eq!(new.position.z < old.position.z, ground && within);
         }
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// Where the old ground ends in the middle of its faces nobody looks down
+    /// between them.
+    #[test]
+    fn the_old_ground_leaves_no_hole_at_the_edge_of_the_new_one() {
+        let folder = std::env::temp_dir().join(format!("englandrpg-edge-{}", std::process::id()));
+        let (mut site, annex) = files(&folder, |lane| {
+            lane["ground"] = json!({"lower": [0, 0], "shape": [6, 3], "height_mm": vec![200; 18]});
+            lane["sunk"] = json!([[[1.5, -1], [9, -1], [9, 9], [1.5, 9]]]);
+        });
+        let mut scene = Scene::load(Path::new("fixtures/room/room.json")).unwrap();
+        scene.parts.truncate(1);
+        let part = &mut scene.parts[0];
+        (part.name, part.first, part.count) = ("Ground | field".into(), 0, 8);
+        scene.vertices = (0..10)
+            .map(|i| Vertex {
+                position: Vec4::new((i / 2) as f32, (i % 2) as f32, 0.5, 0.8),
+                normal: Vec4::Z,
+                color: Vec4::ZERO,
+                uv: Vec4::ZERO,
+            })
+            .collect();
+        scene.wind.clear();
+        let strip = (0..8).flat_map(|i| [i, i + 1, i + 2]);
+        scene.indices = strip.collect();
+        annex.unwrap().append(&mut scene, &mut site).unwrap();
+        let heights: Vec<_> = (0..10).map(|i| scene.vertices[i].position.z).collect();
+        assert_eq!(heights[..4], [0.5; 4]);
+        for z in &heights[4..6] {
+            assert!((z - (0.2 - JUST)).abs() < 1e-6, "{z}");
+        }
+        assert_eq!(heights[6..], [0.5 - UNDER; 4]);
         fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -767,5 +838,10 @@ mod tests {
         site.height_mm = vec![500; 6];
         raise(&mut site, &field, &none).unwrap();
         assert_eq!(site.height_mm, [500, 500, 500, 500, 700, 500]);
+        // Within the outline of a house next door it is silent as well.
+        let house = Outlines::new(&[vec![[-1., -1.], [9., -1.], [9., 9.], [-1., 9.]]]);
+        site.height_mm = vec![500; 6];
+        raise(&mut site, &field, &house).unwrap();
+        assert_eq!(site.height_mm, [500, 100, 500, 500, 700, 200]);
     }
 }
