@@ -238,7 +238,10 @@ mod tests {
         fs::create_dir(&dir)?;
         let path = dir.join("settings.json");
         let result = test(&path);
-        let _ = fs::remove_file(path);
+        // What could not be read is set aside, as it should be.
+        for own in [path.with_extension("unread"), path] {
+            let _ = fs::remove_file(own);
+        }
         fs::remove_dir(dir)?; // Also verifies that no staging file was left behind.
         result
     }

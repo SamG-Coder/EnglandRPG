@@ -677,6 +677,7 @@ mod tests {
         let (mut site, first) = files(&folder, |_| {});
         let (_, second) = files(&folder, |yard| {
             yard["parts"][0]["name"] = json!("Trough");
+            yard["seats"] = json!([]);
             yard["patches"] = json!({"Hurdle": [[5, 1, 0, 0, 1, 0, 0]]});
             yard["bare"] = json!([]);
         });
