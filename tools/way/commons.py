@@ -439,33 +439,6 @@ class Commons:
         d = self.at(self.along, x, y)
         self.put('Sward | Stubble', x, y, np.arctan2(d[:, 1], d[:, 0]))
 
-    def beyond(self, wide=75.):
-        """Outside the hedge the same turf goes on, and stubble on the strips, for as far as one
-        sees single ones from there. The ground itself is that of the village."""
-        rng = self.rng
-        lo, hi = self.scene.line.min(0)-wide, self.scene.line.max(0)+wide
-        x, y = np.meshgrid(np.arange(lo[0], hi[0], 2.7), np.arange(lo[1], hi[1], 2.7), indexing='ij')
-        x, y = ((q+rng.uniform(-1., 1., q.shape)).ravel() for q in (x, y))
-        far = hem.beside(self.scene.line, x, y)
-        on = (far < wide) & (far > 2.4) & ~hem.inside(self.scene.closed, x, y) & (rng.random(len(x)) < np.clip(1.25-far/wide, 0., 1.))
-        for a, b, c, d in OTHERS[:1]:
-            on &= ~((x < c) & (y > b-95.) & (y < d))
-        x, y = x[on], y[on]
-        row = self.land.old.at(np.stack([x, y], 1))
-        grass, yellow = -1.-row[:, 15], row[:, 8]/np.maximum(row[:, 9], 1e-3)
-        up = row[:, 4:7]
-        lean = -up[:, :2]/np.maximum(up[:, 2:], .3)
-        corn = (yellow > 1.45) & (grass > .1)
-        green = (grass > .6) & ~corn
-        pick, pale, long = rng.random(len(x)), faded(x, y), noise(np.column_stack([x, y, 0.*x]), 8., 661)
-        for name, some, turn in (('Stubble', corn & (pick < .85), .2+rng.normal(0., .03, len(x))), ('Rough', green & (pick < .15+.9*long), None),
-                                 ('Short', green & (pick >= .15+.9*long), None), ('Straw', green & (rng.random(len(x)) < .16+.6*pale), .4+rng.normal(0., .5, len(x)))):
-            _, count, *_, size = weeds.MATS[name]
-            for i in np.flatnonzero(some):
-                full = f'Sward | {name} {int(rng.integers(count))+1:02}'
-                self.scene.prototype(full, lambda: weeds.make(full)).append([round(float(x[i]), 3), round(float(y[i]), 3), round(float(row[i, 2])-.01, 4),
-                    float(rng.uniform(0., 6.28) if turn is None else turn[i]), float(rng.uniform(*size)), *np.clip(lean[i], -1.2, 1.2).round(4).tolist()])
-
     def patchy(self, x, y, size, share, seed):
         value = noise(np.column_stack([x, y, 0.*x]), size, seed)
         return value > np.quantile(value, 1.-share) if len(value) else np.zeros(0, bool)
@@ -594,7 +567,6 @@ class Commons:
         self.weeds()
         self.verge()
         hills = self.molehills()
-        self.beyond()
         self.stones()
         print('graves', self.graves())
         area = {NAMES[k]: round(float((self.use == k).sum()*STEP**2/1e4), 2) for k in range(1, TOFT)}

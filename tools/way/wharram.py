@@ -23,12 +23,15 @@ import fence  # noqa: E402
 import hem  # noqa: E402
 import household  # noqa: E402
 import kit  # noqa: E402
+import lane  # noqa: E402
+import outland  # noqa: E402
 import quay  # noqa: E402
 import ruins  # noqa: E402
 import signs  # noqa: E402
 import stamford  # noqa: E402
 import street  # noqa: E402
 import tofts  # noqa: E402
+import way  # noqa: E402
 import trods  # noqa: E402
 import wares  # noqa: E402
 import weeds  # noqa: E402
@@ -43,16 +46,23 @@ UNSAID = -400.                   # where its ground has nothing to say
 
 # The line where his land ends. It keeps some metres inside the survey that he can walk
 # on, so that beyond it there is ground as well. In the west it meets the hedges of the
-# road to York on both sides, and two tracks have gates.
+# road to York on both sides, and four tracks have gates. By day these stand open, for the
+# fields outside are his as well, as far as the outer hedge in outland.py.
 RING = [(-200.2, 117.2), (-197.4, 109.), (-193., 98.), (-192.6, 84.), (-192.4, 40.), (-192.2, -20.), (-189., -60.), (-185., -90.), (-184., -150.), (-181., -210.), (-172., -262.), (-150., -287.), (-118., -300.), (-88., -309.),
         (-73., -314.), (-52., -318.), (-28., -309.), (-8., -290.), (6., -258.), (16., -222.), (34., -192.), (62., -168.), (98., -147.), (132., -125.),
         (158., -96.), (174., -58.), (183., -14.), (190., 26.), (191., 74.), (182., 112.), (160., 138.), (118., 149.), (60., 154.), (30., 158.), (-30., 158.5),
         (-60., 154.), (-120., 151.), (-168., 147.), (-183., 136.), (-189., 127.), (-194.4, 121.9)]
-GATES = (-94.6, 151.), (190.2, 84.), (6.2, 157.6)
+GATES = (-94.6, 151.), (190.2, 84.), (6.2, 157.6), (-192.4, 58.)
 # The lane that serves the north of West Row, and the banks between the crofts behind it.
 # Both follow marks in the survey.
 NORTHWARDS = (5.6, 72.4), (5.8, 84.), (4.7, 100.), (5.2, 120.), (5.0, 138.), (6.2, 157.)
-CROFTS = ((-44., 61.), (-171., 57.)), ((-43., 22.), (-171., 19.)), ((-62., -44.), (-150., -47.)), ((-62., 80.), (-62., 104.))
+# They run from the fences of the tofts to the hedge round the land, and one of them to the
+# old barn of the manor. Each has a gate in the croft and one where people go along the
+# headland, or where the lane goes through.
+CROFTS = ((((-41.5, 60.8), (-44., 61.), (-171., 58.), (-180., 61.), (-192.5, 64.5)), ((-97., 59.5), (-184.5, 62.))),
+          (((-41.5, 21.2), (-43., 22.), (-171., 19.), (-192.3, 18.)), ((-97., 20.7), (-184.5, 18.4))),
+          (((-43.5, -45.), (-62., -44.), (-150., -47.), (-190., -48.)), ((-98., -45.2), (-175., -47.6))),
+          (((-62.5, 61.), (-62.5, 80.), (-61.5, 104.), (-52.5, 116.)), ((-62.5, 86.4),)))
 NORTH_LANE = 'To the last houses of the west row'
 BASIS = 'C, its toft in the row and its plan, made by tools/way/wharram.py. R that a house stood in this row'
 
@@ -437,12 +447,26 @@ class Wharram(city_build.City):
                 q = p+out[i]*rng.uniform(1.6, 3.5)
                 self.grows(str(rng.choice(['elm-young', 'rowan', 'elm', 'oak', 'elder-old'], p=[.32, .24, .16, .10, .18])), q, rng.uniform(.75, 1.05), rng)
         for i in self.gates:
-            self.laid('Field gate', lambda: quay.field_gate(self.own('field gate')), at[i], d[i], tilt=.8)
-            self.taken.append(stamford.yards_rect(at[i], d[i], (2.4, .14)))
+            self.gate(at[i], d[i], out[i])
             # and the hedge comes up to its posts
             for s in (-1., 1.):
                 self.hedge(at[i]+d[i]*s*2.85, d[i], 1.9, half=.6)
         self.bank(at, d)
+
+    def gate(self, at, along, out, z=None, shut=False):
+        """A gate in a hedge. An open one has swung away from the village."""
+        along = unit(np.asarray(along, float))
+        if along[0]*out[1]-along[1]*out[0] < 0.:
+            along = -along
+        if shut:
+            self.laid('Field gate', lambda: quay.field_gate(self.own('field gate')), at, along, z=z, tilt=.8)
+            self.taken.append(stamford.yards_rect(at, along, (2.4, .14)))
+            return
+        swung = 1.75
+        self.laid('Open gate', lambda: quay.field_gate(self.own('field gate'), swung=swung), at, along, z=z, tilt=.8)
+        leaf = np.cos(swung)*along+np.sin(swung)*np.array([-along[1], along[0]])
+        self.taken.append(stamford.yards_rect(at-along*1.72+leaf*1.7, leaf, (1.7, .10)))
+        self.taken += [stamford.yards_rect(at+along*s*1.95, along, (.32, .14)) for s in (-1., 1.)]
 
     def bank(self, at, d):
         """The earth under it."""
@@ -489,12 +513,16 @@ class Wharram(city_build.City):
         v, f, _, _ = trods.strip(self.land.old, line, 1.9, trods.wheels(([0., 10., .7*long, long], [1., .95, .8, .55]), 951), 951)
         self.soil.append((f'Ground | {OWN}north lane', v, f))
         self.bare.append(trods.outline(line, 1.0))
-        for a, b in CROFTS:
-            at, d, long = hem.drawn([a, b], closed=False)
-            gap = int(.42*len(at))
-            for i, (p, way) in enumerate(zip(at, d)):
-                if abs(i-gap) > 1 and np.hypot(*(self.land.trees-p).T).min() > .8:
+        for line, gates in CROFTS:
+            at, d, long = hem.drawn(line, closed=False)
+            open_ = [int(np.hypot(*(at-np.array(g)).T).argmin()) for g in gates]
+            for p, way in zip(at, d):
+                if min(np.hypot(*(p-at[i])) for i in open_) > 2.6 and np.hypot(*(self.land.trees-p).T).min() > .8:
                     self.hedge(p, way, long)
+            for i in open_:
+                self.gate(at[i], d[i], np.array([-d[i][1], d[i][0]]))
+                for s in (-1., 1.):
+                    self.hedge(at[i]+d[i]*s*2.75, d[i], 1.7)
 
     # beyond
 
@@ -502,6 +530,25 @@ class Wharram(city_build.City):
         """The land between the houses."""
         self.land_use = commons.Commons(self)
         self.land_use.grow()
+
+    def outer(self):
+        """The open fields and the dales outside the hedge, see outland.py."""
+        from bare import spread
+        water = np.concatenate([spread(v[:, :2].astype(float), f, .6) for name, v, f in self.village_parts() if name.startswith(('Pond |', 'Wet bank |'))])
+        shift, end = way.VILLAGE[:2], way.A[2]+46.
+        first, on = way.ROAD.points[0]-shift, way.ROAD.way[0]
+
+        def village(x, y):
+            hedge = hem.beside(self.line, x, y)*np.where(hem.inside(self.closed, x, y), -1., 1.)
+            return np.minimum(hedge, hem.beside(water, x, y)-3.5)
+
+        def road(x, y):
+            far, s = (v.reshape(x.shape) for v in way.ROAD.near(x.ravel()+shift[0], y.ravel()+shift[1]))
+            ahead = (x-first[0])*on[0]+(y-first[1])*on[1]
+            return np.where(s < .02, np.maximum(-ahead-.2, abs(far)-lane.Lane.HALF), np.maximum(abs(far)-lane.Lane.HALF, s-end))+.9
+        self.waters, self.wide = [], None
+        self.beyond = outland.Outland(self, village, road)
+        self.beyond.grow()
 
     def strewn(self):
         """What lies about in the yards: straw and muck, chips by the block, what beasts let
@@ -608,36 +655,30 @@ class Wharram(city_build.City):
             d = (b-a)/long
             q = a+d*s[:, None]+np.array([-d[1], d[0]])*(bend+rng.normal(0., .35, len(s)))[:, None]
             gaps = noise(np.column_stack([q, 0.*s]), 17., 341) > .30
-            for p in q[gaps]:
+            for p in q[gaps & ~self.near_land(q)]:
                 tall = rng.random() < .055
                 self.grows(str(rng.choice(['elm', 'oak', 'elm-young', 'rowan'], p=[.3, .3, .25, .15]) if tall else rng.choice(['thorn', 'sloe', 'hazel', 'thicket', 'thorn-open'], p=[.32, .26, .16, .14, .12])), p,
                            rng.uniform(.8, 1.15), rng)
         for (x, y), wide, many in COPSES:
             q = rng.normal(0., 1., (many, 2))*[wide, .7*wide]
-            for p in q[np.hypot(*(q/[wide, .7*wide]).T) < 1.9]+[x, y]:
+            q = q[np.hypot(*(q/[wide, .7*wide]).T) < 1.9]+[x, y]
+            for p in q[~self.near_land(q)]:
                 self.grows(str(rng.choice(['oak', 'elm', 'elm-young', 'hazel', 'thorn', 'rowan'], p=[.26, .20, .16, .18, .12, .08])), p, rng.uniform(.8, 1.2), rng)
-        # the flocks
-        count = 0
-        for (x, y), wide, many in FLOCKS:
-            q = np.array([x, y])+rng.normal(0., 1., (many, 2))*[wide, .6*wide]
-            way = rng.uniform(0., 6.28)
-            for p in q:
-                if hem.beside(self.line, *p[:, None])[0] < 24. or hem.inside(self.closed, *p[:, None])[0]:
-                    continue
-                k = int(rng.choice(4, p=[.42, .26, .14, .18]))
-                name = ('Ewe grazes 1', 'Ewe grazes 2', 'Ewe looks', 'Ewe lies')[k]
-                dx, dy = self.land.slope(*p, .5)
-                self.prototype(OWN+name, lambda: hem.ewe(self.own('ewe', k), ('grazes', 'grazes', 'looks', 'lies')[k])).append(
-                    [*p, float(self.land.height(*p)), way+rng.normal(0., .9), rng.uniform(.86, 1.06), float(dx), float(dy)])
-                count += 1
         # houses of the next places
         for (x, y), turn, kinds in STEADS:
             for k, name in enumerate(kinds):
                 q = np.array([x, y])+[(k % 3)*19.+rng.normal(0., 3.), (k//3)*24.+rng.normal(0., 3.)]
+                if self.near_land(q[None])[0]:
+                    continue
                 f = tofts.Frame(name, q, (np.cos(turn+rng.normal(0., .2)), np.sin(turn+rng.normal(0., .2))), 0.)
                 f.z = float(self.land.height(*np.array(f.corners()).T).mean())+.15
                 self.raised_far(f)
-        print('sheep', count, 'trees and bushes', len(self.trees))
+        print('trees and bushes', len(self.trees))
+
+    @staticmethod
+    def near_land(q):
+        """Which points the new outer land covers."""
+        return ((q > outland.LOWER) & (q < outland.UPPER)).all(1)
 
     def raised_far(self, f):
         self.patches[OWN+f.name].append([*f.at, f.z, float(np.arctan2(f.along[1], f.along[0])), 1., 0., 0.])
@@ -692,10 +733,35 @@ class Wharram(city_build.City):
             text = text[:entry.start()]+f'    {{ "id": "{it.name}", "basis": "{BASIS}",\n      {rows} }}'+text[entry.end():]
             for name, q in drinks:
                 text = re.sub(rf'("id": "{name}", "at": )\[[^\]]*\]', lambda m: m[1]+json.dumps([round(float(v), 2) for v in q]), text)
+        text = self.afield(text)
         lane = json.dumps([list(p) for p in NORTHWARDS[:-1]])
         if NORTH_LANE not in text:
             text = text.replace('    { "name": "On to Malton"', f'    {{ "name": "{NORTH_LANE}", "points": {lane} }},\n    {{ "name": "On to Malton"', 1)
         file.write_text(text, encoding='utf8', newline='\n')
+
+    def afield(self, text):
+        """Whoever works in the open fields stands where there is something to do: two or three
+        by each stook, and one or two by the heaps of dung on the fallow."""
+        for place, near, kind, many, each in (('strips', (-243., -44.), 'Stook', 26, 3), ('fallow', (24., 221.), 'Dung heap', 12, 2)):
+            things = np.concatenate([np.array(v, float)[:, :4] for k, v in self.patches.items() if k.startswith(OWN+kind)])
+            things = things[np.argsort(np.hypot(*(things[:, :2]-near).T))]
+            rng, spots = self.lone('afield', place), []
+            for x, y, _, turn in things:
+                side = np.cumsum([rng.uniform(0., 6.28), *rng.uniform(1.6, 2.6, each-1)])
+                for a in side[:int(rng.integers(each-1, each+1))]:
+                    way = np.array([np.cos(a), np.sin(a)])
+                    q = np.array([x, y])+way*rng.uniform(.98, 1.15)
+                    d = np.maximum(np.maximum(self.boxes[:, :2]-q, q-self.boxes[:, 2:]), 0.)
+                    if np.hypot(*d.T).min() > .36 and all(np.hypot(*(q-p)) > 1. for p, _ in spots):
+                        spots.append((q, -way))
+                if len(spots) >= many:
+                    break
+            say = lambda v: [round(float(k), 2)+0. for k in v]
+            rows = [[say(q), say(w)] for q, w in spots]
+            new = f'"at": {rows[0][0]}, "faces": {rows[0][1]}, "others": {json.dumps(rows[1:])}, '
+            text, n = re.subn(rf'(\{{ "id": "{place}", )"at": .*?("does")', lambda m: m[1]+new+m[2], text)
+            assert n == 1, place
+        return text
 
     def write(self):
         for name in [k for k, v in self.patches.items() if not v]:
@@ -727,12 +793,19 @@ class Wharram(city_build.City):
             faces.append(f.astype('<u4')+np.uint32(first))
             header.append(dict(name=name, triangles=len(f), role=self.roles.get(name, 'surface')))
             first += len(v)
+        for name, v, f in self.waters:
+            v[:, 14] = len(names)
+            rows.append(v)
+            faces.append(f.astype('<u4')+np.uint32(first))
+            header.append(dict(name=name, triangles=len(f), role='surface'))
+            first += len(v)
+        names += ['ripples']*bool(self.waters)
         self.ground = self.land
         boxes = stamford.stops(self)
         bad = household.out_of_reach(self.homes, np.concatenate([boxes, np.array(self.land.site['barriers'], float)]))
         print('houses', len(self.homes), 'with something out of reach', bad)
         head = dict(version=1, vertices=first, triangles=sum(map(len, faces)), parts=header, maps=[[n, self.village.maps[n]['sha256']] for n in names], charts=[],
-                    ground=dict(lower=self.land.lower.tolist(), shape=[1, 1], height_mm=[int(1000*UNSAID)]), fields=self.fields,
+                    ground=self.wide or dict(lower=self.land.lower.tolist(), shape=[1, 1], height_mm=[int(1000*UNSAID)]), fields=self.fields,
                     barriers=np.round(boxes, 3).tolist(), interiors=annex.kept(self.interiors), patches={k: np.round(np.array(v, float), 4).tolist() for k, v in sorted(self.patches.items())},
                     bare=self.bare, sunk=self.sunk, plants=self.trees, lamps=self.lamps, seats=[], fires=[], smokes=np.round(self.smokes, 3).tolist(),
                     solids={k: np.round(v, 3).tolist() for k, v in self.solids.items()})
@@ -752,7 +825,6 @@ FAR_HEDGES = (((-215., -120.), (-520., -160.)), ((-212., 180.), (-250., 420.)), 
               ((-420., -330.), (-520., -160.)), ((-330., -560.), (-120., -500.)), ((-120., -500.), (60., -560.)), ((215., -250.), (420., -190.)), ((420., -190.), (520., 40.)),
               ((230., 40.), (330., 260.)), ((330., 260.), (560., 330.)), ((250., -420.), (470., -480.)), ((-560., 230.), (-420., 470.)), ((130., -420.), (250., -420.)))
 COPSES = (((-300., -430.), 34., 60), ((330., -330.), 30., 50), ((300., 160.), 26., 45), ((-110., 330.), 24., 36), ((150., 330.), 28., 44), ((-420., 60.), 30., 40), ((60., -470.), 32., 56))
-FLOCKS = (((215., -10.), 17., 34), ((232., 70.), 14., 22), ((-70., -372.), 19., 36), ((60., -262.), 15., 0), ((150., 205.), 20., 34), ((-236., -190.), 18., 30), ((-60., 215.), 17., 24), ((285., -140.), 22., 30))
 STEADS = (((250., 390.), .3, ('Low', 'Old', 'Barn', 'Small')), ((-420., -420.), -.4, ('Long', 'Byre', 'Low')), ((470., -330.), .9, ('Old', 'Barn', 'Small', 'Low')))
 
 
@@ -760,7 +832,7 @@ def main():
     clock = time.time()
     it = Wharram(sys.argv[1], sys.argv[2])
     print('village', round(time.time()-clock, 1), flush=True)
-    for step in ('holdings', 'lanes', 'ring', 'commons', 'strewn', 'turf', 'country', 'people'):
+    for step in ('holdings', 'lanes', 'ring', 'commons', 'outer', 'strewn', 'turf', 'country', 'people'):
         getattr(it, step)()
         print(step, round(time.time()-clock, 1), flush=True)
     it.write()

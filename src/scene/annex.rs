@@ -97,12 +97,18 @@ struct Field {
     /// So many steps of the village's field lie between two of its points.
     #[serde(default = "one")]
     step: usize,
+    /// It takes the place of the old one wherever it has ground, also where that
+    /// lies higher.
+    #[serde(default)]
+    only: bool,
 }
 
 fn one() -> usize {
     1
 }
 
+/// The village's field has at most so many points on a side.
+const SIDE: usize = 8192;
 /// What lies lower than this many millimetres is no ground.
 const NOTHING: i32 = -300_000;
 
@@ -316,9 +322,9 @@ impl Annex {
             }
             site.patches.insert(name, rows);
         }
-        widen(site, &self.header.ground)?;
         let sunk = Outlines::new(&self.header.sunk);
         for field in std::iter::once(&self.header.ground).chain(&self.header.fields) {
+            widen(site, field)?;
             raise(site, field, &sunk)?;
         }
         site.smokes.append(&mut self.header.smokes);
@@ -382,39 +388,58 @@ fn opens(barriers: &mut Vec<[f32; 4]>, [x0, y0, x1, y1]: [f32; 4]) {
     barriers.append(&mut left);
 }
 
-/// Closed outlines, each with the lower and the upper corner round it. Most
-/// points of the village lie in none of them.
-struct Outlines<'a>(Vec<([Vec2; 2], &'a [[f32; 2]])>);
+/// Closed outlines. Most points of the village lie in none of them, and some of
+/// them go all round it.
+struct Outlines(Vec<Outline>);
 
-impl<'a> Outlines<'a> {
-    fn new(all: &'a [Vec<[f32; 2]>]) -> Self {
-        let round = |outline: &'a Vec<[f32; 2]>| {
-            let points = || outline.iter().copied().map(Vec2::from);
-            let low = points().fold(Vec2::INFINITY, Vec2::min);
-            let high = points().fold(Vec2::NEG_INFINITY, Vec2::max);
-            ([low, high], outline.as_slice())
-        };
-        Self(all.iter().map(round).collect())
+/// One of them, with the lower and the upper corner round it. Its sides are
+/// sorted into bands from south to north, so that a point asks only a few.
+struct Outline {
+    low: Vec2,
+    high: Vec2,
+    bands: Vec<Vec<[Vec2; 2]>>,
+}
+
+/// Metres from one band to the next.
+const BAND: f32 = 2.;
+
+impl Outline {
+    fn new(outline: &[[f32; 2]]) -> Self {
+        let points = || outline.iter().copied().map(Vec2::from);
+        let low = points().fold(Vec2::INFINITY, Vec2::min);
+        let high = points().fold(Vec2::NEG_INFINITY, Vec2::max);
+        let band = |y: f32| ((y - low.y) / BAND).max(0.) as usize;
+        let mut bands = vec![vec![]; band(high.y) + 1];
+        for (b, a) in points().zip(points().cycle().skip(outline.len().max(1) - 1)) {
+            for own in &mut bands[band(a.y.min(b.y))..=band(a.y.max(b.y))] {
+                own.push([a, b]);
+            }
+        }
+        Self { low, high, bands }
+    }
+
+    fn holds(&self, p: Vec2) -> bool {
+        if p.cmplt(self.low).any() || p.cmpgt(self.high).any() {
+            return false;
+        }
+        let sides = &self.bands[((p.y - self.low.y) / BAND) as usize];
+        let crossed = sides.iter().filter(|[a, b]| {
+            (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x)
+        });
+        crossed.count() % 2 == 1
+    }
+}
+
+impl Outlines {
+    fn new(all: &[Vec<[f32; 2]>]) -> Self {
+        let some = all.iter().filter(|outline| !outline.is_empty());
+        Self(some.map(|outline| Outline::new(outline)).collect())
     }
 
     /// Whether a point lies in one of them.
     fn hold(&self, p: Vec2) -> bool {
-        self.0.iter().any(|([low, high], outline)| {
-            p.cmpge(*low).all() && p.cmple(*high).all() && inside(outline, p)
-        })
+        self.0.iter().any(|outline| outline.holds(p))
     }
-}
-
-/// Whether a point lies within a closed outline.
-fn inside(outline: &[[f32; 2]], p: Vec2) -> bool {
-    let mut within = false;
-    for (i, &b) in outline.iter().enumerate() {
-        let [a, b] = [outline[(i + outline.len() - 1) % outline.len()], b].map(Vec2::from);
-        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
-            within = !within;
-        }
-    }
-    within
 }
 
 /// Make the village's field so wide that the added ground lies in it. The edge
@@ -430,7 +455,7 @@ fn widen(site: &mut Site, field: &Field) -> Result<()> {
     if [w, h] == site.shape {
         return Ok(());
     }
-    ensure!(w.max(h) <= 4096, "the added ground lies too far away");
+    ensure!(w.max(h) <= SIDE, "the added ground lies too far away");
     let near = |i: usize, low: f32, n: usize| (i as f32 + low).clamp(0., (n - 1) as f32) as usize;
     let mut wide = Vec::with_capacity(w * h);
     for y in 0..h {
@@ -462,7 +487,8 @@ fn raise(site: &mut Site, field: &Field, sunk: &Outlines) -> Result<()> {
         for (column, old) in site.height_mm[first..first + w].iter_mut().enumerate() {
             let new = field.height(column, row);
             let at = Vec2::new(column as f32, row as f32) * site.pitch + Vec2::from(field.lower);
-            let only = sunk.hold(at) && (field.step == 1 || new > NOTHING);
+            let some = field.step == 1 && !field.only || new > NOTHING;
+            let only = some && (field.only || sunk.hold(at));
             *old = if only { new } else { new.max(*old) };
         }
     }
@@ -624,10 +650,8 @@ mod tests {
         let own = 3 * part.first as usize..3 * (part.first + part.count) as usize;
         for (id, (new, old)) in scene.vertices.iter().zip(&old).enumerate() {
             let ground = scene.indices[own.clone()].contains(&(id as u32));
-            let within = inside(
-                &[[-9., -1.], [0.5, -1.], [0.5, 9.], [-9., 9.]],
-                old.position.truncate().truncate(),
-            );
+            let outline = Outline::new(&[[-9., -1.], [0.5, -1.], [0.5, 9.], [-9., 9.]]);
+            let within = outline.holds(old.position.truncate().truncate());
             let down = if ground && within { UNDER } else { 0. };
             assert_eq!(old.position.z - down, new.position.z);
         }
@@ -641,6 +665,7 @@ mod tests {
             shape: [2, 2],
             height_mm: heights.to_vec(),
             step: 4,
+            only: false,
         };
         let whole = field([0, 400, 800, 1200]);
         assert_eq!(whole.reach(), [5, 5]);
@@ -689,7 +714,58 @@ mod tests {
             ([2., 2.], false),
             ([-1., 0.5], false),
         ] {
-            assert_eq!(inside(&l, p.into()), within, "{p:?}");
+            assert_eq!(Outline::new(&l).holds(p.into()), within, "{p:?}");
         }
+        assert!(!Outlines::new(&[vec![]]).hold(Vec2::ZERO));
+    }
+
+    #[test]
+    fn a_long_outline_with_a_hole_is_the_same_in_bands() {
+        // A ring of land, cut open along a slit, round a village.
+        let mut line: Vec<[f32; 2]> = vec![[-20., -31.], [25., -30.], [22., 27.], [-19., 33.]];
+        line.extend([
+            [-20., -31.],
+            [-6., -5.],
+            [-7., 8.],
+            [5., 9.],
+            [6., -4.],
+            [-6., -5.],
+        ]);
+        let ring = Outline::new(&line);
+        let slow = |p: Vec2| {
+            let sides = (0..line.len()).map(|i| [line[(i + line.len() - 1) % line.len()], line[i]]);
+            let crossed = sides.filter(|&[a, b]| {
+                (a[1] > p.y) != (b[1] > p.y)
+                    && p.x < a[0] + (p.y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+            });
+            crossed.count() % 2 == 1
+        };
+        for i in 0..4900 {
+            let p = Vec2::new((i % 70) as f32, (i / 70) as f32) * 1.03 - 35.7;
+            assert_eq!(ring.holds(p), slow(p), "{p}");
+        }
+        assert!(ring.holds(Vec2::new(-12., 0.)) && !ring.holds(Vec2::ZERO));
+    }
+
+    #[test]
+    fn new_heights_count_alone_where_they_say_so() {
+        let mut site: Site = serde_json::from_value(json!({
+            "lower": [0, 0], "pitch": 1, "shape": [3, 2], "height_mm": [500, 500, 500, 500, 500, 500],
+            "barriers": [], "plants": [], "patches": {}, "fires": []}))
+        .unwrap();
+        let mut field = Field {
+            lower: [1., 0.],
+            shape: [2, 2],
+            height_mm: vec![100, -400_000, 700, 200],
+            step: 1,
+            only: true,
+        };
+        let none = Outlines::new(&[]);
+        raise(&mut site, &field, &none).unwrap();
+        assert_eq!(site.height_mm, [500, 100, 500, 500, 700, 200]);
+        field.only = false;
+        site.height_mm = vec![500; 6];
+        raise(&mut site, &field, &none).unwrap();
+        assert_eq!(site.height_mm, [500, 500, 500, 500, 700, 500]);
     }
 }

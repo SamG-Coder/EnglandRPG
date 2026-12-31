@@ -43,7 +43,22 @@ That is the **C** sight-line brief. The landform is testable. Whether the church
 - **R** Ground that nobody used for nineteen years after the pestilence stands high with grass, nettles and mugwort, and elder and nettles grow within the walls of the fallen houses.
 - **E** The churchyard was in use, and hundreds of graves were dug there (Wharram, vol. XI), heads to the west. **R** Low mounds in broken rows, without stones, a quarter of them those of children. **C** their number, 133, and the place of each.
 - **R** Rushes and sedge by the water. Chips of chalk in the lanes, for the ground is chalk.
-- **Hold** Sheep on the stubble, the hedges on the far fields and the farmsteads on the hills are there so that the land is not empty. We have no source for one of them in its place.
+- **Hold** The hedges on the far fields and the farmsteads on the hills are there so that the land is not empty. We have no source for one of them in its place.
+
+### The land outside the hedge
+
+[outland.py](../../tools/way/outland.py) lays out the open fields and the dales within half a kilometre of the church. Roads and tracks have the numbers of the survey (W6), as far as we know where they ran.
+
+- **E** Ridge and furrow survives above the eastern dale, in the north-west and on the south side of Drue Dale (W6). In the west the ridges run north and south, on the high ground in the east and south in several directions (W1 pp. 290–295). Air photographs of 1946 show ploughing from east to west north of the manor (W6). **R** So there are furlongs in all these places, each with the direction of its ridges. **C** their outlines, strips of 7 to 8.5 m, and the slight bend of an S that a team of eight oxen leaves.
+- **E** Wheat, barley and oats grew there, and beasts grazed on the fallow and in the dales (W1 pp. 318–325). **R** Part of the arable lay idle each year. The flock was folded on it, dung was carted out, and it was ploughed for the winter corn. **C** that this is the northern field in 1368. We draw no system of three fields from it.
+- **R** The other furlongs have borne corn. In September some strips still have their stooks and others are carried, and there the sheep are on the stubble. **C** which strip has what, and the idle ones, whose holders nobody has replaced since the pestilence.
+- **E** One road crossed the floor of the valley and climbed a side valley to the plateau in the east (Road 2A). One came along the eastern crest beside a lynchet up to 1.6 m high at the western end of the open field (Road 3A), and two hollowed tracks went down from it to the southern end of the pond, where chalk was dug later (Road 3C). A hollow way climbs out of Drue Dale to a field on its southern side (Track 16, all W6). **R** Those are the ways to the east, along the crest, to the pond and out of the dale. **C** the others: to the north, along the western headland, beside the brook and to a spring.
+- **E** A bank runs along the east of the stream and may have shut in a wood that was cut in turns (W6). **R** Hazel stools with a few oaks and elms stand behind it. **C** its outline, and how many trees.
+- **E** Water runs north down the valley (L1, L2). **R** A brook as wide as a step, with a ford and stones to step on where the road crosses. **C** its exact course.
+- **E** One mill worked at a profit in 1368 (W3), and the dam of a northern one has probably been found (W6). **C** The miller goes there by the path beside the brook. It lies beyond the outer hedge, and nobody sees it.
+- **R** Where the slope is too steep for a plough, sheep keep the turf short, tread steps into it and lay the chalk bare, and thorn, sloe and elder stand where they are left. **C** each bush.
+- **R** Dead hedges and banks kept beasts out of the corn. **C** The outer hedge with its eight gates, which ends the land one can walk on. It follows the ends of the furlongs, the edges of the dales and the bank of the wood. No hedge is known there, so its line is ours alone.
+- **C** the ricks at the headlands, the fold of hurdles, and every sheep.
 
 ## Work one holding before building a row
 

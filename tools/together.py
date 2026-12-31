@@ -75,8 +75,11 @@ def raised(site, field, sunk):
     h, w = new.shape
     old = site['height_mm'][j:j+h, i:i+w]
     x, y = np.meshgrid(field['lower'][0]+np.arange(w)*site['pitch'], field['lower'][1]+np.arange(h)*site['pitch'])
-    only = sunk.hold(np.stack([x.ravel(), y.ravel()], 1)).reshape(h, w)
-    only &= (field.get('step', 1) == 1) | (new > -3e5)
+    if field.get('only'):
+        only = new > -3e5
+    else:
+        only = sunk.hold(np.stack([x.ravel(), y.ravel()], 1)).reshape(h, w)
+        only &= (field.get('step', 1) == 1) | (new > -3e5)
     old[:] = np.where(only, new, np.maximum(new, old))
 
 
