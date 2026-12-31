@@ -59,7 +59,8 @@ struct Takes {
 
 const fn takes(place: Place) -> Takes {
     let [card, read, whole] = match place {
-        Place::Way => [42, 46, 70],
+        // measured again on 1 January 2027: 38 with what Windows takes back
+        Place::Way => [38, 46, 70],
         Place::Urquhart => [55, 60, 95],
         Place::Galtres | Place::Border | Place::Drumochter => [26, 28, 44],
         // the pieces of the road north
@@ -68,8 +69,8 @@ const fn takes(place: Place) -> Takes {
         }
         Place::Camp => [20, 22, 34],
         Place::York => [61, 76, 110],
-        // with 57 people, their corn and their rick
-        Place::Wharram => [71, 95, 114],
+        // with 63 people, their corn and their rick
+        Place::Wharram => [73, 96, 115],
     };
     const TENTH: u64 = (1 << 30) / 10;
     Takes {
