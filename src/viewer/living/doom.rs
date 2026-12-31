@@ -323,14 +323,11 @@ impl Scene {
         let feet = at.extend(now.floor.ground_height(at));
         let hand = Law::serves(now, None);
         let hand = Some(hand).filter(|who| now.cast.contains(who) && !now.parish.is_dead(who));
-        // Saved at noon, when all of it was done to him and he waited for the
-        // boards to open.
-        let done = sentence != Sentence::Beheaded && now.parish.now.hour() >= UNTIL;
         Self {
             sentence,
             why: why(now),
             hand,
-            part: if done { Part::Freed } else { Part::Hears },
+            part: Part::Hears,
             steps: 0,
             ahead: 0.,
             speaks: 0.,
