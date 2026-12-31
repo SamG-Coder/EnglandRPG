@@ -160,6 +160,7 @@ impl Living {
             self.passage = Some(Passage {
                 seconds,
                 asleep: true,
+                days: false,
                 age: 0.,
                 line: "",
             });

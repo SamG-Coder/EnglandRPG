@@ -174,6 +174,7 @@ impl Parish {
     /// he stands at this point.
     fn goals_seen_from(&self, eye: Option<Vec2>) -> Vec<Goal> {
         let mut all: Vec<_> = self.talks_wait(eye).collect();
+        all.extend(self.scenes_wait());
         all.extend(self.steps_wait());
         let sees = |who: &str| eye.is_some_and(|eye| self.has_before_him(who, eye));
         all.extend(self.favours_wait(sees));

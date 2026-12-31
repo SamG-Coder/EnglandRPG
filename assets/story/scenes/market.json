@@ -1,0 +1,23 @@
+{
+  "id": "market",
+  "arc": "market",
+  "basis": "C",
+  "name": "The market at York",
+  "when": [
+    "1368-09-16",
+    7.5
+  ],
+  "where": {
+    "place": "wharram",
+    "who": "john-carter"
+  },
+  "over": [
+    "market-end"
+  ],
+  "missed": {
+    "sets": {
+      "market": "missed"
+    },
+    "says": "John Carter has been to York without you."
+  }
+}

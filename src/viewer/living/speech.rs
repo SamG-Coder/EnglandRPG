@@ -1156,6 +1156,7 @@ impl System for Speech {
         if self.on.as_ref().is_some_and(Scene::is_over) {
             self.ends(true, now);
         }
+        now.parish.speaks = self.on.is_some();
         let Some(scene) = &mut self.on else {
             return Ok(());
         };

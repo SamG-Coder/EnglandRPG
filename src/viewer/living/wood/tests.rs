@@ -402,6 +402,7 @@ fn nobody_holds_on_to_a_faggot_in_the_dark() {
     it.living.passage = Some(Passage {
         seconds: 60.,
         asleep: false,
+        days: false,
         age: FADE + 0.1,
         line: "",
     });

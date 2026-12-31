@@ -575,6 +575,7 @@ impl Living {
         self.passage.get_or_insert(Passage {
             seconds,
             asleep: false,
+            days: false,
             age: 0.,
             line: "",
         });

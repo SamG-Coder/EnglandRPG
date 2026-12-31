@@ -57,6 +57,85 @@ pub(super) enum Goal {
     Sleep,
 }
 
+/// How long he sleeps when he has lain down in his own bed. Days go by as if he
+/// had worked on each of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Sleeps {
+    #[default]
+    Night,
+    /// Until the morning on which the story needs him, and he knows of it.
+    Scene,
+    /// For a week, or until something comes that he does not know of yet.
+    Week,
+}
+
+/// Nobody lets fewer nights than these go by at once.
+const NIGHTS: f64 = 2.;
+
+impl Sleeps {
+    /// The first morning, and the last one of these.
+    fn until(self, now: &Now) -> parish::Moment {
+        let first = now.parish.now.next(MORNING);
+        let next = now.parish.next_scene().map(|it| it.morning);
+        let week = first.after(6. * parish::DAY);
+        let until = match self {
+            Self::Night => first,
+            Self::Scene => next.unwrap_or(first),
+            Self::Week => next.map_or(week, |next| if next < week { next } else { week }),
+        };
+        if until < first { first } else { until }
+    }
+
+    /// Whether he can do so here.
+    fn is_open(self, now: &Now) -> bool {
+        let far = self.until(now).since(now.parish.now.next(MORNING));
+        let home = now.parish.place == Place::Wharram && now.parish.days_owed() == 0;
+        let told = now.parish.next_scene().is_some_and(|it| it.name.is_some());
+        match self {
+            Self::Night => true,
+            Self::Scene => home && told && far >= (NIGHTS - 1.) * parish::DAY - 1.,
+            Self::Week => home && far >= (NIGHTS - 1.) * parish::DAY - 1.,
+        }
+    }
+
+    fn after(self, now: &Now) -> Self {
+        let all = [Self::Night, Self::Scene, Self::Week];
+        let at = all.iter().position(|it| *it == self).unwrap_or(0);
+        let mut next = (1..=all.len()).map(|k| all[(at + k) % all.len()]);
+        next.find(|it| it.is_open(now)).unwrap_or_default()
+    }
+
+    fn line(self, now: &Now) -> &'static str {
+        let until = match self {
+            Self::Night => "until morning".to_owned(),
+            Self::Scene => {
+                let next = now.parish.next_scene();
+                let name = next.and_then(|it| it.name).unwrap_or("morning");
+                let name = name
+                    .strip_prefix("The ")
+                    .map_or(name.to_owned(), |it| format!("the {it}"));
+                let day = self.until(now).day_name();
+                format!("until {name}, {day}")
+            }
+            Self::Week => match self.until(now).since(now.parish.now) / parish::DAY {
+                days if days > 6. => "for a week".to_owned(),
+                _ => format!("until {}", self.until(now).day_name()),
+            },
+        };
+        let more = if self.after(now) == self {
+            ""
+        } else {
+            "       T   Longer"
+        };
+        let more = if self != Self::Night && self.after(now) == Self::Night {
+            "       T   Only tonight"
+        } else {
+            more
+        };
+        legend::kept(format!("Sleep {until}{more}{UP}"))
+    }
+}
+
 /// A movement from nothing to one and back.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Course {
@@ -206,6 +285,7 @@ pub(super) struct Rest {
     /// Seconds of the night that he sleeps through now.
     night: Option<f64>,
     rested: bool,
+    sleeps: Sleeps,
     /// From where he would stand to where he is.
     aside: Vec3,
 }
@@ -259,6 +339,15 @@ impl Rest {
         self.aside
     }
 
+    /// He lies there and thinks of sleeping for more than one night.
+    pub fn longer(&mut self, now: &Now) -> bool {
+        let lies = self.goal == Goal::Lie && !self.rested && self.body.laid.at >= SEATED;
+        if lies {
+            self.sleeps = self.sleeps.after(now);
+        }
+        lies
+    }
+
     /// His body in this picture, which lies between two steps.
     fn shown(&self) -> Body {
         let mut body = self.body;
@@ -289,9 +378,7 @@ impl System for Rest {
                 Goal::Sit if now.parish.man.held.is_some() => return vec![],
                 Goal::Sit if done(self.body.down) => ("Get up", GET_UP),
                 Goal::Lie if done(self.body.laid) && self.rested => ("Get up", GET_UP),
-                Goal::Lie if done(self.body.laid) => {
-                    ("Sleep until morning       W   Get up", SLEEP)
-                }
+                Goal::Lie if done(self.body.laid) => (self.sleeps.line(now), SLEEP),
                 _ => return vec![],
             };
             // Wherever he looks.
@@ -412,6 +499,12 @@ impl System for Rest {
 
         if self.goal == Goal::Sleep {
             match self.night {
+                None if self.body.asleep.at >= 1. && self.sleeps != Sleeps::Night => {
+                    let until = self.sleeps.until(now);
+                    self.night = Some(until.since(now.parish.now));
+                    self.sleeps = Sleeps::Night;
+                    now.let_days_pass(until);
+                }
                 None if self.body.asleep.at >= 1. => {
                     let morning = now.parish.now.next(MORNING);
                     // After days on the road they go by now.

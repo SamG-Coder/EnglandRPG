@@ -107,6 +107,10 @@ impl Job {
         JOBS.get(id)
     }
 
+    pub(super) fn all() -> impl Iterator<Item = &'static Self> {
+        JOBS.values()
+    }
+
     /// The day to which the work of this moment belongs. A night belongs to
     /// its evening.
     fn day(&self, now: Moment) -> Moment {

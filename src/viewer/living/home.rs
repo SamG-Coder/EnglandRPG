@@ -184,6 +184,7 @@ mod tests {
         living.passage = Some(Passage {
             seconds: 3600.,
             asleep: true,
+            days: false,
             age: 0.,
             line: "",
         });

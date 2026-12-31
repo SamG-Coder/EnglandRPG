@@ -28,7 +28,7 @@ Talks and acts have their names in common. Once he has had a talk or done an act
 ```
 
 - `name` stands on his page and in the question how long he waits: *Until the manor court*. At most 28 letters.
-- `when` is the day and the hour at which he should be there. He can let the days go by until then. Without it the scene has no hour of its own.
+- `when` is the day and the hour at which he should be there. He can let the days go by until then. Without it the scene has no hour of its own. `until` is the last day on which he can still come, if it is another one.
 - `where` is a person or a point, `"at": [east, north]` in metres.
 - `over` are the talks and acts of which one ends the scene. If the day has gone by without it, `missed` happens once: what it sets, and the line that he reads.
 
@@ -52,6 +52,8 @@ Each of them goes there in time and looks at the second point. Whoever is asleep
 
 `line` is what the small key shows. `gives` counts things of `assets/life/things`, with a minus he hands them over, and without them he cannot do it. `passes` are hours that go by in the dark. With a `name` the compass leads there.
 
+In `sets` a value with a sign counts: `"voices": "+1"` is one more than before, from nothing. The program sets `debt` to `paid` by itself, once nothing is left of what Margaret owes.
+
 A choice in a talk can have the same `sets`, `pence` and `gives`, and besides that:
 
 ```json
@@ -59,7 +61,7 @@ A choice in a talk can have the same `sets`, `pence` and `gives`, and besides th
   "fight": { "who": "alan", "id": "first-bout", "with": "fists" } }
 ```
 
-They go at each other when the talk is over. `with` is `fists` or `swords`. In a bout with fists nobody is hurt badly, and nobody runs for the constable. The choice `first-bout` is `won`, `lost` or `left` afterwards.
+They go at each other when the talk is over. `with` is `fists`, `wood` or `swords`. In a bout with fists or blades of wood nobody is hurt badly, and nobody runs for the constable. The choice `first-bout` is `won`, `lost` or `left` afterwards.
 
 ## What lies there
 
