@@ -3,11 +3,11 @@
 The prepared village had five houses, two barns, the church and a great deal of turf. [wharram.py](../../../tools/way/wharram.py) adds the other houses of the [list of residents](../../../assets/story/residents.json): twenty-two with their rooms, six barns and byres, five houses that have fallen in, gardens, fences, a hedge round all of it, and the country beyond. Like [le Stable](stable.md) it is an addition that [annex.rs](../../../src/scene/annex.rs) puts into the finished village, so the village itself stays as it was. `cast.json` names it under `land`.
 
 ~~~powershell
-python tools/way/wharram.py out/wharram out/holding/village
+python tools/way/wharram.py out/wharram out/holding/village out/way/lane-a.json
 python tools/edges.py out/holding/village.json out/wharram/wharram.json
 ~~~
 
-It takes about a minute and has 3.7 million corners, 210,000 copies and 2,500 trees and bushes. An addition can have 5 million corners. The program also writes into [places.json](../../../assets/life/places.json) where those who live in these houses sleep, eat and work in the yard, and `rounds.rs` sends them there.
+The third file is the lane to York. Beyond the survey its ground and the new one have to meet, for a point that neither of them names is a pit that nobody sees. It takes three minutes and has 4.9 million corners, 370,000 copies and 2,900 trees and bushes. An addition can have 6 million corners. The program also writes into [places.json](../../../assets/life/places.json) where those who live in these houses sleep, eat and work in the yard, and `rounds.rs` sends them there.
 
 ## Holdings
 

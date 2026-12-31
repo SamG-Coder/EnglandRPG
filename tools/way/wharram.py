@@ -97,13 +97,15 @@ class Meadow:
 class Wharram(city_build.City):
     name = 'wharram'
 
-    def __init__(self, folder, village):
+    def __init__(self, folder, village, lane=None):
+        self.said = json.loads(Path(lane).read_text(encoding='utf8'))['ground'] if lane else None
         self.folder, self.seed, self.village = Path(folder), 1368, annex.Village(village)
         self.land = self.ground = Meadow(Path(village))
         kit.METRES.update({name: row['metres'] for name, row in self.village.maps.items()})
         self.parts, self.patches, self.stock, self.looks, self.roles, self.solids = [], {}, {}, {}, {}, {}
         self.taken, self.fields, self.smokes, self.interiors, self.homes, self.lamps, self.seats = [], [], [], [], [], [], []
         self.soil, self.sunk, self.bare, self.lent, self.trees = [], [], [], {}, []
+        self.trodden = np.full(self.land.field.shape, -np.inf)
 
     def village_parts(self):
         """Everything of the finished village that stands there once and is no ground."""
@@ -413,6 +415,10 @@ class Wharram(city_build.City):
             a, b = f.own(x, y)
             gone |= (abs(a-.5*f.long) < .5*f.long+ROUND-.2) & (abs(b-.5*f.deep) < .5*f.deep+ROUND-.2)
         said = gone | inside & ((abs(z-ABOVE-old) > .006) | (worn > .05) | (out < ROUND))
+        # Where two yards lie over each other he stands on the one that is seen.
+        there = self.trodden[lo[1]:lo[1]+ny, lo[0]:lo[0]+nx]
+        z = np.where(said, np.maximum(z, there.ravel()), z)
+        there[said.reshape(ny, nx)] = z[said]
         self.fields.append(dict(lower=(lower+lo*PITCH).tolist(), shape=[int(nx), int(ny)],
                                 height_mm=np.rint(1000.*np.where(said, z, UNSAID)).astype(int).tolist()))
 
@@ -550,6 +556,19 @@ class Wharram(city_build.City):
         self.beyond = outland.Outland(self, village, road)
         self.beyond.grow()
 
+    def told(self, x, y):
+        """Where the lane to York says how high its ground is, at a point and all round it."""
+        if self.said is None:
+            return np.zeros(np.shape(x), bool)
+        nx, ny = self.said['shape']
+        there = np.array(self.said['height_mm']).reshape(ny, nx) > -300000
+        there = ndimage.binary_erosion(there, np.ones((9, 9), bool))
+        i, j = (np.rint((np.asarray(v)-lo)/PITCH).astype(int) for v, lo in zip((x, y), self.said['lower']))
+        on = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+        out = np.zeros(on.shape, bool)
+        out[on] = there[j[on], i[on]]
+        return out
+
     def strewn(self):
         """What lies about in the yards: straw and muck, chips by the block, what beasts let
         fall, and small stones where many feet go."""
@@ -619,7 +638,13 @@ class Wharram(city_build.City):
             _, worn, dug = h.ground(*p[near].T, np.zeros(len(near)))
             free[near] &= (dug < .2) & (worn < .35+.5*rng.random(len(near)))
         p = p[free]
+        # Beyond the hedge they stand on the new ground, and on no way and in no water.
+        out = self.beyond.at(self.beyond.out, *p.T) > outland.FIRST
+        p = p[~out | self.beyond.clear(*p.T, .45)]
+        out = self.beyond.at(self.beyond.out, *p.T) > outland.FIRST
         row = self.land.old.at(p)
+        z, dx, dy = self.beyond.top(*p[out].T)
+        row[out, 2], row[out, 4:7] = z-.02, unit(np.column_stack([-dx, -dy, np.ones(len(z))]))
         grass = -1.-row[:, 15]
         yellow = row[:, 8]/np.maximum(row[:, 9], 1e-3)
         clump = noise(np.column_stack([p, 0.*p[:, 0]]), 6., 331)
@@ -830,7 +855,7 @@ STEADS = (((250., 390.), .3, ('Low', 'Old', 'Barn', 'Small')), ((-420., -420.), 
 
 def main():
     clock = time.time()
-    it = Wharram(sys.argv[1], sys.argv[2])
+    it = Wharram(*sys.argv[1:4])
     print('village', round(time.time()-clock, 1), flush=True)
     for step in ('holdings', 'lanes', 'ring', 'commons', 'outer', 'strewn', 'turf', 'country', 'people'):
         getattr(it, step)()

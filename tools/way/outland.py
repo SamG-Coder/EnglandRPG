@@ -36,7 +36,9 @@ STEEP = .235                     # from this fall on no plough goes
 LIFT = .02
 # How the map of soil and turf lies on the land of the village, for each metre east and north.
 CHART = np.array([(.1302, -.0977), (.0977, .1302)])
-UNDER = 5.                       # the new ground begins so far outside the hedge that the old one has small cells there
+FIRST = 1.2                      # so far outside the hedge the new ground begins
+SUNK = 2.6                       # and from here on the old one lies beneath it
+UNDER = 5.                       # so far out trees have the new ground under them
 
 # Of the common fields one lay fallow each year. The flock was folded on it, dung was carted
 # out, and from September it was ploughed for the winter corn. That is the one in the north.
@@ -74,6 +76,7 @@ WAYS = (
 PITS = (((22., -366.), 15., 8., 3.2, (-1., .25)), ((-190.5, -338.), 9., 5.5, 2.2, (.5, -1.)))
 STREAM = ((276., -200.), (268., -150.), (256., -96.), (262., -50.), (258., -6.), (254., 34.), (252., 70.), (256., 110.), (262., 156.), (268., 206.), (276., 262.), (281., 316.), (281., 370.), (274., 430.))
 BROOK, DEEP, WATER = .62, .52, .20   # half the width of its bed, how deep that lies, and the water in it
+LIP, SLOPES, ROOM = .18, .62, .85  # how far its water goes beyond that, how wide its banks are, and the ground of its own beyond them
 FORD = (249., 70.)
 # The bank round the wood on the eastern side of the dale.
 GROVE = ((296., 118.), (302., 176.), (308., 236.), (312., 282.), (352., 290.), (358., 236.), (356., 176.), (348., 122.), (322., 108.))
@@ -118,6 +121,9 @@ class Outland:
         self.p = np.column_stack([self.q, 0.*self.q[:, 0]])
         self.road = road(x, y)
         self.out = np.minimum(village(x, y), self.road)
+        # Where two of these lines meet the number leaps. What counts is how far the new ground
+        # goes on, for the old one may go down only well within it.
+        self.out = np.minimum(self.out, FIRST+STEP*ndimage.distance_transform_edt(self.out > FIRST))
         self.bounds = [hem.drawn(line, closed=False) for line in BOUND]
         self.rim = np.min([hem.beside(hem.drawn(line, closed=False, step=.5)[0], x, y) for line in BOUND], 0)
         self.within = hem.inside(np.array([*BOUND[0], POND, *BOUND[1], ROAD]), x, y)
@@ -185,7 +191,7 @@ class Outland:
                 grid[i, j] = np.where(near, value, grid[i, j])
         use[(self.way < self.half) & (use > NONE)] = TRACK
         use[(self.rim < 1.5) & np.isin(use, (*CORN, TRACK))] = LEY
-        use[self.out < 1.2] = NONE
+        use[self.out < FIRST] = NONE
         self.use = use
         self.shut = np.min([np.hypot(x-a, y-b) for a, b in SHUT], 0)
 
@@ -236,7 +242,7 @@ class Outland:
         rut = np.exp(-((abs(self.way-.74)-.0)/.17)**2)*(self.half > 1.3)
         high -= hollow+.055*rut
         high -= self.dug
-        ease = smooth((self.out-1.2)/9.)
+        ease = smooth((self.out-FIRST)/9.)
         self.z = self.old+LIFT+(base-self.old+high)*ease
         self.bed(few, mid, ease)
         self.colours(few, mid, fine, dome, tread, hollow, rut)
@@ -247,13 +253,118 @@ class Outland:
         floor = ndimage.gaussian_filter1d(ndimage.map_coordinates(self.old, c, order=1, mode='nearest'), 16., mode='nearest')
         self.level = np.minimum.accumulate(floor)
         half = BROOK+.45*(noise(np.column_stack([self.stream, 0.*c[0]]), 7., 733)-.5)
-        # Where the way goes through it is wide and shallow.
-        ford = np.exp(-(self.at(self.way, *self.stream.T)/3.4)**2)
-        self.half_brook, self.deep_brook = half+.8*ford, DEEP-.22*ford
-        k = self.along
-        shape = -self.deep_brook[k]*smooth((self.half_brook[k]+.75+.4*few-self.brook)/.85)-.10*smooth((4.5-self.brook)/3.5)+.05*mid
+        # Where the way goes through it is wide and shallow, and nobody would drive over a bank.
+        self.ford = np.exp(-(self.at(self.way, *self.stream.T)/3.4)**2)
+        self.half_brook, self.deep_brook = half+.8*self.ford, DEEP-.10*self.ford
+        # Nobody comes near enough to see its bed beyond the outer hedge.
+        seen = (self.at(self.within, *self.stream.T) > 0) | (self.at(self.rim, *self.stream.T) < 14.)
+        self.reach = np.where(seen, self.half_brook+LIP+.32+SLOPES+1.9*self.ford+ROOM, 0.)
         near = smooth((11.-self.brook)/8.)*ease
-        self.z += (self.level[k]+LIFT+shape-self.z)*near
+        self.z += (self.level[self.along]+LIFT-.10*smooth((4.5-self.brook)/3.5)+.05*mid-self.z)*near
+
+    def shore(self):
+        """Its bed and its banks are finer than the cells of the ground. They have a strip of
+        their own, and the ground beneath goes out of sight."""
+        self.base, self.run = self.z.copy(), cKDTree(self.stream)
+        a, on = self.brook, self.brook < self.reach[self.along]
+        self.z[on] = self.surface(self.x[on], self.y[on])[0]
+        self.hid = np.where(a < self.reach[self.along]-.75, .18, 0.)
+
+    def lie(self, grid, x, y):
+        """A grid between its points, as the two faces of each cell run."""
+        c = np.stack([(np.asarray(x)-LOWER[0])/STEP, (np.asarray(y)-LOWER[1])/STEP])
+        i, j = np.clip(np.floor(c).astype(int), 0, (self.size-2)[:, None])
+        u, v = c[0]-i, c[1]-j
+        if grid.ndim > 2:
+            u, v = u[:, None], v[:, None]
+        o, p, q, d = grid[i, j], grid[i+1, j], grid[i, j+1], grid[i+1, j+1]
+        return np.where(u >= v, o+u*(p-o)+v*(d-p), o+v*(q-o)+u*(d-q))
+
+    def surface(self, x, y):
+        """The ground by the stream: its height, how far from the middle it is, how high the water
+        stands there and how far that goes. It is deepest in the middle and runs out thin."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        q = np.stack([x, y], 1)
+        far, k = self.run.query(q, 2)
+        # between the two points of its middle that are nearest
+        a, b = self.stream[k[:, 0]], self.stream[k[:, 1]]
+        t = np.clip(((q-a)*(b-a)).sum(1)/np.maximum(((b-a)**2).sum(1), 1e-9), 0., 1.)
+        off = np.hypot(*(q-a-(b-a)*t[:, None]).T)
+        of = lambda v: v[k[:, 0]]*(1.-t)+v[k[:, 1]]*t
+        level, half, deep, ford, reach = (of(v) for v in (self.level, self.half_brook, self.deep_brook, self.ford, self.reach))
+        p = np.column_stack([q, 0.*x])
+        n = lambda size, seed: noise(p, size, seed)-.5
+        stands = level+LIFT-deep+WATER
+        wide = np.maximum(half+LIP+.42*n(3.1, 734)+.20*n(.9, 735), .3)
+        base = self.lie(self.base, x, y)
+        within = np.clip(1.-(off/wide)**2, 0., 1.)
+        bed = stands-(WATER+.10*n(6.5, 736))*(1.-.35*ford)*within**1.4
+        bank = stands+np.maximum(base-stands, .05)*smooth((off-wide)/(SLOPES+1.9*ford))
+        z = np.where(off < wide, bed, bank)
+        # Gravel is never even, and turf hangs over the edge here and there.
+        z = z+.024*n(.38, 737)*smooth((wide+.5-off)/.4)+.05*n(.7, 738)*smooth((off-wide-.12)/.2)*smooth((wide+SLOPES+.3-off)/.3)
+        # At its rim the strip lies on the ground beside it.
+        rest = smooth((off-reach+ROOM)/.3)
+        return z+(base-z)*rest, off, stands, wide, reach
+
+    def banks(self):
+        """That strip as a mesh: pale flints and chalk under the water, washed earth at its edge,
+        and turf from a hand above it on."""
+        s = np.arange(0., len(self.stream)-1.001, .5)
+        i, u = s.astype(int), (s % 1.)[:, None]
+        at = ndimage.gaussian_filter1d(self.stream[i]*(1.-u)+self.stream[i+1]*u, 1.5, axis=0, mode='nearest')
+        way = unit(np.gradient(at, axis=0))
+        # close together where the water ends
+        t = np.r_[-1., -.93, np.linspace(-.80, -.30, 13), np.linspace(-.22, .22, 5), np.linspace(.30, .80, 13), .93, 1.]
+        reach = np.interp(s, np.arange(len(self.stream)), self.reach)
+        p = (at[:, None]+np.stack([-way[:, 1], way[:, 0]], 1)[:, None]*(reach[:, None]*t)[..., None]).reshape(-1, 2)
+        z, off, stands, wide, _ = self.surface(*p.T)
+        e = .10
+        dx, dy = ((self.surface(p[:, 0]+e*a, p[:, 1]+e*b)[0]-self.surface(p[:, 0]-e*a, p[:, 1]-e*b)[0])/(2.*e) for a, b in ((1., 0.), (0., 1.)))
+        out = np.zeros((len(p), 16), 'f4')
+        out[:, :2], out[:, 2], out[:, 3] = p, z+.012, .97
+        rim = np.tile(abs(t) == 1., len(s))
+        out[rim, 2] -= .05
+        out[:, 4:7] = unit(np.column_stack([-dx, -dy, np.ones(len(p))]))
+        q = np.column_stack([p, 0.*z])
+        n = lambda size, seed: noise(q, size, seed)-.5
+        above = z-stands
+        turf = smooth((above-.045-.09*n(.55, 739)-.05*n(2.2, 740))/.075)
+        # In slack water silt settles, but the thin edge is washed clean.
+        silt = smooth((n(2.3, 741)+.35*n(.8, 742)-.13)/.10)*smooth((-above-.09)/.06)
+        gravel = np.array([1.06, .985, .85])*np.exp(.55*n(.45, 743)+.35*n(3.7, 744))[:, None]
+        gravel += (np.array([.50, .435, .335])-gravel)*(.75*silt)[:, None]
+        gravel *= (1.-.22*smooth((above+.005)/.03)*(1.-turf))[:, None]
+        own = self.lie(self.share, *p.T)*turf
+        out[:, 7] = np.where(turf > .5, .009, .016)
+        out[:, 8:11] = np.clip(gravel+(self.lie(self.tone, *p.T)-gravel)*turf[:, None], .01, 1.7)
+        out[:, 12:14] = out[:, :2]@CHART
+        out[:, 15] = -1.-np.clip(own, 0., 1.)
+        n, m = len(s), len(t)
+        long = np.flatnonzero((reach[:-1] > 0.) & (reach[1:] > 0.))
+        k = (long[:, None]*m+np.arange(m-1)).ravel()
+        f = np.concatenate([np.stack([k, k+m+1, k+m], 1), np.stack([k, k+1, k+m+1], 1)])
+        a, b, c = (out[f[:, j], :2].astype(float) for j in range(3))
+        turn = (b-a)[:, 0]*(c-a)[:, 1]-(b-a)[:, 1]*(c-a)[:, 0] < 0.
+        f[turn] = f[turn][:, ::-1]
+        for count, own in enumerate(np.array_split(np.arange(len(f)), 6), 1):
+            ids, g = np.unique(f[own], return_inverse=True)
+            self.scene.soil.append((f'Ground | Wharram | brook {count:02}', out[ids], g.reshape(-1, 3)))
+        self.treads()
+
+    def treads(self, long=48.):
+        """The same for his feet, on the points of the village's field."""
+        pitch = .125
+        for y0 in np.arange(FIELD[0][1], FIELD[1][1], long):
+            k = (self.stream[:, 1] > y0-6.) & (self.stream[:, 1] < y0+long+6.)
+            if not k.any():
+                continue
+            lo = np.array([np.floor(self.stream[k, 0].min()-6.), y0])
+            hi = np.minimum([np.ceil(self.stream[k, 0].max()+6.), y0+long+pitch], FIELD[1])
+            nx, ny = np.round((hi-lo)/pitch).astype(int)
+            x, y = np.meshgrid(lo[0]+pitch*np.arange(nx), lo[1]+pitch*np.arange(ny))
+            z, off, _, _, reach = self.surface(x.ravel(), y.ravel())
+            self.scene.fields.append(dict(lower=lo.tolist(), shape=[int(nx), int(ny)], only=True, height_mm=np.rint(1000.*np.where(off < reach-.2, z+.012, -400.)).astype(int).tolist()))
 
     def water(self):
         """The water of the brook, a sheet that ends within its banks. tools/way/water.py says
@@ -263,12 +374,12 @@ class Outland:
         on = ((self.stream > LOWER+2.) & (self.stream < UPPER-2.)).all(1)
         at, way = self.stream[on], self.flows[on]
         level = (self.level-self.deep_brook+WATER)[on]
-        t = np.linspace(-1., 1., 13)
-        reach = (self.half_brook[on]+.95)[:, None]*t
+        t = np.linspace(-1., 1., 17)
+        reach = (self.half_brook[on]+LIP+.42)[:, None]*t
         side = np.stack([-way[:, 1], way[:, 0]], 1)
         p = (at[:, None]+side[:, None]*reach[..., None]).reshape(-1, 2)
-        ground = self.top(*p.T)[0]
-        z = np.repeat(level, len(t))
+        ground = self.surface(*p.T)[0]
+        z = np.repeat(level+LIFT, len(t))
         rim = np.tile(abs(t) == 1., len(at))
         z[rim] = np.minimum(z[rim], ground[rim]-.03)
         run = np.repeat(STEP*np.arange(len(at)), len(t))
@@ -294,7 +405,7 @@ class Outland:
             q = self.stream[k]-d*4.2+o*off+dice(26, i).uniform(-.07, .07, 2)
             low = float(self.top([q[0]], [q[1]])[0][0])
             name = f'Stepping stone {i % 3+1:02}'
-            self.set(name, lambda: rubble.make(name), q, (np.cos(1.9*i), np.sin(1.9*i)), 1.1, 0., float(self.level[k]-self.deep_brook[k]+WATER)-low+.06)
+            self.set(name, lambda: rubble.make(name), q, (np.cos(1.9*i), np.sin(1.9*i)), 1.1, 0., float(self.level[k]+LIFT-self.deep_brook[k]+WATER)-low+.04)
 
     def lynchet(self, high):
         """The bank between the way along the crest and the strips: earth that ploughing has
@@ -371,22 +482,22 @@ class Outland:
         for i0 in range(0, self.size[0]-1, side):
             for j0 in range(0, self.size[1]-1, side):
                 i1, j1 = min(i0+side, self.size[0]-1), min(j0+side, self.size[1]-1)
-                if (self.out[i0:i1+1, j0:j1+1] <= 1.2).all():
+                if (self.out[i0:i1+1, j0:j1+1] <= FIRST).all():
                     continue
                 far = near[i0:i1+1:4, j0:j1+1:4].min()
                 step = 1 if far < 7. else 2 if far < 60. else 4 if far < 180. else 8
-                if step > 1 and (self.out[i0:i1+1, j0:j1+1] <= 1.2).any():
+                if step > 1 and ((self.out[i0:i1+1, j0:j1+1] <= FIRST) | (self.hid[i0:i1+1, j0:j1+1] > 0.)).any():
                     step = 1
                 parts.setdefault(step, []).append((i0, i1, j0, j1))
         trod = self.z.copy()
         for step, blocks in sorted(parts.items()):
-            low = ndimage.uniform_filter(self.z, step) if step > 2 else self.z
+            low = ndimage.uniform_filter(self.z, step) if step > 2 else self.z-self.hid
             rows, faces, first = [], [], 0
             for i0, i1, j0, j1 in blocks:
                 i, j = np.unique(np.r_[np.arange(i0, i1+1, step), i1]), np.unique(np.r_[np.arange(j0, j1+1, step), j1])
                 a, b = (v.ravel() for v in np.meshgrid(i, j, indexing='ij'))
                 n, m = len(i), len(j)
-                keep = (self.out[a, b] > 1.2).reshape(n, m)
+                keep = (self.out[a, b] > FIRST).reshape(n, m)
                 if step > 1:
                     trod[i0:i1+1, j0:j1+1] = self.between(low[np.ix_(i, j)], i, j)
                 row = self.corners(a, b, low[a, b], step)
@@ -430,7 +541,20 @@ class Outland:
     def top(self, x, y):
         c = np.stack([(np.asarray(x)-LOWER[0])/STEP, (np.asarray(y)-LOWER[1])/STEP])
         at = lambda a, b: ndimage.map_coordinates(self.z, [c[0]+a, c[1]+b], order=1, mode='nearest')
-        return at(0, 0), (at(1, 0)-at(-1, 0))/(2*STEP), (at(0, 1)-at(0, -1))/(2*STEP)
+        out = at(0, 0), (at(1, 0)-at(-1, 0))/(2*STEP), (at(0, 1)-at(0, -1))/(2*STEP)
+        wet = np.flatnonzero(self.at(self.brook, x, y) < 7.)
+        if len(wet):
+            x, y, e = np.asarray(x, float)[wet], np.asarray(y, float)[wet], .15
+            fine = lambda a, b: self.surface(x+a*e, y+b*e)[0]+.012
+            for old, new in zip(out, (fine(0, 0), (fine(1, 0)-fine(-1, 0))/(2*e), (fine(0, 1)-fine(0, -1))/(2*e))):
+                old[wet] = new
+        return out
+
+    def clear(self, x, y, room):
+        """Where something can grow: not on a way or so far beside it, for there they walk and drive
+        every day, and not in the stream."""
+        k = self.at(self.along, x, y)
+        return (self.at(self.way, x, y) > self.at(self.half, x, y)+room) & (self.at(self.brook, x, y) > self.half_brook[k]+LIP+.15+room)
 
     def at(self, grid, x, y):
         c = np.clip(np.rint(np.stack([(np.asarray(x)-LOWER[0])/STEP, (np.asarray(y)-LOWER[1])/STEP])).astype(int), 0, (self.size-1)[:, None])
@@ -465,7 +589,7 @@ class Outland:
         for seed, (apart, big, lo, hi) in enumerate(((2.45, 1., -9., 34.), (3.1, 1.15, 34., 110.), (4.6, 1.5, 110., 230.), (7.5, 2.1, 230., 420.))):
             x, y = self.points(apart, seed)
             far = self.at(near, x, y)
-            on = (far >= lo) & (far < hi) & (self.at(self.out, x, y) > 2.2) & (self.at(self.bare, x, y) < .45) & (self.at(self.dug, x, y) < .2)
+            on = (far >= lo) & (far < hi) & (self.at(self.out, x, y) > 2.2) & (self.at(self.bare, x, y) < .45) & (self.at(self.dug, x, y) < .2) & self.clear(x, y, .85*big)
             x, y = x[on], y[on]
             use = self.at(self.use, x, y)
             rng = dice(5, seed)
@@ -492,7 +616,7 @@ class Outland:
         x, y = self.points(1.9, 11)
         far = self.at(near, x, y)
         rng = dice(6)
-        on = (far < 90.) & (rng.random(len(x)) < np.interp(far, [10., 90.], [1., .35])) & (self.at(self.out, x, y) > 1.6) & (self.at(self.bare, x, y) < .4)
+        on = (far < 90.) & (rng.random(len(x)) < np.interp(far, [10., 90.], [1., .35])) & (self.at(self.out, x, y) > 1.6) & (self.at(self.bare, x, y) < .4) & self.clear(x, y, .3)
         x, y = x[on], y[on]
         use = self.at(self.use, x, y)
         nettle, dock, thistle = rank(x, y)
@@ -515,7 +639,7 @@ class Outland:
         far = self.at(near, x, y)
         rng = dice(8)
         use = self.at(self.use, x, y)
-        on = (far < 40.) & (self.at(self.out, x, y) > 1.4) & (self.at(self.bare, x, y) < .5) & (rng.random(len(x)) < np.select([use == PLOUGHED, use == STUBBLE, use == FALLOW], [.03, .22, .6], .5)*np.interp(far, [0., 40.], [1., .5]))
+        on = (far < 40.) & (self.at(self.out, x, y) > 1.4) & (self.at(self.bare, x, y) < .5) & self.clear(x, y, .2) & (rng.random(len(x)) < np.select([use == PLOUGHED, use == STUBBLE, use == FALLOW], [.03, .22, .6], .5)*np.interp(far, [0., 40.], [1., .5]))
         x, y = x[on], y[on]
         long = rng.random(len(x)) < np.clip(.24+1.6*(noise(np.column_stack([x, y, 0.*x]), 9., 661)-.5), .04, .75)
         self.put('Sward | Rough tuft', x[long], y[long])
@@ -617,7 +741,7 @@ class Outland:
         rng, x, y = dice(18), self.x, self.y
         found = []
         use = lambda p: int(self.at(self.use, [p[0]], [p[1]])[0])
-        free = lambda p, room: all(np.hypot(p[0]-q[0], p[1]-q[1]) > room for q in found) and self.at(self.way, [p[0]], [p[1]])[0] > 2.4 and self.at(self.out, [p[0]], [p[1]])[0] > 4.
+        free = lambda p, room: all(np.hypot(p[0]-q[0], p[1]-q[1]) > room for q in found) and self.at(self.way, [p[0]], [p[1]])[0] > 2.4 and self.at(self.brook, [p[0]], [p[1]])[0] > 1.5 and self.at(self.out, [p[0]], [p[1]])[0] > 4.
         n = 5600
         q = np.column_stack([rng.uniform(LOWER[0]+8., UPPER[0]-8., n), rng.uniform(LOWER[1]+8., UPPER[1]-8., n)])
         crowd = noise(np.column_stack([q, 0.*q[:, 0]]), 42., 741)
@@ -765,8 +889,9 @@ class Outland:
         site = self.land
         x, y = self.x[cut], self.y[cut]
         own = (x >= site.lower[0]) & (x <= site.upper[0]) & (y >= site.lower[1]) & (y <= site.upper[1])
-        # The village keeps its own, and the lane those of its strip.
-        z = np.where((self.out[cut] < -.6) & (own | (self.road[cut] < -.6)), -400., self.z[cut])
+        # The village keeps its own, and the lane those of its strip. Beyond the survey nobody
+        # else says anything: a point left out there would be a pit that nobody sees.
+        z = np.where((self.out[cut] < -.6) & own | self.scene.told(x, y), -400., self.z[cut])
         self.scene.wide = dict(lower=FIELD[0], shape=[int(n) for n in z.shape], step=int(round(STEP/.125)), only=True, height_mm=np.rint(1000.*z.T).astype(int).ravel().tolist())
         steep = np.hypot(*np.gradient(self.z, STEP)) > 1.15
         steep &= self.within & (self.dug > .3) & (self.out > 2.)
@@ -780,7 +905,7 @@ class Outland:
         on = ((c >= 1) & (c < self.size-2)).all(1)
         v, c = v[on], c[on]
         i, j = np.floor(c).astype(int).T
-        close = (self.out[i, j] > .4) & (self.out[i, j] < UNDER+3.)
+        close = (self.out[i, j] > .4) & (self.out[i, j] < SUNK+1.)
         v, c, i, j = v[close], c[close], i[close], j[close]
         a, b = c[:, 0]-i, c[:, 1]-j
         for _ in range(3):
@@ -812,9 +937,11 @@ class Outland:
         near = self.near = np.where(self.within, np.minimum(self.walk+2., 26.), 26.+self.rim)
         self.ground()
         self.over()
-        self.scene.sunk += self.outline(UNDER)
+        self.shore()
+        self.scene.sunk += self.outline(SUNK)
         self.scene.bare += self.outline(2.)
         self.sheets(near)
+        self.banks()
         self.feet()
         self.close()
         self.water()
