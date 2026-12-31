@@ -23,6 +23,8 @@ const TRUST: u32 = 4;
 const MOST: i32 = 8;
 /// Water is fetched at the nearer one of these. (`assets/life/places.json`)
 const WATER: [&str; 2] = ["pond", "ford"];
+/// So many places in a yard would do for work.
+const YARD: usize = 5;
 /// The part of a talk in which he is thanked.
 const THANKS: &str = "thanks";
 
@@ -479,7 +481,7 @@ impl Parish {
     /// side that one has before him there.
     pub fn water_for(&self, who: &str) -> Option<[[Vec2; 2]; 2]> {
         let yard = self.yard_of(who)?;
-        let all = Rounds::at(self.place);
+        let all = Rounds::all();
         let near = WATER.iter().filter_map(|id| all.place(id));
         // Beside the first of those who fetch theirs, where the way comes down.
         let near = near.map(|it| {
@@ -493,19 +495,35 @@ impl Parish {
 
     /// Where there is work in the yard of somebody, and what lies before him.
     pub fn yard_of(&self, who: &str) -> Option<[Vec2; 2]> {
-        let all = Rounds::at(self.place);
+        let all = Rounds::all();
         let home = &all.rounds[all.number(who)?].home;
         let yard = all.place(&format!("{home}-yard"))?;
         Some(all.places[yard].spot(1))
     }
 
+    /// The same with other places there, for whoever finds that one taken.
+    pub fn yards_of(&self, who: &str) -> Vec<[Vec2; 2]> {
+        let all = Rounds::all();
+        let home = all.number(who).map(|it| &all.rounds[it].home);
+        let yard = home.and_then(|home| all.place(&format!("{home}-yard")));
+        let spots = yard.map(|yard| (0..YARD).map(move |n| all.places[yard].spot(n)));
+        spots.into_iter().flatten().collect()
+    }
+
     /// Where he has to go for what he has promised, and whoever he sees who
     /// wants to ask him for something.
     pub(super) fn favours_wait(&self, sees: impl Fn(&str) -> bool) -> Vec<Goal> {
-        let goal = |name: String, aim| Goal {
+        let lives = |who: &str| {
+            let has = |place: &Place| Rounds::at(*place).number(who).is_some();
+            Place::ALL.into_iter().find(has).unwrap_or(Place::Wharram)
+        };
+        let goal = |name: String, aim: Aim| Goal {
             kind: Kind::Favour,
             name,
-            place: Place::Wharram,
+            place: match &aim {
+                Aim::Who(who) => lives(who),
+                Aim::At(_) => Place::Wharram,
+            },
             aim,
         };
         let known = |who: &str| {
@@ -657,6 +675,18 @@ mod tests {
         it.man.shoulder = Some(Thing::new("faggot"));
         it.deals(&Deal::Gives("faggots".into()));
         assert!(it.favours.taken.is_empty());
+    }
+
+    #[test]
+    fn an_errand_can_lead_to_york() {
+        let mut it = begin();
+        it.deals(&Deal::Takes("york-cloth".into(), "thomas-sisson".into()));
+        let goals = it.favours_wait(|_| false);
+        assert_eq!(goals[0].place, Place::York);
+        it.place = Place::York;
+        let ways = choices(&it.favour_talk("york-roger-newsham").unwrap(), START);
+        it.decides(&ways[1]);
+        assert_eq!(it.favours_wait(|_| false)[0].place, Place::Wharram);
     }
 
     #[test]

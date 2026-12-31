@@ -16,8 +16,9 @@ const CALLS: f32 = 7.5;
 /// Seconds until the next one calls.
 const RESTS: f32 = 25.;
 const FACE: f32 = 1.5;
-/// So near he has to be to the water, or to the place in the yard.
+/// So near he has to be to the water, and to the middle of the yard.
 const REACH: f32 = 3.2;
+const YARD: f32 = 5.;
 /// Seconds in which he stoops with the pail and comes up again.
 const STOOPS: f32 = 1.9;
 /// It is still seen where he has set it down for so long, in metres.
@@ -81,6 +82,12 @@ impl Favours {
         })
     }
 
+    /// Where he stands, and what he has before him.
+    fn here(now: &Now) -> [Vec2; 2] {
+        let front = now.view.forward.truncate().normalize_or(Vec2::NEG_Y);
+        [now.view.eye.truncate(), front]
+    }
+
     /// Somebody who needs something sees him and calls.
     fn calls(&mut self, now: &mut Now) {
         self.rests -= now.dt;
@@ -114,21 +121,23 @@ impl System for Favours {
     }
 
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        if !now.at_peace() || self.at.is_some() || now.parish.asked.is_some() {
+        let busy = self.at.is_some() || self.walk.is_none() || now.parish.asked.is_some();
+        if busy || !now.at_peace() {
             return vec![];
         }
         let Some((_, full, [from, to])) = Self::water(now) else {
             return vec![];
         };
-        let [at, _] = if full { to } else { from };
+        let ([goal, _], reach) = if full { (to, YARD) } else { (from, REACH) };
         let eye = now.view.eye;
-        let free = at.distance(eye.truncate()) < REACH;
-        if !free || Approach::find(now.floor, eye, at).is_none() {
+        if goal.distance(eye.truncate()) > reach {
             return vec![];
         }
+        // He sets it down wherever he is there.
+        let at = if full { Self::here(now)[0] } else { goal };
         vec![Offer {
             at: at.extend(now.floor.ground_height(at) + 0.3),
-            reach: REACH,
+            reach,
             line: if full {
                 "Set the pail down"
             } else {
@@ -139,18 +148,19 @@ impl System for Favours {
     }
 
     fn take(&mut self, _: usize, now: &mut Now) -> Result<()> {
-        let Some((favour, down, [from, to])) = Self::water(now) else {
+        let Some((favour, down, [from, _])) = Self::water(now) else {
             return Ok(());
         };
         if now.parish.man.torch.is_some() || now.parish.man.held.is_some() {
             now.say("Both your hands have to be free");
             return Ok(());
         }
-        let spot = if down { to } else { from };
-        self.at = Approach::find(now.floor, now.view.eye, spot[0]).map(|approach| Stoops {
+        // Somebody may stand where the water is easiest to reach.
+        let way = Approach::find(now.floor, now.view.eye, from[0]).filter(|_| !down);
+        self.at = Some(Stoops {
             favour,
-            spot,
-            approach: Some(approach),
+            spot: way.as_ref().map_or_else(|| Self::here(now), |_| from),
+            approach: way,
             age: 0.,
             down,
         });

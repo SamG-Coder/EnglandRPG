@@ -94,6 +94,16 @@
    "waits": "The last house but one in North Row. See if she'll sell you a jug.",
    "thanks": ["At the back on Sunday? I'll tell the tasters where to find her. Here's a halfpenny, William, and have a cup of mine."], "gets": "ale-cup", "farthings": 2, "good": 2},
 
+  {"id": "york-cloth", "basis": "E, an errand to York was worth 8d (Wakefield 1348 to 1350), and an ell of cloth 10d in 1379 (docs/history/economy.md). C for the weaver and the draper", "who": ["thomas-sisson"], "days": ["09-01", "11-11"],
+   "calls": "William, do you ever get to York?",
+   "asks": ["I've two pieces of russet on the shelf, and nobody here can pay for them. Roger Newsham in York bought the last one. He's a draper, inside Monk Bar.", "Ask him what he gives for an ell this year. It's a day on foot and a day back, so there'd be eightpence in it for you."],
+   "yes": "I'll ask him when I'm there.", "no": "York's too far for me.",
+   "steps": [{"tell": "york-roger-newsham", "opens": "Russet, burnet, all of it dyed in this city. What can I show you?", "ways": [
+     {"say": "Thomas Sisson of Wharram has two pieces of russet. What do you give?", "answer": "Tenpence an ell, if it's as even as the last one. He can send them with the carter, and I'll pay the man half."},
+     {"say": "Another draper has offered Thomas Sisson elevenpence for his russet.", "answer": "Which one? No, don't tell me. Elevenpence, then, but I see both pieces before he does.", "good": {"york-roger-newsham": -1}, "thanks": "Elevenpence? He's never given that before. What did you say to him? No, I'd rather not know. Here's tenpence for you.", "farthings": 40}]}],
+   "waits": "Roger Newsham, a draper, inside Monk Bar. There's no hurry, cloth doesn't go bad.",
+   "thanks": ["Tenpence. That's what he gave for the last one, so I can't complain. Here's your eightpence, and rest your feet."], "farthings": 32, "good": 2},
+
   {"id": "quern", "basis": "E, lords seized hand-mills and fined those who used them, because the corn had to go to the mill. C for the two houses", "who": ["beatrice-carter"], "days": ["09-01", "11-11"],
    "calls": "William, shut the gate behind you.",
    "asks": ["The miller's been past three evenings running, and he stops and listens. He knows somebody here has a hand-mill.", "If he asks you, you've heard nothing. You might go and see how much he knows."],

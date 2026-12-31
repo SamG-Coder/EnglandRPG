@@ -124,7 +124,7 @@ impl Toil {
                 line: &work.line,
                 craft: &work.work,
                 rounds: work.rounds,
-                spots: vec![parish.yard_of(&it.who)?],
+                spots: parish.yards_of(&it.who),
             })
         });
         own.into_iter().chain(asked).collect()
@@ -183,7 +183,7 @@ impl System for Toil {
     }
 
     fn offers(&self, now: &Now) -> Vec<Offer> {
-        if !now.at_peace() || now.parish.asked.is_some() {
+        if self.walk.is_none() || !now.at_peace() || now.parish.asked.is_some() {
             return vec![];
         }
         if let Some(at) = &self.at {
