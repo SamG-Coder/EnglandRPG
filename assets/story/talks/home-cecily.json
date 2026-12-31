@@ -10,7 +10,7 @@
  "comes": 5,
  "parts": {
   "start": [
-   {"who": "cecily", "say": "Wait a bit, Will. I wasn't asleep last night, and I heard what you told her about Adam.", "shot": "both"},
+   {"who": "cecily", "say": "Wait, Will. There's something that I didn't want to ask you in front of her last night.", "shot": "both"},
    {"go": "bed", "if": ["home=bed"]},
    {"go": "sick", "if": ["home=sick"]},
    {"go": "unknown"}
@@ -25,7 +25,7 @@
   ],
   "forgot": [
    {"wait": 1.4, "who": "cecily", "shot": "close"},
-   {"who": "cecily", "say": "I think that I'd remember that. But I won't ask you again if you don't want me to, and I won't tell her that I asked."},
+   {"who": "cecily", "say": "I'm sure that I'd remember that. But all right, I won't ask you again, and I won't say anything to her."},
    {"go": "malton"}
   ],
   "sick": [
@@ -46,12 +46,12 @@
    {"ask": [{"say": "In the morning, when we marched.", "then": "morning"}, {"say": "I've told you both what I know.", "then": "told"}]}
   ],
   "morning": [
-   {"who": "cecily", "say": "So he was there in the morning, and you know where that was. Then somebody could go there and ask, if it isn't too far."},
+   {"who": "cecily", "say": "And who else was with you that morning? If one of them's come back, then I could go and ask him."},
    {"go": "malton"}
   ],
   "told": [
    {"wait": 1.4, "who": "cecily", "shot": "close"},
-   {"who": "cecily", "say": "You've told her something. But I was in the room as well, and I was listening."},
+   {"who": "cecily", "say": "You've told us a lot. You just didn't say when it was that you last saw him."},
    {"go": "malton"}
   ],
   "malton": [

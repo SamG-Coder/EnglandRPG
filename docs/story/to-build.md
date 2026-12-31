@@ -2,6 +2,19 @@
 
 Written on 31 December 2026, after the 42 scenes of [`arc.json`](../../assets/story/arc.json), all talks, the requests of the neighbours and the program that plays them were laid side by side. [The story](README.md) says what happens. This page says what is missing before one can play it.
 
+## Since then
+
+The first part is written, from the camp in Spain to the evening after the court on 3 October 1368: 14 scenes in files, 31 talks and about 80 lines of neighbours, who speak of what he has done. The market and the inn are at York, wool is sold instead of sheep, and Cecily and Hugh are eighteen, as proposed below. What follows is as it stood before.
+
+| Scene | When | What he does |
+|---|---|---|
+| Camp | 29 and 30 July 1367 | Learn from Adam, take his pay, look for the shoe, fetch water, carry him, take the purse, answer him |
+| Home | 4 September 1368 | Richard, the two pails, the table with four bowls, and Cecily on the next day |
+| Work | From 5 September | The first jobs, the bout with Alan, a day of threshing for Sir Thomas and sixteen sacks |
+| Market | 16 September | Sell a stone of wool at York, William Palmer, the serjeant, Stephen's sheet, the way home |
+| Asking | 18 to 28 September | Seven neighbours, seven promises, a stick for each yes |
+| Chosen | 3 October | The court on the green, the steward's terms, the tallies, two seals on the barn, the evening at home |
+
 ## In short
 
 The story is planned to its end, and the world for it is nearly all there. What is missing is the game in between.

@@ -258,6 +258,7 @@ cup
 cut
 cutting
 damp
+dare
 dark
 dated
 david
@@ -294,6 +295,7 @@ doing
 don't
 done
 door
+dot
 down
 downhill
 dozen
@@ -423,6 +425,7 @@ foot
 for
 forbid
 force
+forehead
 forgave
 forget
 forgif
@@ -596,6 +599,7 @@ keeping
 kept
 key
 kick
+kicked
 kill
 killed
 kin
@@ -733,6 +737,7 @@ more
 morning
 most
 mostly
+mountain
 mouth
 move
 moved
@@ -1003,6 +1008,7 @@ shine
 shining
 ship
 shire
+shivering
 shod
 shoe
 shoot
@@ -1055,6 +1061,7 @@ snail
 sneeze
 snore
 snow
+snowing
 so'
 softer
 sold
@@ -1103,6 +1110,7 @@ steeper
 steer
 step
 stephano
+stepped
 stick
 still
 stock
@@ -1171,6 +1179,8 @@ that
 that'll
 their
 them
+themself
+themselves
 then
 there
 there'd

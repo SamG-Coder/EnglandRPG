@@ -1612,6 +1612,203 @@
    },
    "past": "She was sixteen when her brothers went. She has been the only one at home with their mother since.",
    "hears": "nobody. Margaret is at the oven"
+  },
+  "camp-lesson": {
+   "day": "1367-07-29",
+   "hours": [
+    18.0,
+    20.5
+   ],
+   "called": "in the evening, when the heat goes",
+   "place": "in the street of a village outside Valladolid",
+   "weather": "hot and dry, it has not rained since they came",
+   "before": "The company has lain here for weeks and waits for its wages. Under a cloth on four poles a clerk has begun to pay.",
+   "who": {
+    "adam": {
+     "does": "holds two wooden blades and throws him one",
+     "since": "slept in the shade, ate nothing",
+     "state": [
+      "cheerful",
+      "hot"
+     ],
+     "wants": "to have something to do until it is dark",
+     "keeps": "that he has been cold since noon, in this heat"
+    },
+    "william": {
+     "does": "catches it",
+     "since": "fetched water, mended a strap",
+     "state": [
+      "bored",
+      "hot"
+     ],
+     "wants": "to win for once",
+     "keeps": "nothing"
+    }
+   },
+   "past": "They have done this every evening since Bordeaux. Adam has always won.",
+   "hears": "Stephen and John Dune, who sit against the wall"
+  },
+  "camp-after": {
+   "day": "1367-07-29",
+   "hours": [
+    18.3,
+    21.0
+   ],
+   "called": "in the evening, before it is dark",
+   "place": "at the same place",
+   "weather": "hot, the first bats",
+   "before": "They have gone at each other until they could hardly see the blades any more.",
+   "who": {
+    "adam": {
+     "does": "sits down on the ground sooner than he wanted to",
+     "since": "fought for an hour",
+     "state": [
+      "out of breath",
+      "shivering"
+     ],
+     "wants": "to lie down",
+     "keeps": "that his legs will not carry him"
+    },
+    "stephen": {
+     "does": "feels for a penny",
+     "since": "asked at the tent when they march",
+     "state": [
+      "amused"
+     ],
+     "wants": "to win a bet",
+     "keeps": "that they march at first light and that there is no cart for the sick"
+    },
+    "john-dune": {
+     "does": "counts his winnings",
+     "since": "sat in the shade",
+     "state": [
+      "dry"
+     ],
+     "wants": "the penny",
+     "keeps": "nothing"
+    },
+    "william": {
+     "does": "rubs his knuckles",
+     "since": "fought for an hour",
+     "state": [
+      "out of breath"
+     ],
+     "wants": "his ten shillings",
+     "keeps": "nothing"
+    }
+   },
+   "past": "The twenty from the Wolds have marched with the prince since the autumn. Half of them are sick by now.",
+   "hears": "men who play for the money that they have just been given"
+  },
+  "camp-morning": {
+   "day": "1367-07-30",
+   "hours": [
+    4.3,
+    8.5
+   ],
+   "called": "at first light, after the horn has gone once",
+   "place": "by the straw where they have slept",
+   "weather": "warm already, no wind",
+   "before": "The company is getting ready to march. Adam lies where he lay down.",
+   "who": {
+    "adam": {
+     "does": "feels about in the straw with one hand",
+     "since": "did not sleep, talked in the night",
+     "state": [
+      "feverish"
+     ],
+     "wants": "his other shoe, and something to drink",
+     "keeps": "that he knows how he is"
+    },
+    "william": {
+     "does": "kneels beside him",
+     "since": "woke when the horn went",
+     "state": [
+      "frightened"
+     ],
+     "wants": "him to get up",
+     "keeps": "that everybody else is on his feet already"
+    }
+   },
+   "past": "Nobody in the company who had this has got up again before the third day.",
+   "hears": "men who tie up their bundles and do not look over"
+  },
+  "camp-stephen": {
+   "day": "1367-07-30",
+   "hours": [
+    4.6,
+    10.0
+   ],
+   "called": "while the first of them march off",
+   "place": "at the last house of the village",
+   "weather": "hot",
+   "before": "William has carried his brother as far as he could.",
+   "who": {
+    "stephen": {
+     "does": "has come back along the line",
+     "since": "up since the middle of the night, looked for a cart for six men",
+     "state": [
+      "tired",
+      "practical"
+     ],
+     "wants": "to bring as many home as can walk",
+     "keeps": "that he has left men before"
+    },
+    "john-dune": {
+     "does": "stands with two bundles, one of them William's",
+     "since": "up since the first horn",
+     "state": [
+      "quiet"
+     ],
+     "wants": "to go",
+     "keeps": "that he is glad it is not him"
+    },
+    "william": {
+     "does": "sits on the ground beside Adam",
+     "since": "carried him the length of the street",
+     "state": [
+      "worn out"
+     ],
+     "wants": "a cart",
+     "keeps": "that he has begun to think of the money too"
+    }
+   },
+   "past": "In the town they are leaving a king behind as well, who cannot sit on a horse.",
+   "hears": "Adam, if he can hear it"
+  },
+  "camp-cart": {
+   "day": "1367-07-30",
+   "hours": [
+    4.7,
+    10.0
+   ],
+   "called": "when the horn goes for the second time",
+   "place": "at the last house",
+   "weather": "hot, dust over the road",
+   "before": "William has the purse in his hand.",
+   "who": {
+    "adam": {
+     "does": "lies against the wall with one shoe on",
+     "since": "carried here",
+     "state": [
+      "feverish",
+      "clear for a moment"
+     ],
+     "wants": "to know whether there is a cart",
+     "keeps": "that he has felt the hand at his belt"
+    },
+    "william": {
+     "does": "kneels before him",
+     "since": "carried him, took his purse",
+     "state": [
+      "ashamed"
+     ],
+     "wants": "to be asked something else",
+     "keeps": "the purse"
+    }
+   },
+   "past": "They have never been apart for longer than a week.",
+   "hears": "nobody any more"
   }
  },
  "street": {

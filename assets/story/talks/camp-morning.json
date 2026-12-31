@@ -1,0 +1,39 @@
+{
+ "id": "camp-morning",
+ "arc": "camp",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "He lies beside him."},
+ "with": "adam",
+ "place": "camp",
+ "after": "lie-down",
+ "days": ["1367-07-30", "1367-07-30"],
+ "comes": 6,
+ "stands": {"adam": [[-2.45, -21.6], [-2.2, -20.2]]},
+ "parts": {
+  "start": [
+   {"who": "adam", "say": "Is that rain I can hear?", "shot": "close"},
+   {"who": "william", "say": "No, it's only the horses. They're bringing them up from the river, and the horn's gone once already."},
+   {"wait": 1.2, "who": "adam", "looks": "down", "shot": "hands"},
+   {"who": "adam", "say": "I can only find the one shoe, and I had them both beside me when I lay down."},
+   {"ask": [{"say": "(Put your hand on his forehead.)", "then": "hot"}, {"say": "You've got to get up now, because they're leaving.", "then": "up"}, {"say": "Stay there, and I'll look for it.", "then": "look"}]}
+  ],
+  "hot": [
+   {"wait": 1.4, "who": "william", "shot": "close"},
+   {"who": "adam", "say": "Your hand's nice and cold, Will. Leave it there for a bit, will you?"},
+   {"go": "water"}
+  ],
+  "up": [
+   {"wait": 1.8, "who": "adam", "shot": "wide"},
+   {"who": "adam", "say": "I am getting up. It just takes longer than it did yesterday."},
+   {"go": "water"}
+  ],
+  "look": [
+   {"who": "adam", "say": "It must be under the blanket, or somebody's kicked it away in the dark."},
+   {"go": "water"}
+  ],
+  "water": [
+   {"who": "adam", "say": "And could you get me some water? Take your own bottle to the well, because mine leaks."}
+  ]
+ }
+}

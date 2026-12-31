@@ -10,9 +10,19 @@
  "parts": {
   "start": [
    {"who": "margaret", "say": "Sit down, Will. The lord's court is on the Tuesday after Michaelmas, and you ought to know what they'll ask me there.", "shot": "both"},
+   {"go": "paid", "if": ["debt=paid"]},
    {"who": "margaret", "say": "I owe him two years of rent. That's thirty-six shillings, and he can take the land back for a good deal less."},
    {"who": "margaret", "say": "And it's our turn to find somebody who collects his rent. They call him the grave, and if it's short, he pays the rest himself."},
    {"ask": [{"say": "I thought that was Richard.", "then": "richard"}, {"say": "How much have you got?", "then": "stone"}, {"say": "Can't you say no?", "then": "turn"}]}
+  ],
+  "paid": [
+   {"who": "margaret", "say": "We don't owe him anything any more, and I still wake up and count it. But it's our turn to find somebody who collects his rent."},
+   {"who": "margaret", "say": "They call him the grave, and if it's short, he pays the rest himself. If you do that for him, I want to pay no rent this year."},
+   {"ask": [
+    {"say": "I promise you that you won't have to.", "sets": {"p4": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
+    {"say": "I can't promise that, because the steward decides it.", "sets": {"p4": "refused"}, "then": "no"},
+    {"say": "Let me sleep on it.", "leaves": true}
+   ]}
   ],
   "richard": [
    {"who": "margaret", "say": "He's done it for nine years, but only because the others paid him to take their turn."},
@@ -44,7 +54,7 @@
   "word": [
    {"ask": [
     {"say": "I promise you that they'll be struck off.", "sets": {"p4": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
-    {"say": "I can't promise that. The steward decides it.", "sets": {"p4": "refused"}, "then": "no"},
+    {"say": "I can't promise that, because the steward decides it.", "sets": {"p4": "refused"}, "then": "no"},
     {"say": "What will you tell them about me?", "then": "back"},
     {"say": "Let me sleep on it.", "leaves": true}
    ]}
@@ -53,7 +63,7 @@
    {"who": "margaret", "say": "That you came home, and that you've worked every day since. If I've got your word, I'll tell them that too."},
    {"ask": [
     {"say": "Then you've got it. They'll be struck off.", "sets": {"p4": "made", "voices": "+1"}, "gives": {"tally": 1}, "then": "yes"},
-    {"say": "I can't promise that. The steward decides it.", "sets": {"p4": "refused"}, "then": "no"}
+    {"say": "I can't promise that, because the steward decides it.", "sets": {"p4": "refused"}, "then": "no"}
    ]}
   ],
   "yes": [

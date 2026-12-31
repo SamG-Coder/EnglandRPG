@@ -68,7 +68,7 @@
   {"id": "refused-magota", "who": ["magota"], "if": ["p7=refused"], "after": ["court"], "days": ["1368-10-03", "1368-10-14"],
    "say": "I could have spoken for your mother on Tuesday, and I didn't. I'm not proud of it, but you know why."},
   {"id": "slip-henry", "who": ["henry-rogerson"], "if": ["p1=made"], "after": ["court"], "days": ["1368-10-03", "1368-10-14"],
-   "say": "Did he notice what I said about the woman who reaps for me? I couldn't look at him after that."},
+   "say": "Did Master Gilbert look up when I talked about the woman who reaps for me? I didn't dare to look at him."},
   {"id": "pay-anybody", "who": [], "if": ["tallies=taken"], "days": ["1368-10-04", "1368-10-14"],
    "ask": "Will you have the rent at Martinmas?", "say": "We've always had it. Richard never had to ask us twice, and you won't have to either."},
   {"id": "ask-like", "who": ["alan"], "if": ["tallies=taken"], "days": ["1368-10-04", "1368-10-14"],

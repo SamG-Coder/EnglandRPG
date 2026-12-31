@@ -1,0 +1,39 @@
+{
+ "id": "camp-after",
+ "arc": "camp",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "camp-lesson", "why": "They have just put the blades down."},
+ "with": "adam",
+ "others": ["stephen", "john-dune"],
+ "place": "camp",
+ "after": "adam-bout",
+ "days": ["1367-07-29", "1367-07-29"],
+ "comes": 9,
+ "stands": {"adam": [[0.2, 3.4], [0, 0.6]], "stephen": [[-2.8, 1.2], [0, 2]], "john-dune": [[-2.9, 2.8], [0, 2]]},
+ "parts": {
+  "start": [
+   {"who": "adam", "say": "That was better! You got me that time, because I thought that you were going to drop the point again.", "to": "william", "if": ["adam-bout=won"], "shot": "both"},
+   {"who": "adam", "say": "You let the point drop again. But you kept me at it for longer than yesterday, and I'm the one who's sitting down.", "to": "william", "if": ["adam-bout!=won"], "shot": "both"},
+   {"who": "stephen", "say": "I had a penny on the tall one. Which of them won that?", "to": "john-dune"},
+   {"who": "john-dune", "say": "You had a penny on him last night, and you still haven't paid me for that one.", "to": "stephen"},
+   {"ask": [{"say": "Are you all right, Adam? You're shivering, in all this heat.", "then": "cold"}, {"say": "Let's do that once more, while we can still see.", "then": "again"}, {"say": "I'm going to get my money.", "then": "money"}]}
+  ],
+  "cold": [
+   {"who": "adam", "say": "It's only the sun, and I didn't feel like eating today.", "to": "william"},
+   {"go": "end"}
+  ],
+  "again": [
+   {"wait": 0.9, "who": "adam", "shot": "close"},
+   {"who": "adam", "say": "Tomorrow. I don't know what's wrong with my legs tonight.", "to": "william"},
+   {"go": "end"}
+  ],
+  "money": [
+   {"who": "adam", "say": "Then count it in front of him. He gave me my ten shillings in pennies, and it took him half the evening.", "to": "william"},
+   {"go": "end"}
+  ],
+  "end": [
+   {"who": "stephen", "say": "And then get some sleep, the two of you. We march as soon as it's light, and it's a long way back to Bordeaux.", "to": "william"}
+  ]
+ }
+}
