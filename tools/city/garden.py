@@ -6,6 +6,7 @@ a few shapes, and none has more corners than it needs from there."""
 import numpy as np
 
 import front
+import harvest
 import house
 import kit
 import roof
@@ -305,29 +306,11 @@ def furrow(rng, last=0):
 def stook(rng, pairs=4):
     """Sheaves of wheat that lean against one another in two rows and dry."""
     mesh = kit.Mesh()
-    straw = np.array([.470, .362, .172])*rng.uniform(.90, 1.08)
-    for k in range(2*pairs):
-        side = 1. if k % 2 else -1.
-        foot = np.array([(k//2-.5*(pairs-1))*.42+rng.normal(0., .04), side*rng.uniform(.36, .46), -.03])
-        top = np.array([foot[0]+rng.normal(0., .05), side*.05, rng.uniform(1.10, 1.26)])
-        axis = unit(top-foot)
-        u = unit(np.cross(axis, [1., .1, 0.]))
-        v = np.cross(axis, u)
-        n = 88
-        a = 2.399963*np.arange(n)+rng.normal(0., .2, n)
-        s = np.linspace(0., 1., 4)
-        long = np.linalg.norm(top-foot)*rng.uniform(.9, 1.12, n)
-        # tied a little above its middle, and wide at both ends
-        r = np.array([.17, .115, .085, .175])*rng.uniform(.75, 1.1, (n, 1))
-        out = np.cos(a)[:, None]*u+np.sin(a)[:, None]*v
-        q = foot+axis*(long[:, None]*s)[..., None]+out[:, None]*r[..., None]
-        across = np.cross(axis, out)
-        wide = np.array([.011, .010, .009, .019])[None, :, None]*across[:, None]
-        q = np.stack([q-wide, q+wide], 2)
-        tone = straw*np.exp(rng.normal(0., .20, (n, 1)))[:, None, None]*np.array([.80, .92, 1.0, 1.16])[None, :, None, None]
-        # No straw is lighter than this.
-        tone = tone*np.minimum(1., .62/tone.max(-1, keepdims=True))
-        _grid(mesh, q, tone, 'plain', .8)
+    for _, x, y, turn, size, _ in harvest.rows(rng, 'wheat', pairs, .38):
+        one = harvest.plain(rng, 'wheat', rng.uniform(.13, .26))
+        v, _ = one.arrays()
+        v[:, :3] *= size
+        mesh.join(one.placed((x, y, -.01), (np.cos(turn), np.sin(turn))))
     return mesh
 
 
