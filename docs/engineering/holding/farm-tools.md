@@ -51,7 +51,7 @@ The armful of hay is a lumpy shape with bunches of stems in its hollows. Loose s
 
 ## Sheaves, stooks and standing corn
 
-[harvest.py](../../../tools/way/harvest.py) makes everything of corn that stands in the fields, and [outland.py](../../../tools/way/outland.py) says where it goes. The sheaf in people's hands comes from the same maker, with fewer and thicker stalks. The colours lie in the corners of these meshes, so they need no map.
+[harvest.py](../../../tools/city/harvest.py) makes everything of corn that stands in the fields, and [outland.py](../../../tools/way/outland.py) says where it goes. The sheaf in people's hands comes from the same maker, with fewer and thicker stalks. The colours lie in the corners of these meshes, so they need no map.
 
 | Thing | Forms | Triangles each | Copies |
 |---|---:|---:|---:|
@@ -67,6 +67,8 @@ The armful of hay is a lumpy shape with bunches of stems in its hollows. Loose s
 - Each stook is put together from its sheaves, and no two are alike. The sheaves differ in size by a tenth and are turned a little against each other.
 - The corn stands on squares that go on in each other when they are turned. The breeze moves whatever has one of the names in [meadow.rs](../../../src/accel/meadow.rs). The corn goes by one of them, "Fields | Dale slope", with numbers from 40 on.
 - Nobody walks into the corn or through the rick. Both have walls.
+- The fields below the castle have sheaves of oats from the same maker, three forms of 48,900 triangles, six to a stook. York gets plainer ones of about 10,000, because one sees them only from some way off.
+- At 2560 × 1440 with DLSS Quality the rick, its heap and the ladder together cost 0.3 ms on the graphics card from the lane, 0.6 ms from 11 m and 2 ms from 3 m, where they fill the picture. A rick of pieces of wall with nothing inside cost just as much, so it is the straw in view that counts and not what lies behind it.
 
 ## Wood, iron and cloth
 

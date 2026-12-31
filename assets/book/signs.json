@@ -47,5 +47,10 @@
  "rake": "fork",
  "tither": "sheaf",
  "reaper": "sickle",
- "binder": "sheaf"
+ "binder": "sheaf",
+ "swathe": "sickle",
+ "rakings": "fork",
+ "sheaves": "sheaf",
+ "tithe-sheaves": "sheaf",
+ "tithe-floor": "broom"
 }
