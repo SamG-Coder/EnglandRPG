@@ -1,6 +1,6 @@
 [
   { "name": "whetstone", "file": "fixtures/life/whetstone.bin", "copies": 2 },
-  { "name": "sickle", "file": "fixtures/life/sickle.bin", "copies": 10 },
+  { "name": "sickle", "file": "fixtures/life/sickle.bin", "copies": 18 },
   { "name": "hatchet", "file": "fixtures/life/hatchet.bin", "copies": 2 },
   { "name": "torch-new", "file": "fixtures/life/torch-new.bin", "copies": 2 },
   { "name": "torch", "file": "fixtures/life/torch.bin", "copies": 4, "glows": "other" },

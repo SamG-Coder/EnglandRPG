@@ -130,7 +130,7 @@
   {"place": "yard", "who": "man", "does": ["fork", "rake", "pitch"]},
   {"place": "yard", "who": "child", "does": ["sweep"]},
   {"place": "hall", "who": "woman", "does": ["sweep", "sweep"]},
-  {"place": "strips", "who": "anybody", "does": ["reap", "reap", "rake"]},
+  {"place": "strips", "who": "anybody", "does": ["reap"]},
   {"place": "stubble", "who": "anybody", "does": ["rake"]},
   {"place": "rick", "who": "anybody", "does": ["pitch", "pitch", "rake"]},
   {"place": "corn-stack", "who": "anybody", "does": ["pitch", "rake"]},
