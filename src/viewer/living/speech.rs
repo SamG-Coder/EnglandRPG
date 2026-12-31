@@ -1024,6 +1024,8 @@ impl Speech {
         // has to answer somebody.
         let parish = &now.parish;
         let bound = parish.asked.is_some() || parish.is_held() || parish.led.is_some();
+        // What comes of a bout that they have agreed on comes after it.
+        let bound = bound || parish.story.bout.is_some();
         let calm = now.at_peace() && !parish.is_accused() && !bound && now.passage.is_none();
         let free = calm && now.parish.mounted.is_none();
         let mut sent = vec![];

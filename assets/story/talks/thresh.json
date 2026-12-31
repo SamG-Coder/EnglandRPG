@@ -1,0 +1,39 @@
+{
+ "id": "thresh",
+ "arc": "work",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "Alan and Robert have been threshing for him since Monday, and everybody hears the flails."},
+ "with": "thomas",
+ "days": ["1368-09-13", "1368-09-15"],
+ "hours": [6, 15],
+ "comes": 7,
+ "stands": {"thomas": [[-55.4, 122.6], [-60, 118]]},
+ "parts": {
+  "start": [
+   {"who": "thomas", "say": "William, pardon me for stopping you, but could you give me a day's work?", "shot": "both"},
+   {"who": "thomas", "say": "My wage for the whole year is in that barn. It's sixteen sacks of wheat, and four of them are still on the straw.", "hand": "open"},
+   {"who": "thomas", "say": "The prior's bailiff comes for the tithe after Michaelmas, and whatever isn't in sacks by then goes on his cart."},
+   {"ask": [{"say": "Can't you ask him for it?", "then": "bailiff"}, {"say": "What do you pay?", "then": "pay"}, {"say": "Who else is threshing in there?", "then": "others"}]}
+  ],
+  "bailiff": [
+   {"who": "thomas", "say": "I did that last year, and he was very polite about it. I got my corn at Easter, and until then I ate what people brought me."},
+   {"go": "day"}
+  ],
+  "pay": [
+   {"who": "thomas", "say": "Twopence, and you eat at my table, though I ought to tell you that I cook it myself."},
+   {"go": "day"}
+  ],
+  "others": [
+   {"who": "thomas", "say": "Alan and Robert Perysman. They've done twelve sacks since Monday, and it's slow with only two."},
+   {"go": "day"}
+  ],
+  "day": [
+   {"who": "thomas", "say": "With a third man it would be done by this evening. The flails are inside, and I've told Philip to let you in."},
+   {"ask": [{"say": "Then I'll start now, before it gets hot in there.", "then": "now"}, {"say": "I can't today, Sir Thomas.", "leaves": true}]}
+  ],
+  "now": [
+   {"who": "thomas", "say": "Thank you. And empty your shoes before you go home tonight, because Philip looks for corn in them.", "shot": "over"}
+  ]
+ }
+}

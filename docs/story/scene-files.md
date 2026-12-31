@@ -41,6 +41,14 @@ Talks and acts have their names in common. Once he has had a talk or done an act
 
 Each of them goes there in time and looks at the second point. Whoever is asleep, dead or on the road does not.
 
+## What is open to him
+
+```json
+"opens": [ { "what": "barn", "after": ["thresh"], "days": ["1368-09-13", "1368-09-15"] } ]
+```
+
+The lord's men let him into the barn as long as that holds.
+
 ## What he does
 
 ```json

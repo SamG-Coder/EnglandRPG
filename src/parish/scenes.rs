@@ -57,6 +57,9 @@ pub struct Scene {
     missed: Option<Missed>,
     #[serde(default)]
     stands: Vec<Stands>,
+    /// What is open to him that is shut otherwise.
+    #[serde(default)]
+    opens: Vec<Opens>,
     #[serde(default)]
     acts: Vec<Does>,
     #[serde(default)]
@@ -96,6 +99,22 @@ struct Stands {
     when: When,
     #[serde(flatten)]
     rest: Rest,
+}
+
+#[derive(Debug, Deserialize)]
+struct Opens {
+    what: Shuts,
+    #[serde(flatten)]
+    when: When,
+    #[serde(flatten)]
+    rest: Rest,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Shuts {
+    /// The lord's barn, which two of his men guard.
+    Barn,
 }
 
 /// Something that he does with his own hands.
@@ -229,6 +248,7 @@ impl When {
 impl Scene {
     fn strange(&self) -> impl Iterator<Item = &String> {
         let rest = (self.stands.iter().map(|it| &it.rest))
+            .chain(self.opens.iter().map(|it| &it.rest))
             .chain(self.acts.iter().map(|it| &it.rest))
             .chain(self.props.iter().map(|it| &it.rest))
             .chain(self.news.iter().map(|it| &it.rest));
@@ -299,6 +319,12 @@ impl Parish {
         let all = all.flat_map(|it| &it.who);
         all.map(|(who, at)| (who.as_str(), at.map(Vec2::from)))
             .collect()
+    }
+
+    /// The lord's men have been told to let him into the barn.
+    pub(super) fn may_enter_the_barn(&self) -> bool {
+        let mut all = self.scenes().flat_map(|it| &it.opens);
+        all.any(|it| matches!(it.what, Shuts::Barn) && it.when.holds(self))
     }
 
     /// What he could do of it in this place now.

@@ -444,7 +444,8 @@ impl Parish {
     /// He stands with his cart at the far end of his road and has time for a
     /// word.
     pub fn waits_with_his_cart(&self, who: &str) -> bool {
-        let stands = |it: &Haul| it.leg > 0 && !it.goes && it.gone == 0. && it.place() == self.place;
+        let stands =
+            |it: &Haul| it.leg > 0 && !it.goes && it.gone == 0. && it.place() == self.place;
         self.driven_by(who).is_some_and(stands)
     }
 

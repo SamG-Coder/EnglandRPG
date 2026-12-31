@@ -1,0 +1,60 @@
+{
+ "id": "market-palmer",
+ "arc": "market",
+ "basis": "C",
+ "kind": "story",
+ "called": "A farmer",
+ "with": "william-palmer",
+ "others": ["agnes"],
+ "if": ["wool!=taken"],
+ "days": ["1368-09-16", "1368-09-16"],
+ "comes": 7,
+ "stands": {"william-palmer": [[-223.4, -352.6], [-220.8, -354.2]], "agnes": [[-220.8, -354.2], [-223.4, -352.6]]},
+ "parts": {
+  "start": [
+   {"who": "william-palmer", "say": "That's her, that's my girl over there with the basket!", "shot": "wide"},
+   {"who": "agnes", "say": "I don't know this man, and I'm here from Settrington with my cousin.", "to": "william-palmer", "about": "william"},
+   {"who": "william-palmer", "say": "She's from Fimber, and she's hired to me until Martinmas. Two acres of my barley are on the ground because she ran off.", "to": "william", "hand": "open"},
+   {"who": "william-palmer", "say": "I've looked for her at Malton, at Driffield and at Kilham, and here she is buying shoes.", "to": "william"},
+   {"who": "william-palmer", "say": "I only want what's fair, so I'm asking you in front of everybody. Is she your cousin?", "to": "william", "shot": "close"},
+   {"ask": [
+    {"say": "That's right, she's my cousin.", "sets": {"market": "lied"}, "then": "lied"},
+    {"say": "(Stand in front of her.)", "sets": {"market": "stood"}, "then": "stood"},
+    {"say": "No, she isn't. She sleeps in the north row at Wharram.", "sets": {"market": "told"}, "then": "told"}
+   ]}
+  ],
+  "lied": [
+   {"who": "william-palmer", "say": "Then you'll have no trouble telling me what her father's called.", "to": "william"},
+   {"wait": 1.2, "who": "william", "shot": "close"},
+   {"who": "agnes", "say": "John.", "to": "william-palmer"},
+   {"who": "william-palmer", "say": "They're all called John! I'll go to Settrington and ask for the two of you there, and then we'll see.", "to": "william"}
+  ],
+  "stood": [
+   {"who": "william-palmer", "say": "I've got no quarrel with you. But she's coming home with me.", "to": "william"},
+   {"ask": [
+    {"say": "(Stay where you are.)", "fight": {"who": "william-palmer", "id": "palmer", "with": "fists"}, "then": "blow"},
+    {"say": "What was all that barley worth to you, if she'd stayed?", "then": "barley"}
+   ]}
+  ],
+  "barley": [
+   {"who": "william-palmer", "say": "Two shillings. If you've got one of them on you I'd take that, and go home and see what the rain has left me.", "to": "william"},
+   {"ask": [
+    {"say": "(Give him a shilling.)", "pence": -12, "sets": {"market": "paid", "shilling": "gone"}, "then": "paid"},
+    {"say": "You're not getting a penny from me.", "fight": {"who": "william-palmer", "id": "palmer", "with": "fists"}, "then": "blow"}
+   ]}
+  ],
+  "blow": [
+   {"who": "william-palmer", "say": "I've asked you twice now, in front of all these people.", "to": "william", "shot": "close"}
+  ],
+  "paid": [
+   {"who": "william-palmer", "say": "That's for the barley. She still owes me her work until Martinmas, and I'll say so to anybody who asks.", "to": "william"},
+   {"who": "agnes", "say": "I'll pay you back for that, Will. It won't be soon.", "to": "william"}
+  ],
+  "told": [
+   {"wait": 1.4, "who": "agnes", "shot": "close"},
+   {"who": "william-palmer", "say": "At Wharram, in the north row. Then I needn't look any further, and I thank you for it.", "to": "william"},
+   {"who": "william-palmer", "say": "I'll fetch her after Michaelmas, with two neighbours, so that nobody can say I dragged her off.", "to": "william"},
+   {"who": "agnes", "say": "You could have said that you didn't know me.", "to": "william", "shot": "close"}
+  ]
+ }
+}

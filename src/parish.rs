@@ -391,6 +391,7 @@ impl Parish {
         self.carts(before);
         self.wither(seconds);
         self.serves_on();
+        self.minds_the_sword();
         self.hauls_on();
         if seconds > UNSEEN {
             // He has washed.

@@ -136,6 +136,8 @@ def miles(place):
 
 def in_two_places(found):
     rows = DB.execute("select p.person, e.* from present p join events e on e.id=p.event order by p.person, e.date").fetchall()
+    # A scene that says by what means they come from so far on the same day.
+    drives = {s["id"]: s["by"]["miles"] for s in lines.read(lines.STORY / "arc.json")["scenes"] if "by" in s}
     last = {}
     for row in rows:
         before = last.get(row["person"])
@@ -143,7 +145,7 @@ def in_two_places(found):
         if not before or before["date"] != row["date"] or before["place"] == row["place"] or before["id"].split(".")[-1] == row["id"].split(".")[-1]:
             continue
         far = [miles(r["place"]) for r in (before, row)]
-        if None in far and set(far) != {None} or None not in far and abs(far[0] - far[1]) > 20:
+        if None in far and set(far) != {None} or None not in far and abs(far[0] - far[1]) > max(20, drives.get(row["id"], 0)):
             found.add("two places on one day", f"scene.{row['id']}.what" if "." not in row["id"] else f"begin.{row['id']}.what", f"{row['person']} is at {before['place']} and at {row['place']} on {row['date']}")
     for row in DB.execute("select * from moments where day is not null and street=0").fetchall():
         for who in json.loads(row["who"]):
@@ -294,7 +296,7 @@ def moments(found):
 
 # Whether it fits the time.
 
-SUM = re.compile(rf"\b(?:(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
+SUM = re.compile(rf"\b(?:(?P<shillings>one|two|three|four|five|six|seven|eight) and (?P<over>two|four|six|eight|ten)pence|(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
 
 
 #: Words that stand beside many sums and say nothing about what is paid for.
@@ -302,6 +304,8 @@ GENERAL = set("man men day days year company food house village lord people work
 
 
 def farthings(m):
+    if m["shillings"]:
+        return 48 * NUMBERS[m["shillings"].lower()] + 4 * NUMBERS[m["over"].lower()]
     if m["joined"]:
         n = 0.5 if m["joined"].lower() == "half" else NUMBERS[m["joined"].lower()]
         return n * 4

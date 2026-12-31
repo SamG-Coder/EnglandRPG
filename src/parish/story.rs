@@ -521,6 +521,32 @@ impl Parish {
             && self.can_give(&choice.gives)
     }
 
+    /// The sword from Spain is a choice of the story. He makes it when he sells
+    /// it or has it put right.
+    pub(super) fn minds_the_sword(&mut self) {
+        const SWORD: &str = "castile";
+        /// How worn it is at the most when the smith has seen to it.
+        const RIGHT: f32 = 0.3;
+        let sold = |it: &Self| {
+            let has = |things: &[super::Thing]| things.iter().any(|it| it.kind == SWORD);
+            let others = it.chests.iter().filter(|(who, _)| *who != "margaret");
+            others.into_iter().any(|(_, chest)| has(&chest.things))
+        };
+        let own = self.man.things().find(|(_, it)| it.kind == SWORD);
+        let own = own.map(|(_, it)| it.worn);
+        let now = match own {
+            Some(worn) if worn <= RIGHT => Some("kept"),
+            Some(_) => None,
+            None if sold(self) => Some("sold"),
+            // It lies somewhere, or somebody keeps it for him.
+            None => return,
+        };
+        match now {
+            Some(now) => self.story.flags.insert("sword".into(), now.into()),
+            None => self.story.flags.remove("sword"),
+        };
+    }
+
     pub fn has_had(&mut self, talk: &str) {
         self.story.left.remove(talk);
         self.story.had.insert(talk.to_owned(), self.now);
