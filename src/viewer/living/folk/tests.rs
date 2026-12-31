@@ -374,6 +374,7 @@ fn a_night_in_the_dark_finds_everybody_in_his_bed() {
         stage.living.passage = Some(Passage {
             seconds: hours * 3600.,
             asleep: false,
+            days: false,
             age: 0.,
             line: "",
         });

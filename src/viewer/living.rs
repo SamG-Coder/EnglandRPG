@@ -13,7 +13,7 @@ use crate::{
     legend::{self, compass::Sign},
     menu,
     motion::Pose,
-    parish::{self, Fell, Kinds, Lock, Parish, Place},
+    parish::{self, Fell, Kinds, Lock, MORNING, Parish, Place},
     people::{Frame, Rigid},
     sound::{Strike, Swish},
 };
@@ -45,6 +45,7 @@ mod pack;
 mod rest;
 pub(super) mod review;
 mod road;
+mod scenes;
 mod service;
 mod sight;
 mod skills;
@@ -76,6 +77,8 @@ const AWAY: f32 = 25.;
 /// which the time in between has gone by.
 const FADE: f32 = 0.8;
 const DARK: f32 = 2.2;
+/// The same after days that have gone by, so that he can read what came of them.
+const LONG: f32 = 5.;
 const JUMP: f32 = FADE + 0.3;
 /// Seconds until the first picture is light, and in which it comes out of the
 /// dark. In the dark before that the pictures become clear, and his eyes get
@@ -93,8 +96,6 @@ const WARDEN: [Vec2; 2] = [Vec2::new(-41., 26.), Vec2::new(-0.8, 0.6)];
 const ROADSIDE: [Vec2; 2] = [Vec2::new(11., 20.), Vec2::new(-0.9, -0.44)];
 /// Where they carry him in York.
 const INN: &str = "inn-hall";
-/// He gets up at this hour.
-const MORNING: f64 = 5.;
 /// Seconds until the game is saved again when that has not worked.
 const TRIES: f32 = 60.;
 
@@ -115,13 +116,20 @@ pub(super) struct Offer {
 struct Passage {
     seconds: f64,
     asleep: bool,
+    /// He spends them in the village, one after the other.
+    days: bool,
     age: f32,
     line: &'static str,
 }
 
 impl Passage {
+    /// Seconds until the picture is light again.
+    fn lasts(self) -> f32 {
+        2. * FADE + if self.days { LONG } else { DARK }
+    }
+
     fn dark(self) -> f32 {
-        let end = 2. * FADE + DARK;
+        let end = self.lasts();
         (self.age / FADE).min((end - self.age) / FADE).clamp(0., 1.)
     }
 }
@@ -183,6 +191,18 @@ impl Now<'_> {
         self.passage.get_or_insert(Passage {
             seconds,
             asleep,
+            days: false,
+            age: 0.,
+            line: "",
+        });
+    }
+
+    /// So many days go by at once, as he would spend them (`Parish::spends`).
+    pub fn let_days_pass(&mut self, until: parish::Moment) {
+        self.passage.get_or_insert(Passage {
+            seconds: until.since(self.parish.now),
+            asleep: true,
+            days: true,
             age: 0.,
             line: "",
         });
@@ -430,6 +450,7 @@ systems! {
     toil: toil::Toil, VILLAGE;
     gossip: gossip::Gossip, Works::Anywhere;
     favours: favours::Favours, VILLAGE;
+    scenes: scenes::Scenes, Works::Anywhere;
 }
 
 pub(super) struct Living {
@@ -780,6 +801,7 @@ impl Living {
         let pace = PACE * haste;
         let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
+        let mut spent = None;
         self.passed = pace * f64::from(dt);
         if let Some(it) = &mut self.passage {
             let before = it.age;
@@ -790,6 +812,9 @@ impl Living {
             if (before..it.age).contains(&JUMP) {
                 (self.passed, asleep) = (it.seconds, it.asleep);
                 let then = self.parish.now.after(it.seconds);
+                if it.days {
+                    spent = Some(self.parish.spends(then));
+                }
                 let mut line = format!(
                     "{}. {}.",
                     then.day_name(),
@@ -799,10 +824,13 @@ impl Living {
                 if it.asleep && days > 0 && it.seconds > f64::from(days) * parish::DAY {
                     line = format!("{days} days on the road. {line}");
                 }
+                if let Some(spent) = &spent {
+                    line = format!("{} {}.", spent.told(), then.day_name());
+                }
                 it.line = legend::kept(line);
                 self.jumped = true;
             }
-            if it.age > 2. * FADE + DARK {
+            if it.age > it.lasts() {
                 self.passage = None;
             }
         }
@@ -812,7 +840,9 @@ impl Living {
         if self.parish.open.is_empty() {
             self.knows_the_places();
         }
-        self.parish.pass(self.passed, asleep);
+        if spent.is_none() {
+            self.parish.pass(self.passed, asleep);
+        }
         self.dawned |= dawn.since(self.parish.now) <= 0.;
         left
     }
@@ -835,7 +865,8 @@ impl Living {
 
     /// He does nothing until the picture is light again.
     pub fn still(&self) -> bool {
-        self.passage.is_some_and(|it| it.age < FADE + DARK) || self.ways.dark() >= 1.
+        let still = |it: Passage| it.age < it.lasts() - FADE;
+        self.passage.is_some_and(still) || self.ways.dark() >= 1.
     }
 
     /// Time goes by in the dark, and then it is quiet too.
@@ -853,7 +884,7 @@ impl Living {
             Place::Wharram => Mood::Village,
             Place::York => Mood::Town,
             Place::Way | Place::Galtres | Place::Border => Mood::Road,
-            Place::Vale | Place::Wear | Place::Tweed => Mood::Road,
+            Place::Vale | Place::Wear | Place::Tweed | Place::Camp => Mood::Road,
             Place::Drumochter | Place::Urquhart => Mood::Highlands,
             Place::Tay | Place::Mounth | Place::Ness => Mood::Highlands,
         }
@@ -920,7 +951,7 @@ impl Living {
         if now.parish.is_held() {
             return Ok(Self::takes(k));
         }
-        if k == K::KeyT && self.systems.horses.dozes(&mut now) {
+        if k == K::KeyT && (self.systems.rest.longer(&now) || self.systems.horses.dozes(&mut now)) {
             return Ok(true);
         }
         if let Some(why) = pack::full(now.parish).filter(|_| matches!(k, K::KeyL | K::KeyT)) {
@@ -1080,6 +1111,12 @@ impl Living {
         }
         if self.systems.horses.is_asleep() {
             self.sleeps_on_the_way();
+        }
+        if self.ways.trip.is_none()
+            && let Some(id) = self.parish.story.begins.take()
+            && let Some(next) = self.parish.begins_again(&self.kinds, &id)
+        {
+            self.ways.wake(next);
         }
         if self.passage.is_none() && self.cue.is_none() {
             self.cue = self.trouble.take().map(|line| (line, SAID));
@@ -1590,6 +1627,7 @@ mod tests {
             it.passage = Some(Passage {
                 seconds: 3600.,
                 asleep: false,
+                days: false,
                 age: 0.,
                 line: "",
             });

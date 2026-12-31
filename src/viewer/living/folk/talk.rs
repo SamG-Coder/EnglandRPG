@@ -111,6 +111,7 @@ impl Village {
             return;
         }
         let subjects = self.subjects(i, now);
+        let (new, open) = self.news(i, now);
         let man = &mut self.all[i];
         if man.said[0] != man.place {
             man.said = [man.place, 0];
@@ -134,16 +135,33 @@ impl Village {
             }
         }
         let mut said = said.into_iter();
-        let Some((_, first)) = said.next() else {
+        // What the story has made news of comes first, and goes out of the way
+        // of the weather.
+        let Some(first) = new.or_else(|| said.next().map(|(_, first)| first)) else {
             return;
         };
-        let asks = said.filter_map(|(ask, line)| Some([ask?, line])).collect();
+        let asks = said.filter_map(|(ask, line)| Some([ask?, line]));
+        let asks = open.into_iter().chain(asks).take(ASKED).collect();
         let talk = Talk::small(&who, first, asks, words::ends());
         *now.opens = Some(speech::Opens {
             talk: Arc::new(talk),
             small: true,
             seated: false,
         });
+    }
+
+    /// What he says of the story by himself, once, and what one can ask him
+    /// about it with the answer.
+    fn news(&self, i: usize, now: &mut Now) -> (Option<String>, Vec<[String; 2]>) {
+        let who = self.all[i].who.as_str();
+        let first = now.parish.news_from(who);
+        let open = now.parish.news_for(who);
+        for it in first.iter().chain(open.iter().take(ASKED)) {
+            now.parish.tells_news(it);
+        }
+        let asks = open.into_iter().take(ASKED);
+        let asks = asks.filter_map(|it| Some([it.ask.clone()?, it.say.clone()]));
+        (first.map(|it| it.say.clone()), asks.collect())
     }
 
     /// The player stands in his only way. He says so and waits for a moment.

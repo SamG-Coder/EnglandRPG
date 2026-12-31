@@ -148,7 +148,11 @@ impl Parish {
         let by = by.min(self.debts[i].sum);
         self.debts[i].sum -= by;
         if self.debts[i].sum == 0 {
-            self.debts.remove(i);
+            let debt = self.debts.remove(i);
+            // The court has nothing to say about it any more.
+            if debt.who == MOTHER {
+                self.story.flags.insert("debt".into(), "paid".into());
+            }
         }
         by
     }

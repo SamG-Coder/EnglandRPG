@@ -16,7 +16,7 @@ use errands::ERRAND;
 use eyes::Eyes;
 use glam::Vec2;
 use manners::Swing;
-use std::{iter, sync::Arc};
+use std::{collections::BTreeSet, iter, sync::Arc};
 
 mod bodies;
 mod doors;
@@ -177,6 +177,9 @@ struct Village {
     /// The beds and benches that this place has for them.
     seats: Vec<crate::people::Seat>,
     words: Words,
+    /// Whom the story needs here now, and seconds since that was looked up.
+    needed: BTreeSet<String>,
+    asked: f32,
 }
 
 #[derive(Default)]
@@ -403,6 +406,8 @@ impl Village {
             gone: vec![],
             seats: vec![],
             words: Words::default(),
+            needed: BTreeSet::new(),
+            asked: f32::MAX,
         })
     }
 

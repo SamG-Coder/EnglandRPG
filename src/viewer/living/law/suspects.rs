@@ -143,7 +143,7 @@ impl Law {
             return;
         };
         let draws = now.parish.man.drawn && !self.suspects.bare;
-        let strikes = !done(&now.parish.fight.news).is_empty();
+        let strikes = !done(&now.parish.fight.news, now.parish.story.agreed()).is_empty();
         self.suspects.bare &= now.parish.man.drawn;
         if draws || strikes || now.fights() {
             self.lines.clear();

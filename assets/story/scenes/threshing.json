@@ -17,6 +17,9 @@
   {"place": "wharram", "days": ["1368-09-13", "1368-09-15"], "hours": [6.5, 18.0], "before": ["flail"],
    "who": {"alan": [[-49.2, 125.8], [-47.2, 125.4]], "robert-perysman": [[-45.4, 125.2], [-47.4, 125.6]]}}
  ],
+ "opens": [
+  {"what": "barn", "after": ["thresh"], "days": ["1368-09-13", "1368-09-15"]}
+ ],
  "acts": [
   {"id": "flail", "place": "wharram", "at": [-47.4, 124], "high": 1.0, "reach": 2.0,
    "after": ["thresh"], "days": ["1368-09-13", "1368-09-15"], "hours": [6, 15],

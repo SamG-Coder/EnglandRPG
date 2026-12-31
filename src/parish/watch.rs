@@ -79,6 +79,9 @@ impl Parish {
     /// Whether the lord's men let nobody go there: into the barn, and after
     /// dark not even near it.
     pub fn is_shut(&self, at: Vec2) -> bool {
+        if self.may_enter_the_barn() {
+            return false;
+        }
         let far = from_barn(at);
         far <= 0.
             || DOORS.iter().any(|door| door.distance(at) < DOORWAY)

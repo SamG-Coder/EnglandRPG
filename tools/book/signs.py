@@ -326,31 +326,6 @@ def swimmer(d, **_):
 
 # What he owes and what he has
 
-def tally(d, **_):
-    """The two halves of one stick, with the cuts for shillings and pence across both."""
-    for y, shift, cut in ((.60, 0., .20), (.36, .0, .0)):
-        at = lambda u, v: (-.45+u*.90+.0*v, y+v+.12*(u-.5))
-        top = [at(0, .075), at(1, .075)]
-        q = [at(0, .075), at(1., .075), at(1., -.075), at(cut, -.075), at(cut, -.01) if cut else at(0, -.075), at(0, -.01) if cut else at(0, .0)]
-        d.shape('ochre', q, 1., False)
-        for u, w in ((.42, .020), (.50, .020), (.58, .020), (.70, .006), (.75, .006), (.80, .006), (.85, .006)):
-            s = 1 if y > .5 else 1
-            if w > .01:
-                d.shape('umber', [at(u-w, s*.075), at(u, s*.012), at(u+w, s*.075)], 1.5, False, body=False, wide=.9)
-            else:
-                d.line(at(u, s*.075), at(u, s*.02), wide=1.3)
-        d.hatch([at(.05, -.05), at(.95, -.05)], [at(.12, -.045), at(1., -.045)], 5, dark=.45)
-    d.ring(-.385, .562, .016, 'umber', 1.4, wide=.8)
-    d.line((-.385, .562), (-.46, .47), (-.42, .40), (-.40, .325), wide=.9)
-
-
-def purse(d, **_):
-    G.pouch(d, 'leather', herbs=False)
-    for x, y in ((-.36, .06), (-.24, .025), (.33, .03)):
-        d.shape('grey', circle(x, y+.03, .055, .75), 1.1, wide=.9)
-        d.line((x-.03, y+.03), (x+.03, y+.03), wide=.7)
-
-
 def balance(d, load=0., **_):
     """Scales that hang from a hand's ring, level or with one side down."""
     k = .06*load
@@ -981,7 +956,7 @@ def honey(d, **_):
 PICTURES = {
     'anvil': anvil, 'horseshoe': horseshoe, 'bellows': bellows, 'charcoal': basket, 'watch': watch, 'trough': trough, 'sheaf': sheaf, 'plough': plough, 'flail': flail, 'spade': spade,
     'broom': broom, 'fork': fork, 'word': word, 'pail': pail, 'church': church, 'gate': gate, 'stocks': stocks, 'arm': arm, 'fist': fist, 'hand': hand, 'swimmer': swimmer,
-    'tally': tally, 'purse': purse, 'balance': balance, 'chest': chest, 'scrip': scrip, 'arms': arms, 'sack': of(sack, mark='cross'),
+    'balance': balance, 'chest': chest, 'scrip': scrip, 'arms': arms, 'sack': of(sack, mark='cross'),
     'man-hood': head, 'man-coif': of(head, top='coif', coat='grey'), 'man-hat': of(head, top='hat', coat='russet', beard='brown'), 'man-bare': of(head, top='bare', coat='madder'), 'man-beard': of(head, top='bare', coat='grey', beard='brown'),
     'old-man': of(head, top='bald', coat='russet', beard='white', old=True), 'priest': of(head, top='tonsure', coat='waxed'), 'woman': of(head, top='veil', coat='blue', woman=True), 'old-woman': of(head, top='veil', coat='russet', old=True, woman=True),
     'sunrise': of(day_part, which='sunrise'), 'noon': of(day_part, which='noon'), 'sunset': of(day_part, which='sunset'), 'night': moon, 'bell': bell, 'feast': feast, 'bed': bed, 'meal': table, 'promise': knot,

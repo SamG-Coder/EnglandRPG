@@ -1,0 +1,26 @@
+{
+  "id": "try", "arc": "none", "basis": "C, for the tests", "by": "ewen",
+  "name": "The fair",
+  "when": ["1368-09-20", 9.0],
+  "where": { "place": "wharram", "at": [13, 22] },
+  "over": ["fair-end"],
+  "missed": { "sets": { "fair": "missed" }, "says": "The fair is over." },
+  "stands": [
+    { "place": "wharram", "days": ["1368-09-20", "1368-09-20"], "hours": [8, 12], "before": ["fair-end"],
+      "who": { "nicholas": [[13, 22], [13, 30]] } }
+  ],
+  "acts": [
+    { "id": "fair-buys", "place": "wharram", "at": [13, 22], "line": "Buy the loaf", "name": "A loaf",
+      "days": ["1368-09-20", "1368-09-20"], "gives": { "loaf": 2 }, "pence": -1, "sets": { "loaves": "+2" } },
+    { "id": "fair-end", "place": "wharram", "at": [13, 22], "line": "Give it to him", "after": ["fair-buys"],
+      "gives": { "loaf": -2 }, "sets": { "loaves": "-1", "fair": "seen" } }
+  ],
+  "props": [
+    { "object": "loaf", "place": "wharram", "at": [13, 22, 0.8], "after": ["fair-end"] }
+  ],
+  "news": [
+    { "id": "all", "say": "They say there was a fair.", "after": ["fair-end"] },
+    { "id": "his", "who": ["nicholas"], "say": "I saw you at the fair.", "if": ["fair=seen"] },
+    { "id": "asked", "ask": "What did it cost?", "say": "A penny.", "after": ["fair-end"] }
+  ]
+}

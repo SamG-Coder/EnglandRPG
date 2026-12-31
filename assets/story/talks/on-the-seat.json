@@ -6,7 +6,7 @@
  "known": {"by": "carrier", "why": "He sits beside him."},
  "with": "simon-tait",
  "after": "carrier",
- "place": "border",
+ "place": "wear",
  "parts": {
   "start": [
    {"who": "simon-tait", "say": "Do you see that cross up there, on the hill? That's where they took the king of Scots.", "shot": "wide"},

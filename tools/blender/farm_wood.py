@@ -411,6 +411,16 @@ def worn(hands, dirt=0.0, bare=(0.56, 0.53, 0.48), held=(0.92, 0.76, 0.55)):
     return tint, 1 - 0.50 * hands * (1 - dirt)
 
 
+def outward(shells):
+    """All of it turned inside out if the points of its first skin ran round the
+    other way."""
+    if objects.volume(*shells[0]) >= 0:
+        return shells
+    for v, _ in shells:
+        v[:, 4:7] *= -1
+    return [(v, t[:, ::-1]) for v, t in shells]
+
+
 def packed(shells):
     return [hewn.packed(np.asarray(v, dtype=float), t) for v, t in shells]
 

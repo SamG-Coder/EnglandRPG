@@ -1,10 +1,13 @@
 //! What he has decided in the story, and the talks in which he does so. The
 //! talks stand in `assets/story/talks`, one file for each, with the names of
 //! the choices as `assets/story/arc.json` has them.
-use super::{Date, Moment, Parish, Place, Purse, favour::Deal, goals::Kind, money::PENNY};
+use super::{Date, Moment, Parish, Place, favour::Deal, goals::Kind, money::PENNY};
 use crate::people::speech::Gesture;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
 
 /// Whom one plays if nobody has chosen another one.
 pub const PLAYER: &str = "william";
@@ -22,6 +25,45 @@ pub struct Story {
     /// One that somebody has left before its end, and the part in which that
     /// was. It goes on there.
     pub left: BTreeMap<String, String>,
+    /// The scenes that were without him, and what people have told him of all
+    /// that.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub missed: BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub told: BTreeSet<String>,
+    /// They have agreed to go at each other, and do so now.
+    #[serde(skip)]
+    pub bout: Option<Bout>,
+    /// The story goes on at this beginning, in another place and year.
+    #[serde(skip)]
+    pub begins: Option<String>,
+}
+
+impl Story {
+    /// With whom he has agreed on a bout in which nobody is hurt badly.
+    pub fn agreed(&self) -> Option<&str> {
+        let bout = self.bout.as_ref().filter(|it| it.with != With::Swords);
+        bout.map(|it| it.who.as_str())
+    }
+}
+
+/// Two who have agreed to go at each other, and the choice that keeps how it
+/// went: "won", "lost" or "left".
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bout {
+    pub who: String,
+    pub id: String,
+    pub with: With,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum With {
+    Fists,
+    /// Sticks or blades of wood.
+    Wood,
+    Swords,
 }
 
 impl Default for Story {
@@ -31,6 +73,10 @@ impl Default for Story {
             flags: BTreeMap::new(),
             had: BTreeMap::new(),
             left: BTreeMap::new(),
+            missed: BTreeSet::new(),
+            told: BTreeSet::new(),
+            bout: None,
+            begins: None,
         }
     }
 }
@@ -101,6 +147,12 @@ pub struct Choice {
     /// What it brings him, or costs him if it is less than nothing.
     #[serde(default)]
     pub pence: i32,
+    /// Things that he gets, or hands over with a minus.
+    #[serde(default)]
+    pub gives: BTreeMap<String, i32>,
+    /// They go at each other when the talk is over.
+    #[serde(default)]
+    pub fight: Option<Bout>,
     /// The part of the talk that follows. Without one it is over.
     #[serde(default)]
     pub then: Option<String>,
@@ -212,7 +264,7 @@ pub struct Known {
     _why: String,
 }
 
-fn william() -> String {
+pub(super) fn william() -> String {
     PLAYER.into()
 }
 
@@ -222,6 +274,17 @@ pub const START: &str = "start";
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(from = "String")]
 pub struct Day(Date);
+
+impl Day {
+    /// The first midnight of it, and the last one.
+    pub(super) fn starts(&self) -> Moment {
+        Moment::at(self.0, 0.)
+    }
+
+    pub(super) fn ends(&self) -> Moment {
+        Moment::at(self.0, 24.)
+    }
+}
 
 impl From<String> for Day {
     fn from(text: String) -> Self {
@@ -257,6 +320,17 @@ static TALKS: LazyLock<Vec<Talk>> = LazyLock::new(|| {
         "eggs",
         "wax",
         "on-the-seat",
+        "first-bout-after",
+        "market-agnes",
+        "market-home",
+        "market-palmer",
+        "market-road",
+        "market-seat",
+        "market-sell",
+        "market-sheet",
+        "market-wool",
+        "sixteen",
+        "thresh",
     ]
     .map(read)
     .into()
@@ -295,8 +369,8 @@ impl Talk {
     fn is_due(&self, parish: &Parish) -> bool {
         let (story, now) = (&parish.story, parish.now);
         let days = self.days.as_ref().is_none_or(|(first, last)| {
-            let ends = |last: &Day| Moment::at(last.0, 24.).since(now) > 0.;
-            now.since(Moment::at(first.0, 0.)) >= 0. && last.as_ref().is_none_or(ends)
+            let ends = |last: &Day| now < last.ends();
+            first.starts() <= now && last.as_ref().is_none_or(ends)
         });
         let here = self.place.is_none_or(|it| it == parish.place);
         let hour = now.hour();
@@ -431,21 +505,46 @@ impl Parish {
         if let Some(deal) = &choice.deal {
             self.deals(deal);
         }
-        for (flag, value) in &choice.sets {
-            self.story.flags.insert(flag.clone(), value.clone());
-        }
-        let farthings = choice.pence.unsigned_abs() * PENNY;
-        if choice.pence > 0 {
-            self.man.purse.add(Purse::of(farthings));
-        } else if farthings > 0 && !self.man.purse.pay(farthings) {
-            eprintln!("He has not enough for this: {}", choice.say);
+        self.sets(&choice.sets);
+        self.is_paid_or_pays(choice.pence);
+        self.exchanges(&choice.gives);
+        if choice.fight.is_some() {
+            self.story.bout.clone_from(&choice.fight);
         }
     }
 
     /// Whether he can do this now: he has decided so before, and has the money.
     pub fn can_choose(&self, choice: &Choice) -> bool {
         let costs = choice.pence.min(0).unsigned_abs() * PENNY;
-        meets(&choice.needs, &self.story.flags) && self.man.purse.sum() >= costs
+        meets(&choice.needs, &self.story.flags)
+            && self.man.purse.sum() >= costs
+            && self.can_give(&choice.gives)
+    }
+
+    /// The sword from Spain is a choice of the story. He makes it when he sells
+    /// it or has it put right.
+    pub(super) fn minds_the_sword(&mut self) {
+        const SWORD: &str = "castile";
+        /// How worn it is at the most when the smith has seen to it.
+        const RIGHT: f32 = 0.3;
+        let sold = |it: &Self| {
+            let has = |things: &[super::Thing]| things.iter().any(|it| it.kind == SWORD);
+            let others = it.chests.iter().filter(|(who, _)| *who != "margaret");
+            others.into_iter().any(|(_, chest)| has(&chest.things))
+        };
+        let own = self.man.things().find(|(_, it)| it.kind == SWORD);
+        let own = own.map(|(_, it)| it.worn);
+        let now = match own {
+            Some(worn) if worn <= RIGHT => Some("kept"),
+            Some(_) => None,
+            None if sold(self) => Some("sold"),
+            // It lies somewhere, or somebody keeps it for him.
+            None => return,
+        };
+        match now {
+            Some(now) => self.story.flags.insert("sword".into(), now.into()),
+            None => self.story.flags.remove("sword"),
+        };
     }
 
     pub fn has_had(&mut self, talk: &str) {
@@ -491,7 +590,7 @@ mod tests {
         }
         it.story.had.insert("carrier".into(), it.now);
         assert!(!due(&it, "carrier") && !due(&it, "on-the-seat"));
-        it.place = Place::Border;
+        it.place = Place::Wear;
         assert!(due(&it, "on-the-seat"));
         it.now = day("1370-03-01");
         assert!(due(&it, "on-the-seat"));
@@ -527,9 +626,14 @@ mod tests {
                         }
                         Turn::Asks(it) => {
                             // He always has at least one that costs nothing.
-                            let free = |c: &&Choice| c.needs.is_empty() && c.pence >= 0;
+                            let free = |c: &&Choice| {
+                                let gives = c.gives.values().all(|n| *n > 0);
+                                c.needs.is_empty() && c.pence >= 0 && gives
+                            };
                             assert!(it.ask.iter().any(|c| free(&c)), "{}", talk.id);
-                            assert!((2..=5).contains(&it.ask.len()));
+                            // Some of them never stand there together.
+                            let always = it.ask.iter().filter(|c| c.needs.is_empty());
+                            assert!(always.count() <= 5 && (2..=8).contains(&it.ask.len()));
                             for choice in &it.ask {
                                 assert!(choice.say.len() < 90, "{}", choice.say);
                                 choice.then.as_deref().into_iter().for_each(&mut goes);

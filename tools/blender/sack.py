@@ -1,19 +1,23 @@
-"""A full sack of coarse hemp, tied at the neck, for the living village.
+"""Full sacks of coarse hemp, tied at the neck, for the living village.
 
-    blender.exe tools/blender/sack.py fixtures/life
+    blender.exe tools/blender/sack.py [NAME ...] fixtures/life
 
-It stands on the floor with its origin below its middle.
+Each stands on the floor with its origin below its middle. There are four of
+them, so that a row in a barn does not repeat: they are filled to other heights,
+have settled in other ways and lean to other sides.
 
 E: corn went to the mill by the sack, and cloth of hemp was cheaper than linen
 (S. Wrathmell, A History of Wharram Percy, 2012, pp. 333 and 335). R: that a
 sack was of such cloth in plain weave, sewn from one piece with a seam at the
 side and tied with a cord. C: all measures, the folds and the stains.
 """
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent))
 import farm_wood as wood
 import hewn
 import objects
@@ -62,9 +66,29 @@ def weave():
     return hewn.coarse(objects.chart(colour, 0.88 + 0.03 * fine, 0.00042 * high, (pitch, pitch)), (10, 12, 32))
 
 
-def shape():
+@dataclass(frozen=True)
+class Look:
+    """How one of them differs from the first."""
+
+    seed: int = 621
+    #: Its height and its thickness as shares of the first, and how much of its
+    #: thickness is left along Y.
+    high: float = 1.0
+    wide: float = 1.0
+    oval: float = OVAL
+    #: How far its neck has gone to +X and +Y, and the free end above the cord.
+    lean: tuple = (0.012, -0.010)
+    flop: tuple = (0.050, 0.0)
+    #: How much of it hangs over its foot, in metres.
+    sag: float = 0.0
+    tint: tuple = (1.0, 0.97, 0.91)
+    #: Where the cloth is cut from the chart, as shares of it.
+    cut: tuple = (0.0, 0.0)
+
+
+def shape(look):
     """The cloth from the middle of the bottom to the open end above the cord."""
-    rng = np.random.default_rng(621)
+    rng = np.random.default_rng(look.seed)
     z = np.interp(
         np.linspace(0, 1, ROWS), [0, 0.05, 0.16, 0.42, 0.66, 0.80, 0.88, 1.0],
         [0.0, 0.010, 0.060, 0.30, 0.58, NECK - 0.020, NECK + 0.012, HIGH]
@@ -74,6 +98,7 @@ def shape():
     # Softer than the line through those few places.
     for _ in range(6):
         r[1:-1] = 0.25 * r[:-2] + 0.5 * r[1:-1] + 0.25 * r[2:]
+    r = look.wide * r + look.sag * np.exp(-(((z - 0.15) / 0.11) ** 2)) - 0.5 * look.sag * np.exp(-(((z - 0.50) / 0.12) ** 2))
     grid_z, grid_a = np.meshgrid(z, a, indexing="ij")
     r = r[:, None] * np.ones(AROUND)
     phase = rng.uniform(0, TAU, 12)
@@ -90,7 +115,7 @@ def shape():
             (0.42, 4.2, 0.9, 0.0045)
         )
     ):
-        off = (grid_a - middle + np.pi) % TAU - np.pi
+        off = (grid_a - middle - 0.9 * (look.seed - 621) + np.pi) % TAU - np.pi
         line = at + 0.020 * np.sin(1.7 * off + k) + 0.012 * off
         near = np.exp(-((off / wide) ** 4))
         d = (grid_z - line) / 0.013
@@ -117,7 +142,7 @@ def shape():
     )
     r += 0.0165 * free**1.3 * loose
     # Small creases where the cloth is slack.
-    crease = objects.noise(622, ROWS, AROUND, (3.2, 2.2))
+    crease = objects.noise(look.seed + 1, ROWS, AROUND, (3.2, 2.2))
     r += 0.0016 * crease * ease(0.05, 0.12, grid_z) * ease(NECK, 0.62, grid_z)
     # The two corners of the bottom stand out.
     for corner in (0.0, np.pi):
@@ -126,14 +151,17 @@ def shape():
     # The seam is a ridge.
     r[:, 0] += 0.0035 * ease(0.0, 0.03, z) * ease(0.72, 0.66, z)
     x = r * np.cos(grid_a)
-    y = OVAL * r * np.sin(grid_a)
+    y = look.oval * r * np.sin(grid_a)
     up = grid_z + ease(NECK + 0.02, HIGH, grid_z) * (
         0.012 * np.cos(2 * grid_a + phase[8]) + 0.006 * np.cos(5 * grid_a + phase[9]) - 0.008
     ) - 0.016 * free**2 * np.maximum(loose, 0)
     # It leans a little, and so does what stands above the cord.
-    x += 0.012 * ease(0.30, NECK, grid_z) + 0.050 * np.maximum(grid_z - NECK, 0)
-    y += -0.010 * ease(0.30, NECK, grid_z) + 0.030 * np.maximum(grid_z - NECK, 0) * np.cos(3 * grid_a)
-    rings = np.stack([x, y, up], axis=-1)
+    over = np.maximum(grid_z - NECK, 0)
+    x += look.lean[0] * ease(0.30, NECK, grid_z) + look.flop[0] * over
+    y += look.lean[1] * ease(0.30, NECK, grid_z) + (0.030 * np.cos(3 * grid_a) + look.flop[1]) * over
+    up -= 0.9 * np.hypot(*look.flop) ** 2 * over * free
+    # The neck stays as thick as the cord wants it, however high the sack is.
+    rings = np.stack([x, y, up * look.high], axis=-1)
     # The bottom, flat on the floor.
     under = [
         np.stack(
@@ -151,24 +179,24 @@ def shape():
     return np.concatenate([np.array(under), rings, np.array(hem)])
 
 
-def cloth():
-    rings = shape()
+def cloth(look):
+    rings = shape(look)
     closed = np.concatenate([rings, rings[:, :1]], axis=1)
     run = np.append(0, np.cumsum(np.linalg.norm(np.diff(rings, axis=0), axis=2).mean(axis=1)))
     tile = SIDE / 4 * THREAD
-    uv = np.stack(np.broadcast_arrays(np.linspace(0, 1.33, AROUND + 1) / tile, run[:, None] / tile), axis=-1)
-    z = closed[..., 2]
+    uv = np.stack(np.broadcast_arrays(look.cut[0] + np.linspace(0, 1.33, AROUND + 1) / tile, look.cut[1] + run[:, None] / tile), axis=-1)
+    z = closed[..., 2] / look.high
     # Earth and damp below, and the grease of hands at the neck.
-    stain = np.resize(objects.noise(631, len(z), 128, (7, 5)), z.shape)
+    stain = np.resize(objects.noise(look.seed + 10, len(z), 128, (7, 5)), z.shape)
     stain[:, -1] = stain[:, 0]
     dirt = np.clip(
         0.62 * ease(0.16, 0.0, z + 0.022 * stain) + 0.13 * np.maximum(stain - 0.9, 0)
         + 0.22 * np.exp(-(((z - NECK) / 0.045) ** 2)), 0, 0.8
     )
-    tint = mix(np.ones((*z.shape, 3)) * [1.0, 0.97, 0.91], [0.40, 0.32, 0.22], dirt) * (1 + 0.045 * stain)[..., None]
+    tint = mix(np.ones((*z.shape, 3)) * look.tint, [0.40, 0.32, 0.22], dirt) * (1 + 0.045 * stain)[..., None]
     shells = wood.skin(rings, uv, 1.0, 1.0, (False, False))
     shells[0][0][:, 8:11] = tint.reshape(-1, 3)
-    return shells, rings
+    return wood.outward(shells), rings
 
 
 def cord(path, radius, start=0.0, tint=(0.86, 0.80, 0.68), around=7):
@@ -181,15 +209,15 @@ def cord(path, radius, start=0.0, tint=(0.86, 0.80, 0.68), around=7):
     turn = np.arange(around + 1) / around * 4 * THREAD * 2
     tile = SIDE / 4 * THREAD
     uv = np.stack([(run + turn) / tile, (run - turn) / tile], axis=-1)
-    return wood.skin(
+    return wood.outward(wood.skin(
         rings, uv, 1.0, np.broadcast_to(tint, (3,)), end_uv=np.repeat(uv[:1, :1].reshape(1, 2), around + 1, axis=0)
-    )
+    ))
 
 
-def tie(rings):
+def tie(rings, high):
     """Three turns round the neck, a knot and two ends."""
     parts, thick = [], 0.0029
-    row = np.abs(rings[:, :, 2].mean(axis=1) - NECK).argmin()
+    row = np.abs(rings[:, :, 2].mean(axis=1) - NECK * high).argmin()
     middle = rings[row].mean(axis=0)
     way = rings[row] - middle
     far = np.hypot(way[:, 0], way[:, 1])
@@ -240,12 +268,20 @@ def stitches(rings):
     return parts
 
 
+LOOKS = {
+    "sack": Look(),
+    "sack-2": Look(624, 1.09, 0.93, 0.97, (-0.030, 0.016), (-0.55, 0.35), -0.004, (0.92, 0.86, 0.76), (0.31, 0.12)),
+    "sack-3": Look(627, 0.87, 1.10, 0.86, (0.020, 0.028), (0.30, 0.75), 0.016, (1.04, 1.00, 0.93), (0.62, 0.47)),
+    "sack-4": Look(633, 0.97, 1.02, 0.94, (0.034, -0.030), (0.80, -0.45), 0.009, (0.84, 0.80, 0.73), (0.13, 0.78)),
+}
+
+
 def main():
-    folder = Path(sys.argv[-1])
-    shells, rings = cloth()
-    shells += tie(rings) + stitches(rings)
-    print(f"sack: {wood.count(shells)} triangles")
-    objects.write(folder / "sack.bin", [("linen", weave(), wood.packed(shells))])
+    folder, chart = Path(sys.argv[-1]), weave()
+    for name in [name for name in LOOKS if name in sys.argv] or LOOKS:
+        shells, rings = cloth(LOOKS[name])
+        shells += tie(rings, LOOKS[name].high) + stitches(rings)
+        objects.write(folder / f"{name}.bin", [("linen", chart, wood.packed(shells))])
 
 
 if __name__ == "__main__":

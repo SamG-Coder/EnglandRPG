@@ -108,6 +108,22 @@ enum Where {
     Any(Vec<String>),
 }
 
+#[derive(Clone, Deserialize)]
+#[serde(untagged)]
+enum Spans {
+    Once([String; 2]),
+    Often(Vec<[String; 2]>),
+}
+
+impl From<Spans> for Vec<[String; 2]> {
+    fn from(days: Spans) -> Self {
+        match days {
+            Spans::Once(days) => vec![days],
+            Spans::Often(all) => all,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Whose {
@@ -119,9 +135,9 @@ struct Whose {
     /// He sleeps in this house and not in his own.
     lodges: Option<String>,
     pace: Option<f32>,
-    /// He is only here between these days of the year, and in this place on
-    /// all others.
-    days: Option<[String; 2]>,
+    /// He is only here between these days of the year, once or several times,
+    /// and in this place on all others.
+    days: Option<Spans>,
     away: Option<String>,
 }
 
@@ -507,7 +523,7 @@ impl Rounds {
         let stays = match (&whose.days, &whose.away) {
             (Some(days), Some(away)) => {
                 let away = self.place(away).context("where is he then?")?;
-                Some((days.clone(), away))
+                Some((days.clone().into(), away))
             }
             (None, None) => None,
             _ => anyhow::bail!("either is he here for some days only, or he is not"),
