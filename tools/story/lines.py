@@ -125,6 +125,8 @@ def told(arc):
                 yield Line(f"{own}.fight.{key}", fight[key], "told", **common)
         if "lost" in fight:
             yield Line(f"{own}.fight.lost", fight["lost"]["text"], "told", **common)
+        if "missed" in scene:
+            yield Line(f"{own}.missed", scene["missed"]["text"], "told", **common)
         if "lesson" in scene:
             yield Line(f"{own}.lesson.lost", scene["lesson"]["lost"], "told", **common)
     last = arc["scenes"][-1]["date"]
@@ -278,7 +280,7 @@ QUIET = {
     "assets/story/claims.json": None,
     "assets/story/moments.json": None,
     "assets/story/facts.json": None,
-    "assets/story/arc.json": {"place", "title", "parts", "outside", "facts", "promises", "derived", "village", "corn", "voices_from", "if", "needs", "sets", "dies", "asks", "people", "signs", "tells"},
+    "assets/story/arc.json": {"place", "title", "parts", "outside", "facts", "promises", "derived", "village", "corn", "beside_from", "by", "if", "needs", "sets", "dies", "asks", "people", "signs", "tells"},
     "assets/story/beginnings.json": {"events", "usual", "lessons", "place", "middle", "first", "if", "sets", "people", "because"},
     "assets/story/rounds.json": None,
     "assets/life/rounds.json": None,

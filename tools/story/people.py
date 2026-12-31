@@ -18,6 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "assets" / "story"
+YORK = DATA.parent / "life" / "york-people.json"
 HOUSE = "id row kind oxgangs rent_farthings lived_in arrears_farthings beasts note basis".split()
 PERSON = (
     "id name called sex age house place_in_house work offices reads origin kin wants knows speaks fate_1369 basis"
@@ -153,6 +154,8 @@ def fates(book, arc):
         if who in dead:
             yield f"{who} is needed in the last scenes and dies"
     known = {p["id"] for p in book["people"] + book["outsiders"]}
+    # People of York have a list of their own.
+    known |= {p["id"] for p in json.loads(YORK.read_text(encoding="utf-8"))["outsiders"]}
     for scene in arc["scenes"]:
         for who in scene["people"]:
             if who not in known:

@@ -18394,7 +18394,7 @@
   {
    "id": "pocklington-market-day",
    "topic": "calendar",
-   "text": "The market at Pocklington that William goes to is on Saturday 16 September 1368, and there are fair days on All Saints and on Saint James.",
+   "text": "Pocklington has fair days on All Saints and on Saint James.",
    "grade": "C",
    "from": null,
    "to": null,
@@ -18407,12 +18407,11 @@
    ],
    "covers": [
     "pocklington",
-    "saturday",
     "fair",
     "all saints",
     "saint james"
    ],
-   "hold": "No page of ours names a source for the day of the market."
+   "hold": "No page of ours names a source for these days."
   },
   {
    "id": "driffield-market",
@@ -19605,11 +19604,11 @@
   {
    "id": "bill-tooth",
    "topic": "price",
-   "text": "William Palmer lost a tooth in the brawl at Pocklington and wants sixpence for it.",
+   "text": "William Palmer lost a tooth in the brawl at York and wants sixpence for it.",
    "grade": "C",
    "from": "1368-09-16",
    "to": null,
-   "where": "Pocklington",
+   "where": "York",
    "sources": [
     {
      "name": "assets/story/work.json",
@@ -24962,6 +24961,222 @@
     "Lord Neville"
    ],
    "hold": "Told in the Rites of Durham of 1593, which we know only from others. An older cross stood on the hill before."
+  },
+  {
+   "id": "thursday-market-days",
+   "topic": "calendar",
+   "text": "The Thursday Market was held on Tuesday, Thursday and Saturday, by an old custom that is on record in the sixteenth century.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Victoria County History, City of York, 1961, pp. 481 to 491, markets and fairs",
+     "link": "https://www.british-history.ac.uk/vch/yorks/city-of-york/pp481-491",
+     "at": "Thursday Market, Pavement Market"
+    }
+   ],
+   "covers": [
+    "market day",
+    "saturday",
+    "thursday market"
+   ],
+   "hold": "For 1368 only Thursday is certain, from the name."
+  },
+  {
+   "id": "thursday-market-wool",
+   "topic": "trade",
+   "text": "Wool was sold in the Thursday Market. In 1522 its sellers were told to trade there as in times past.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "Victoria County History, City of York, 1961, pp. 481 to 491, markets and fairs",
+     "link": "https://www.british-history.ac.uk/vch/yorks/city-of-york/pp481-491",
+     "at": "Wool Market"
+    }
+   ],
+   "covers": [
+    "wool",
+    "sell wool"
+   ]
+  },
+  {
+   "id": "wool-list-1357",
+   "topic": "price",
+   "text": "The king's list of 1357 puts wool of Elmet, the Wolds and Ryedale at nine and a half marks a sack, the better of the two kinds of Yorkshire.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Yorkshire",
+   "sources": [
+    {
+     "name": "J. Munro, The 1357 Wool-Price Schedule and the Decline of Yorkshire Wool Values, Textile History 10, 1979, pp. 211 to 219",
+     "link": "https://www.economics.utoronto.ca/munro5/MunroYorkshireWoolTH1979.pdf",
+     "at": "pp. 211-214, table 1"
+    }
+   ],
+   "covers": [
+    "wool",
+    "fleece",
+    "from the wolds"
+   ],
+   "hold": "Walde in the list may also be a smaller place of that name."
+  },
+  {
+   "id": "wool-stone-york",
+   "topic": "price",
+   "text": "A stone of wool of the Wolds brings a villager three shillings to three shillings and eightpence at York.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "J. Munro, The 1357 Wool-Price Schedule and the Decline of Yorkshire Wool Values, Textile History 10, 1979, pp. 211 to 219",
+     "link": "https://www.economics.utoronto.ca/munro5/MunroYorkshireWoolTH1979.pdf",
+     "at": "p. 212"
+    }
+   ],
+   "covers": [
+    "stone of wool",
+    "a stone",
+    "fleeces"
+   ],
+   "sum": {
+    "of": "a stone of wool",
+    "words": [
+     "wool",
+     "fleece",
+     "stone"
+    ],
+    "unit": "stone",
+    "low": 144,
+    "high": 200
+   },
+   "hold": "A sack of 26 stones at nine and a half marks makes four shillings and tenpence a stone for sorted wool that goes overseas. A merchant who buys one stone takes his share."
+  },
+  {
+   "id": "wool-margaret",
+   "topic": "village",
+   "text": "Margaret sells a stone of wool, eight fleeces that were shorn in June.",
+   "grade": "C",
+   "from": "1368-06-01",
+   "to": null,
+   "where": "Wharram Percy",
+   "sources": [
+    {
+     "name": "assets/story/residents.json, west-5",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "eight fleeces",
+    "shorn",
+    "washed"
+   ]
+  },
+  {
+   "id": "barley-palmer",
+   "topic": "price",
+   "text": "William Palmer takes a shilling for two acres of barley that shed.",
+   "grade": "C",
+   "from": "1368-09-01",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "assets/story/arc.json",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "barley",
+    "shed"
+   ],
+   "sum": {
+    "of": "the shed barley",
+    "words": [
+     "barley"
+    ],
+    "unit": "each",
+    "low": 48,
+    "high": 48
+   }
+  },
+  {
+   "id": "chaplain-wage-corn",
+   "topic": "wage",
+   "text": "Sir Thomas has his wage for a year in corn, eight quarters of wheat out of the tithe, which are sixteen sacks.",
+   "grade": "C",
+   "from": null,
+   "to": null,
+   "where": "Wharram Percy",
+   "sources": [
+    {
+     "name": "docs/story/README.md, The year",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "sixteen sacks",
+    "my wage",
+    "my year"
+   ],
+   "hold": "A chaplain got five or six marks a year by the law of 1362. Eight quarters are about four marks at the price of that autumn."
+  },
+  {
+   "id": "leave-forty-pence",
+   "topic": "law",
+   "text": "At Wakefield the lord took forty pence for leaving a turn of the office to another man.",
+   "grade": "E",
+   "from": null,
+   "to": null,
+   "where": "Wakefield",
+   "sources": [
+    {
+     "name": "Court Rolls of the Manor of Wakefield 1348-50, pp. xvii, 11, 87",
+     "link": "https://archive.org/stream/YASWCR002/YASWCR002_djvu.txt",
+     "at": "introduction p. xvii"
+    }
+   ],
+   "covers": [
+    "leave",
+    "the lord's leave"
+   ],
+   "sum": {
+    "of": "the lord's leave",
+    "words": [
+     "the lord's leave",
+     "for his leave"
+    ],
+    "unit": "each",
+    "low": 160,
+    "high": 160
+   }
+  },
+  {
+   "id": "inn-york-rent",
+   "topic": "village",
+   "text": "Master Gilbert takes the Martinmas rent of four villages at Mariota's inn in Goodramgate.",
+   "grade": "C",
+   "from": "1368-11-01",
+   "to": null,
+   "where": "York",
+   "sources": [
+    {
+     "name": "docs/story/README.md",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "goodramgate",
+    "mariota"
+   ],
+   "hold": "Whether a lord's rent was ever collected at an inn."
   }
  ]
 }

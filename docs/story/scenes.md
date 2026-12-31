@@ -240,9 +240,9 @@ WALTER. It's heavier than I thought.
 
 STEPHEN. It's got to be, with him on it. He needs corn for his men at Calais, and it says in here that I'm to fetch it.
 
-`>` *You had that with you at Pocklington, and it was for something else there.*
+`>` *You had that with you at York, and it was for something else there.*
 
-> STEPHEN. It's a good sheet, Will, and it's good for a lot of things. It got you out of Pocklington, didn't it? And Tom Sledmere got his horse back with it at Doncaster.
+> STEPHEN. It's a good sheet, Will, and it's good for a lot of things. It got you out of York, didn't it? And Tom Sledmere got his horse back with it at Doncaster.
 
 `>` *Draw.* Nobody has read anything yet, and nobody knows what he is fighting for.
 
@@ -264,11 +264,11 @@ HENRY. And there ought to be money for it as well. I'm only saying so because I'
 
 WILLIAM. Hugh, come over here and read it to us.
 
-STEPHEN. Can he read, then, a lad of that size?
+STEPHEN. Can he read, then? I thought he only carried the water.
 
 HUGH. I can if I go slowly and nobody pushes me.
 
-STEPHEN. We've got to be in Driffield before it's dark. *Then he laughs and holds the sheet down to him, by the top, as he does for everybody.* Go on, then, and find my name for me. It's in the third line, and that's as far as I paid for.
+STEPHEN. We've got to be in Driffield before it's dark. *Then he laughs and holds the sheet out to him, by the top, as he does for everybody.* Go on, then, and find my name for me. It's in the third line, and that's as far as I paid for.
 
 *Hugh takes hold of the bottom. He puts his finger under the first line. It goes along, stops and goes back.*
 

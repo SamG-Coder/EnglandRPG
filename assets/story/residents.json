@@ -1075,13 +1075,13 @@
       "name": "Cecily",
       "called": "Cis",
       "sex": "f",
-      "age": 13,
+      "age": 18,
       "house": "west-5",
       "place_in_house": "daughter",
       "work": [
-        "minds the geese",
         "carries water",
-        "spins"
+        "spins",
+        "binds sheaves in the harvest"
       ],
       "offices": [],
       "reads": false,
@@ -1126,7 +1126,7 @@
       "name": "Hugh, Juliana's son",
       "called": "Hugh",
       "sex": "m",
-      "age": 14,
+      "age": 18,
       "house": "west-6",
       "place_in_house": "son",
       "work": [
@@ -3089,7 +3089,7 @@
       "from": "Seamer",
       "work": [
         "holds the lord's court",
-        "takes the rent, at Whitsun in the village and at Martinmas in an inn at Malton"
+        "takes the rent, at Whitsun in the village and at Martinmas in an inn at York"
       ],
       "offices": [
         "under-steward of the lord"
@@ -3299,13 +3299,13 @@
     },
     {
       "id": "mariota-ostiler",
-      "name": "Mariota Ostiler of Malton",
+      "name": "Mariota Ostiler of York",
       "called": "Mariota",
       "sex": "f",
       "age": 39,
-      "from": "Malton",
+      "from": "York",
       "work": [
-        "lets beds and stabling near the bridge"
+        "lets beds and stabling in Goodramgate"
       ],
       "offices": [],
       "reads": false,

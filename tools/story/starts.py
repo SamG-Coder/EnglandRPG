@@ -146,8 +146,9 @@ def check_usual(book, arc, _people):
     left = []
 
     def pick(options, _many):
-        if options == ["won", "lost"]:
-            return ["won"]
+        # His luck in a fight, or whether he was there at all.
+        if isinstance(options[0], str):
+            return options[:1]
         name = owner[id(options[0])]
         taken = [o for o in options if o["id"] in book["usual"].get(name, ())]
         if len(taken) != len(book["usual"].get(name, ())) or not taken:
