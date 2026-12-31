@@ -471,8 +471,8 @@ mod tests {
             for (b, age, (other, k)) in &homes[..i] {
                 if row == other && (n - k).abs() < 2 {
                     let far = who::apart(&throats[*a], &throats[*b]);
-                    // There are many children, and few ways to be a child.
-                    let least = if old.min(age) < &15 { 0.5 } else { 0.95 };
+                    // There are many children, and their voices have little room.
+                    let least = if old.min(age) < &15 { 0.4 } else { 1. };
                     assert!(far > least, "{a} and {b}: {far}");
                 }
             }

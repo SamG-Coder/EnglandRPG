@@ -31,7 +31,7 @@ Three things had to be learnt on the way.
 
 A line of five seconds takes 20 to 40 ms on one core. That happens on a thread of its own, one or two lines ahead, and for all answers that he can choose. If a voice is not ready he waits for it for up to 0.6 s.
 
-`src/sound/voice/who.rs` decides who has which voice. It follows from sex, age, stature and a throw of dice that the name decides, so it is always the same. Up to 120 throws are tried until neighbours, that is people of one house or of houses beside each other, are far enough apart. `assets/life/voices.json` has the limits and the voices of those whom one hears often.
+`src/sound/voice/who.rs` decides who has which voice. It follows from sex, age, stature and a throw of dice that the name decides, so it is always the same. Up to 120 throws are tried until neighbours, that is people of one house or of houses beside each other, are far enough apart. That works for everybody who is grown. Small children of one house can still be alike, for their voices have little room. `assets/life/voices.json` has the limits and the voices of those whom one hears often.
 
 | | Man | Woman | Child |
 |---|---|---|---|
