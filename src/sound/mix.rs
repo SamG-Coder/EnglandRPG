@@ -1,7 +1,9 @@
 //! Sample-rate independent mix shared by the device and route recorder.
 //! Changes in the world slew on the sample clock, including abrupt weather
 //! switches and doorways. No tap, clip or delay allocates during playback.
-use super::{Footfall, Layer, Place, Update, bank::*, blow, flame, music, place, room::Room};
+use super::{
+    Footfall, Layer, Place, Update, bank::*, blow, flame, music, place, room::Room, voice,
+};
 use anyhow::{Result, ensure};
 use glam::Vec2;
 use std::sync::Arc;
@@ -9,6 +11,8 @@ use std::sync::Arc;
 pub(super) const SCALE: f32 = 1. / 32768.;
 // Two overlapping steps at a run, including all mixed terrain layers.
 const VOICES: usize = 24;
+/// How much of the music is left while somebody speaks.
+const UNDER: f32 = 0.55;
 
 pub(super) fn smoothing(rate: u32, seconds: f32) -> f32 {
     -(-1. / (rate as f32 * seconds)).exp_m1()
@@ -211,6 +215,8 @@ pub(super) struct Mixer {
     /// The sounds of the place that he has left, until they have faded.
     left: Option<place::Voice>,
     pub music: music::Voice,
+    /// Whoever speaks.
+    pub speech: voice::Voice,
     /// How loud it is now, shall be, and how fast it gets there.
     tune: [f32; 3],
     current: Scene,
@@ -241,6 +247,7 @@ impl Mixer {
             place: place.map(|place| place::Voice::new(rate, place)),
             left: None,
             music: music::Voice::new(rate),
+            speech: voice::Voice::new(rate),
             tune: [0., 0., music::slews(rate)],
             current: Scene::default(),
             target: Scene::default(),
@@ -329,7 +336,10 @@ impl Mixer {
 
     pub fn update(&mut self, update: Update) {
         self.target = Scene::target(update);
-        self.tune[1] = music::loudness(update.levels.music);
+        self.speech.update(update.mouth);
+        // Whoever speaks is heard over the music.
+        let share = if self.speech.is_heard() { UNDER } else { 1. };
+        self.tune[1] = music::loudness(update.levels.music) * share;
         self.flame.update(update.flame);
         self.blow.update(update.swish, update.blow);
         if let Some(place) = &mut self.place {
@@ -346,6 +356,7 @@ impl Mixer {
 
     pub fn quiet(&mut self) {
         self.target.master = 0.;
+        self.speech.holds();
     }
 
     /// He goes over into another place. Gives back what is no longer heard, for
@@ -419,10 +430,12 @@ impl Mixer {
         let steps = self.steps() + floor;
         let others = self.flame.sample() + self.blow.sample();
         let c = &self.current;
-        let space = self.reflections.reflect(steps, c.room, c.stone);
+        let speech = self.speech.sample();
+        let near = steps * c.steps + speech;
+        let space = self.reflections.reflect(near, c.room, c.stone);
         self.tune[0] += (self.tune[1] - self.tune[0]) * self.tune[2];
         let music = self.music.sample() * self.tune[0];
-        let mix = (rain + (steps + space) * c.steps + others + music) * c.master;
+        let mix = (rain + near + space + others + music) * c.master;
         // Transparent below the knee, even for coincident contacts.
         let limit = |x: f32| {
             if x.abs() < 0.80 {

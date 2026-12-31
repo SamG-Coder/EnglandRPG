@@ -14,6 +14,7 @@ mod record;
 mod room;
 #[cfg(test)]
 mod tests;
+pub mod voice;
 pub use blow::{Blow, Strike, Swish};
 pub use flame::Flame;
 pub use music::Mood;
@@ -317,6 +318,8 @@ struct Update {
     swish: Swish,
     blow: Option<Strike>,
     hour: f32,
+    /// Who speaks now.
+    mouth: Option<voice::Mouth>,
 }
 
 /// Numbers between minus one and one, without any order.
