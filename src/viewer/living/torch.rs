@@ -236,8 +236,9 @@ fn watches(parish: &Parish, who: &str, had: bool, unseen: bool) -> bool {
         let [needs, now] = parish.needs_light();
         if now || unseen { needs } else { had }
     };
-    let by_day = parish::GUARDS.contains(&who) || parish::is_officer(who);
-    watches && (!by_day || needs())
+    // Only the watch of the night has nothing to do by day.
+    let night = goes.is_some_and(|i| all.places[i].id.starts_with("watch-"));
+    watches && (night || needs())
 }
 
 /// So many seconds have gone by at once while nobody looked.

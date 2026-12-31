@@ -5,14 +5,16 @@
 //! has them where it stands.
 
 use super::solid::Arm;
-use crate::{people::Wall, site::Site};
-use glam::{IVec2, Mat4, Vec2, Vec3};
+use crate::{people::Wall, scene::Scene, site::Site};
+use glam::{IVec2, IVec3, Mat4, Vec2, Vec3};
 use std::collections::HashMap;
 
 /// Metres along one side of a square of the map that says what stands near.
 const SQUARE: f32 = 8.;
 /// A slanting wall meets a falling body as a row of boxes no longer than this.
 const SHORT: f32 = 0.12;
+/// A cloth is taken as boxes that are no longer than this.
+const PIECE: f32 = 0.3;
 
 fn square(p: Vec2) -> IVec2 {
     (p / SQUARE).floor().as_ivec2()
@@ -34,12 +36,47 @@ pub(super) struct Shells {
 
 impl Shells {
     pub fn build(site: &Site, names: &[&str]) -> Self {
+        let ends = |b: &[f32; 6]| [Vec3::new(b[0], b[1], b[2]), Vec3::new(b[3], b[4], b[5])];
+        let solids = site.solids.iter();
+        let solids = solids.map(|(name, all)| (name.as_str(), all.iter().map(ends).collect()));
+        Self::of(solids, site, names)
+    }
+
+    /// What hangs or lies over the stalls of the market. It stops nobody, but
+    /// nothing is seen through it.
+    pub fn cloths(scene: &Scene, site: &Site, names: &[&str]) -> Self {
+        const CLOTHS: [&str; 3] = ["Stall cloth", "Awning", "Shop drape"];
+        let all = scene.parts.iter().filter(|part| {
+            let cloth = CLOTHS.iter().any(|it| part.name.starts_with(it));
+            cloth && site.patches.contains_key(&part.name)
+        });
+        let all = all.map(|part| {
+            // Small boxes round what there is of it.
+            let mut boxes: HashMap<IVec3, [Vec3; 2]> = HashMap::new();
+            for &i in scene.corners(part) {
+                let at = scene.vertices[i as usize].position.truncate();
+                let place = (at / PIECE).floor().as_ivec3();
+                let [low, high] = boxes.entry(place).or_insert([at; 2]);
+                (*low, *high) = (low.min(at), high.max(at));
+            }
+            let thick = Vec3::splat(0.01);
+            let boxes = boxes.into_values();
+            let boxes = boxes.map(|[low, high]| [low - thick, high + thick]);
+            (part.name.as_str(), boxes.collect())
+        });
+        Self::of(all, site, names)
+    }
+
+    fn of<'a>(
+        solids: impl Iterator<Item = (&'a str, Vec<[Vec3; 2]>)>,
+        site: &Site,
+        names: &[&str],
+    ) -> Self {
         let mut all = Self::default();
         let mut kinds = HashMap::new();
-        for (name, boxes) in &site.solids {
-            kinds.insert(name.as_str(), all.kinds.len());
-            let ends = |b: &[f32; 6]| [Vec3::new(b[0], b[1], b[2]), Vec3::new(b[3], b[4], b[5])];
-            all.kinds.push(boxes.iter().map(ends).collect());
+        for (name, boxes) in solids {
+            kinds.insert(name, all.kinds.len());
+            all.kinds.push(boxes);
         }
         for it in &site.instances {
             if let Some(&kind) = names.get(it.prototype).and_then(|name| kinds.get(name)) {

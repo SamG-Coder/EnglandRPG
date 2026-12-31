@@ -49,7 +49,7 @@
   {"id": "look-shoe", "place": "camp", "at": [-2.2, -21.4], "high": 0.3, "reach": 1.6,
    "after": ["camp-morning"], "before": ["lift-adam"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Look for the shoe", "name": "Adam's other shoe",
-   "says": "It isn't under the blanket, and it isn't in the straw."},
+   "says": "It isn't here. Somebody took it yesterday, and he told you so himself."},
   {"id": "fetch-water", "place": "camp", "at": [7.1, 16.6], "high": 0.9, "reach": 2.0,
    "after": ["camp-morning"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Fill your water bottle", "name": "The well",

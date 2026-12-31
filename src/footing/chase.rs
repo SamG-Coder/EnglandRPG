@@ -44,6 +44,8 @@ pub(super) struct Geometry {
     solids: Solids,
     /// The walls of whatever has many copies.
     shells: Shells,
+    /// The cloths of the market, for the lens of a talk.
+    cloths: Shells,
     support: Support,
     leaves: Leaves,
     /// The showroom stands on one deck that lets nothing through.
@@ -192,6 +194,7 @@ impl Geometry {
         if let Some(site) = &scene.site {
             let names: Vec<_> = scene.parts.iter().map(|it| it.name.as_str()).collect();
             geometry.shells = Shells::build(site, &names);
+            geometry.cloths = Shells::cloths(scene, site, &names);
             for placement in &site.instances {
                 let top = bark[placement.prototype];
                 if top > 0. {
@@ -406,6 +409,16 @@ impl Footing {
             return arm.length;
         }
         arm.length * (origin.distance(requested) / origin.distance(lifted))
+    }
+
+    /// No cloth of a stall hangs between these two points.
+    pub fn past_the_cloths(&self, from: Vec3, to: Vec3) -> bool {
+        let mut arm = Arm::new(from, to, 0.02);
+        let whole = arm.length;
+        if let Some(it) = &self.camera {
+            it.cloths.cast(&mut arm);
+        }
+        arm.length > whole - 0.01
     }
 
     /// Metres along the arm at which the lens still sees him and not the

@@ -11,6 +11,7 @@
  "parts": {
   "start": [
    {"who": "adam", "say": "Here, catch! There's an hour of light left, and that clerk's going to need all of it.", "shot": "both"},
+   {"who": "adam", "say": "Somebody's walked off with one of my shoes, so you've got half a chance today."},
    {"who": "adam", "say": "Get your feet right first, Will. You always want to hit something before you know where you're standing.", "hand": "open"},
    {"ask": [
     {"say": "They are right. I'm only waiting for you to begin.", "fight": {"who": "adam", "id": "adam-bout", "with": "wood", "hard": 0.35}, "then": "go"},

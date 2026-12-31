@@ -299,7 +299,9 @@ impl Set<'_> {
             let ahead = forward + x * right + y * up;
             let to = eye + NEARLY * far * ahead;
             let long = to.distance(eye);
-            self.floor.view_distance(eye, to) < long - 0.05 || !self.floor.in_sight(eye, to)
+            self.floor.view_distance(eye, to) < long - 0.05
+                || !self.floor.in_sight(eye, to)
+                || !self.floor.past_the_cloths(eye, to)
         };
         let all = (-3..=3).flat_map(|i| (0..=2).map(move |k| (i, k - 1)));
         all.filter(|(i, k)| shut(*i, *k)).count() < MOST
@@ -318,6 +320,7 @@ impl Set<'_> {
         let far = face.eyes.distance(eye);
         if floor.camera_distance(face.eyes, eye, CLEAR) < far - 0.02
             || floor.view_distance(face.eyes, eye) < far - 0.05
+            || !floor.past_the_cloths(face.eyes, eye)
         {
             return false;
         }
@@ -334,6 +337,7 @@ impl Set<'_> {
             let ok = |it: &Face| {
                 let hidden = |other: &[Vec3; 2]| passes(eye, it.eyes, *other) < HIDES;
                 floor.camera_distance(it.eyes, eye, 0.05) > it.eyes.distance(eye) - 0.05
+                    && floor.past_the_cloths(it.eyes, eye)
                     && !self.others.iter().any(hidden)
             };
             if !self.all.iter().all(ok) || !shows(seen, self.all) {
