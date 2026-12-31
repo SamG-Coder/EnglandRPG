@@ -8,6 +8,7 @@ use super::*;
 use crate::parish::{
     Moment,
     route::{Haul, ROUTES, Route},
+    words::Words,
 };
 
 /// Seconds of the village after which everything is where the clock has it.
@@ -22,6 +23,9 @@ const AHEAD: f32 = 0.35;
 /// Whoever walks ahead has the cart come after him from so far on, and it stops
 /// so far behind him, in metres.
 const AHEAD_OF: [f32; 2] = [7.5, 5.];
+/// From so near he calls to whoever comes by while he waits, once until that one
+/// has been so far away, in metres.
+const HAILS: [f32; 2] = [5., 25.];
 /// The number of the first offer of the first route, and how many each has.
 pub(super) const FIRST: usize = 600;
 const EACH: usize = 10;
@@ -58,6 +62,10 @@ pub(in crate::viewer::living::horses) struct Hauler {
     shut: f32,
     held: f32,
     says: f32,
+    /// What he says comes from `words.json`, each time another line.
+    words: Words,
+    /// He has called to him already.
+    hailed: bool,
     /// When the last picture was.
     then: Option<Moment>,
     solids: usize,
@@ -103,6 +111,8 @@ impl Hauler {
                 shut: 0.,
                 held: 0.,
                 says: 0.,
+                words: Words::default(),
+                hailed: false,
                 then: None,
                 solids,
                 foot: [Vec2::ZERO, Vec2::Y],
@@ -547,6 +557,17 @@ impl Hauler {
         ]
     }
 
+    /// The driver says something: one of his lines for this case, or this line
+    /// if there is no such case.
+    fn tells(&mut self, what: &str, now: &mut Now) {
+        let driver = &self.route.driver;
+        if let Some(line) = self.words.say(what, driver, now.parish.now, &[]) {
+            now.tell(driver, &line);
+        } else if what.contains(' ') {
+            now.tell(driver, what);
+        }
+    }
+
     pub fn take(&mut self, id: usize, now: &mut Now) -> bool {
         let Some(what) = id.checked_sub(offer(self.number, FARE)) else {
             return false;
@@ -559,6 +580,10 @@ impl Hauler {
                 paid => {
                     self.he = Up::Waits;
                     paid.into_iter().for_each(|it| it.up = false);
+                    self.hailed = true;
+                    if self.is_on_the_way() {
+                        self.tells("cart-down", now);
+                    }
                 }
             },
             CLIMB => self.goes(now),
@@ -570,13 +595,11 @@ impl Hauler {
                     now.say("Your horse cannot come along. Leave it here");
                 } else if let Err(why) = now.parish.pays_for_a_seat(self.route, works) {
                     now.say(why);
+                    if !works && now.parish.haul(&self.route.id).is_some() {
+                        self.tells("cart-poor", now);
+                    }
                 } else {
-                    let line = if works {
-                        "Help me tie down the last sack, then, and get up here beside me."
-                    } else {
-                        "That will do. Get up here beside me."
-                    };
-                    now.tell(&self.route.driver, line);
+                    self.tells(if works { "cart-work" } else { "cart-fare" }, now);
                     self.goes(now);
                 }
             }
@@ -711,29 +734,65 @@ impl Hauler {
         self.speaks(now);
     }
 
+    /// He has left the one halt and is not at the other one yet.
+    fn is_on_the_way(&self) -> bool {
+        self.here.as_ref().is_some_and(|it| {
+            let long = self.route.leg(it.leg).long();
+            (HAILS[1]..long - HAILS[1]).contains(&it.gone)
+        })
+    }
+
+    /// While he waits he calls to whoever comes to his cart.
+    fn hails(&mut self, now: &mut Now) {
+        let Some(here) = &self.here else {
+            return;
+        };
+        let far = self.foot[0].distance(now.view.eye.truncate());
+        self.hailed &= far < HAILS[1];
+        let haul = now.parish.haul(&self.route.id);
+        let waits = haul.is_some_and(|it| it.leg == here.leg && !it.goes);
+        let free = matches!(self.he, Up::Away) && now.parish.paid.is_none() && now.at_peace();
+        let quiet = now.cue.is_none() && now.passage.is_none();
+        if self.hailed || far > HAILS[0] || !waits || !free || !quiet {
+            return;
+        }
+        if now.parish.awake(&self.route.driver) {
+            self.hailed = true;
+            let home = here.leg > 0;
+            self.tells(
+                if home {
+                    "cart-ready-home"
+                } else {
+                    "cart-ready"
+                },
+                now,
+            );
+        }
+    }
+
     /// The driver says something on the way, or to whoever stands in it.
     fn speaks(&mut self, now: &mut Now) {
+        self.hails(now);
         let quiet = now.cue.is_none() && now.passage.is_none();
         let Some(here) = &mut self.here else {
             return;
         };
         if self.held > SAYS_SO && self.says <= 0. && here.guide_up >= 1. {
             self.says = AGAIN;
-            now.tell(&self.route.driver, "Mind the horse.");
+            self.tells("cart-horse", now);
             return;
         }
         if quiet && self.says <= 0. && now.parish.waits_for_light(&self.route.id) {
             self.says = LONG;
-            let line = "It's too dark to drive. We go on as soon as it gets light.";
-            now.tell(&self.route.driver, line);
+            self.tells("cart-dark", now);
             return;
         }
         let before = std::mem::replace(&mut here.said, here.gone);
         if !quiet || !self.he.sits() || self.shut > 0. || before >= here.gone {
             return;
         }
-        if let Some(line) = self.route.leg(here.leg).says([before, here.gone]) {
-            now.tell(&self.route.driver, line);
+        if let Some(what) = self.route.leg(here.leg).says([before, here.gone]) {
+            self.tells(what, now);
         }
     }
 

@@ -1,5 +1,5 @@
 {
- "about": "The roads that a carrier goes with his cart, and when. A route has legs, each from one halt to the next, and after the last one he is where he began. A leg goes through several places. 'stretches' is the way of the horse in each of them, in the metres of that place. Two neighbours have the lock between them alike, so one goes on where the other one is left. He is ready at the hour 'ready' and leaves at 'leaves', counted in hours of the clock from sunrise or from sunset. With 'early' he goes as soon as somebody sits beside him. 'days' are those of the week. On a day of rest nobody drives. 'rests' are the hours that the horse stands at the least. 'fare' is in pence for one leg, 'pace' in metres a second. 'said' is what he says after so many metres. Made by tools/way/routes.py, so change it there. The basis says E for evidence, R for reconstruction and C for something we decided.",
+ "about": "The roads that a carrier goes with his cart, and when. A route has legs, each from one halt to the next, and after the last one he is where he began. A leg goes through several places. 'stretches' is the way of the horse in each of them, in the metres of that place. Two neighbours have the lock between them alike, so one goes on where the other one is left. He is ready at the hour 'ready' and leaves at 'leaves', counted in hours of the clock from sunrise or from sunset. With 'early' he goes as soon as somebody sits beside him. 'days' are those of the week. On a day of rest nobody drives. 'rests' are the hours that the horse stands at the least. 'fare' is in pence for one leg, 'pace' in metres a second. 'said' is what he says after so many metres: a case of words.json, of which he takes another line each time, or a line. Made by tools/way/routes.py, so change it there. The basis says E for evidence, R for reconstruction and C for something we decided.",
  "routes": [
   {
    "id": "york",
@@ -36,19 +36,23 @@
      "said": [
       {
        "after": 20.0,
-       "line": "That was the last roof. Now we have the wind for company."
+       "line": "cart-village"
       },
       {
-       "after": 560.0,
-       "line": "Mind your hat under the bank. It is all downhill to the water from here."
+       "after": 430.0,
+       "line": "cart-way"
       },
       {
-       "after": 1062.0,
-       "line": "The Derwent. They still talk about the battle there, and that was three hundred years ago."
+       "after": 1080.0,
+       "line": "cart-bridge"
       },
       {
-       "after": 1400.0,
-       "line": "There is Monk Bar. I stop outside, the carts within stand in each other's way."
+       "after": 1462.0,
+       "line": "cart-ridge"
+      },
+      {
+       "after": 1568.0,
+       "line": "cart-bar"
       }
      ],
      "stretches": [
@@ -164,15 +168,15 @@
      "said": [
       {
        "after": 24.0,
-       "line": "Home, then. He knows the way better than I do."
+       "line": "cart-home"
       },
       {
-       "after": 700.0,
-       "line": "Halfway. You may shut your eyes if you like, I have got mine open."
+       "after": 535.0,
+       "line": "cart-bridge-home"
       },
       {
-       "after": 1420.0,
-       "line": "Smell that? Somebody has got a fire going. We are nearly there."
+       "after": 1430.0,
+       "line": "cart-dusk"
       }
      ],
      "stretches": [
