@@ -32,18 +32,6 @@ vec3 lensVeil(vec2 p,vec2 size) {
     return solarRadiance(frame.eye.xyz)*(SUN_OMEGA*frame.lens.x*open*edge.x*edge.y*spread);
 }
 
-// Whether upscale.glsl has drawn some fire beside this pixel of the display.
-float fireAround(ivec2 p,ivec2 size) {
-    if(!byHour() || frame.cones.w<=0.)return 0.;
-    ivec2 q=ivec2(floor((vec2(p)+.5)*vec2(frame.film.xy)/vec2(size)-frame.jitter.xy));
-    float most=0.;
-    for(int k=0;k<9;k++) {
-        ivec2 at=q+ivec2(k%3,k/3)-1;
-        if(inBounds(at))most=max(most,albedo[indexOf(uvec2(at))].w);
-    }
-    return step(1.e-5,most);
-}
-
 bool readFilm(out ivec2 p,out ivec2 size,out vec3 srgb) {
     p=ivec2(gl_GlobalInvocationID.xy);
     size=imageSize(reconstructed);
@@ -58,7 +46,6 @@ bool readFilm(out ivec2 p,out ivec2 size,out vec3 srgb) {
     vec3 hdr=inside?imageLoad(reconstructed,p).rgb:vec3(0.);
     if(supplement)hdr=resolveSky(inside && skyCutout(localPixel),p,size,samplePixel,hdr);
     if(!inside)return false;
-    fireHere=fireAround(p,size);
     hdr=withSparks(hdr,vec2(p),vec2(size))+lensVeil(vec2(p),vec2(size));
     srgb=toDisplay(rainFilm(hdr,uint(p.y*size.x+p.x)));
     return true;

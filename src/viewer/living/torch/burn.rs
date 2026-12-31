@@ -25,7 +25,7 @@ const NONE: f32 = 0.015;
 /// Its eddies begin again after so many seconds.
 const ROUND: f32 = 512.;
 /// Seconds of one look, in which a spark draws a line.
-const LOOK: f32 = 1. / 125.;
+const LOOK: f32 = 1. / 50.;
 
 /// How it is with the torch in this picture.
 #[derive(Clone, Copy)]

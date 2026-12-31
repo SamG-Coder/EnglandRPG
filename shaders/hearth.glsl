@@ -37,9 +37,6 @@ vec3 lamplight(vec3 pos,uint kind,uint object) {
 // Incandescence belongs to physical chips and torn edges of the billets.
 // A skin of dark ash survives on cooler parts of their surfaces. object is
 // the one that is looked at, or below zero where a path met it by chance.
-// How near the last such place lies to the middle of a torch, and whether it is
-// the horn of a lantern.
-float inFlame=0.,isHorn=0.;
 vec3 emberHeat(vec3 pos,uint kind,int object) {
     if(kind==0u)return vec3(0.);
     if(kind==3u) {
@@ -64,7 +61,6 @@ vec3 emberHeat(vec3 pos,uint kind,int object) {
                 // The horn itself shines, most beside the candle, and soot
                 // darkens it below the cap.
                 vec3 h=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
-                isHorn=1.;
                 return hornShine(h.x,atan(h.y,h.z),frame.torches[k].size.w)*frame.fires[i].w;
             }
             float bed=coalBed(k);
@@ -81,7 +77,6 @@ vec3 emberHeat(vec3 pos,uint kind,int object) {
             }
             float glow=frame.torches[k].was[1].w,far=distance(p,frame.torches[k].line[0].xyz);
             float near=1.-smoothstep(.035,.075,far);
-            inFlame=near*step(1.e-6,frame.fires[i].w);
             if(near<=0. || glow<=0.)continue;
             p=transpose(mat3(objects[object].current))*(pos-objects[object].current[3].xyz);
             vec3 f=p*vec3(171.,183.,205.);

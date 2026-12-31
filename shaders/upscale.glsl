@@ -36,11 +36,6 @@ void rayGuides(ivec2 p,uint i,uvec4 hit,vec3 ray,vec3 normal,vec2 motion) {
         if((hit.z&(GLASS|LEAF))==0u && unpackHalf2x16(reflection[i].y).x>0.)
             virtualMotion=unpackHalf2x16(reflection[i].x)+frame.jitter.zw-frame.jitter.xy;
     }
-    // The reconstruction divides by the colour of the surface. Burnt cloth is
-    // nearly black, and what glows on it would come out with holes and jagged
-    // edges, so light of its own counts as white.
-    diffuse=mix(diffuse,vec3(1.),drawn);
-    specular*=1.-drawn;
     imageStore(diffuseAlbedo,p,vec4(diffuse,1.));
     imageStore(specularAlbedo,p,vec4(specular,1.));
     imageStore(normalRoughness,p,vec4(hit.z==0u?-ray:normal,roughness));
@@ -59,7 +54,7 @@ void main(){
     uvec4 hit=hitInfo[i];
     vec4 g=guide[i];
     bool sky=hit.z==0u;
-    vec3 hdr=drawnFire(displayRadiance(i,uvec2(p)));
+    vec3 hdr=displayRadiance(i,uvec2(p));
     vec2 motion;
     if(sky) {
         // At infinity the camera can rotate but has no parallax.
@@ -84,7 +79,7 @@ void main(){
     // A flame that is carried is drawn over whatever is behind it. Where it is
     // the brighter of the two, the picture before is looked up where its gas
     // was then.
-    if(movingFire>=0 && burning*moving.x>.4*flames.x) {
+    if(movingFire>=0 && moving.x>.4*hdr.r) {
         vec3 fire=frame.fires[movingFire].xyz;
         vec3 gas=frame.eye.xyz+moving.y/moving.x*ray-fire;
         vec3 old=fire+gasBefore(uint(movingFire)-frame.carried.x,gas)-frame.oldEye.xyz;
@@ -98,13 +93,10 @@ void main(){
 #endif
     // Where a flame is the brighter of the two it is the flame that lies there,
     // and not the wall behind it. The neural renderer leaves it alone like any
-    // other light, and the glowing cloth or wood in it as well. An open lens
-    // goes by how far away it is: soft_field.glsl reads that, and nothing in
-    // between needs it.
-    bool flame=burning>.4,fire=max(drawn,burning+glowing)>.4;
-    // The display looks for fire only where some has been drawn.
-    if(byHour())albedo[i].w=drawn;
-    if(fire && layered())layerHits[i]=layerHits[i]&(7u<<29u)|LIGHT_LAYER;
+    // other light. An open lens goes by how far away it is: soft_field.glsl
+    // reads that, and nothing in between needs it.
+    bool flame=flames.x>.4*hdr.r;
+    if(flame && layered())layerHits[i]=layerHits[i]&(7u<<29u)|LIGHT_LAYER;
     if(frame.lens.y>0.)counts[i].w=floatBitsToUint(flame?flames.y/flames.x:0.);
     // Infinite far projection. The first hit's recorded range is along
     // the ray. Use camera Z for hardware depth and reserve zero for sky.
@@ -114,7 +106,7 @@ void main(){
     // bright as the ground. The network would set itself to the flame and draw
     // the ground in coarse steps. The screen shows no more than this. What is
     // brighter loses its colour as on film, the more the brighter it is. C
-    float most=(fire?90.:40.)/max(frame.view.x,1.e-6),top=max(hdr.r,max(hdr.g,hdr.b));
+    float most=40./max(frame.view.x,1.e-6),top=max(hdr.r,max(hdr.g,hdr.b));
     if(byHour() && top>most)hdr=most*pow(max(hdr/top,vec3(1.e-4)),vec3(1./(1.+.25*log2(top/most))));
     hdr=clamp(hdr,vec3(0.),vec3(64000.));
     imageStore(radianceImage,p,vec4(hdr,1.));
@@ -123,7 +115,6 @@ void main(){
 #ifdef NEURAL_INPUT
     // The guides and neural controls refer to the same jittered sample.
     // Write them together to avoid a second dispatch and HDR readback.
-    fireHere=drawn;
     writeNeural(p,toDisplay(hdr),controlsAt(p));
 #endif
 }
