@@ -733,7 +733,7 @@ impl Living {
         if place != Place::Wharram {
             let (cast, doubles) = (&self.cast, &self.doubles);
             (self.systems.folk).settle(place, walks, cast, doubles, now, floor)?;
-            if place == Place::Urquhart {
+            if matches!(place, Place::Urquhart | Place::Camp) {
                 let seats = scene.site.as_ref().map_or(&[][..], |it| &it.seats);
                 self.systems.folk.has_seats(seats);
             }

@@ -424,7 +424,7 @@ class Camp(urquhart.Place):
             self.prototype('Ladder', lambda: made.ladder(self.own('ladder'), (0., -.62, 0.), (0., -.06, 2.75)))
             self.patches['Ladder'].append([x, y, z, float(np.arctan2(0., -side)+.5*np.pi)*1., 1., 0., 0.])
         # What they have washed hangs between two poles near the well, and cloaks hang on pegs in the wall.
-        self.put('Washing', lambda: quarters.washing(self.own('washing')), (8.6, 13.6), (.97, .24), tilt=False)
+        self.put('Washing', lambda: quarters.washing(self.own('washing')), (8.7, 13.9), (.20, .98), tilt=False)
         for k, (x, y, along) in enumerate(((-3.27, -22.9, 1.), (-3.05, -15.0, 1.), (3.93, -12.2, -1.), (3.93, -19.0, -1.))):
             z = float(self.land.height(x, y))+1.62
             self.prototype(f'Cloak {k % 3}', lambda k=k: self.cloak(k % 3))

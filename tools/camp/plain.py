@@ -136,8 +136,9 @@ class Plain(stretch.Stretch):
         oaks = smooth((.6*blots(p, 160., 48)+.4*blots(p, 45., 49)-.55)/.06)[:, None]
         slope += (np.array([.070, .074, .042])-slope)*(.8*oaks)
         tone += (slope-tone)*hill
-        # Nothing here is wet.
-        return tone, share, np.maximum(rough, .86), kind
+        # Nothing here is wet. What feet have trodden bare is dust, with a map of its own (adobe.py).
+        kind = np.stack([np.where(np.hypot(x, y) < 200., look['bare']-.42, -.5), -.5+0.*x], 1)
+        return tone, share, np.maximum(rough, .90), kind
 
 
 __all__ = ['Plain', 'STREET', 'VILLAGE']

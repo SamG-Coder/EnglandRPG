@@ -32,7 +32,7 @@ PITCH = np.radians(23.)                    # how steep the roofs are
 STEP, WIDE = .335, .215                    # from tile to tile up the slope and along it
 
 
-# Two maps that only this place has
+# Three maps that only this place has
 
 
 def coat():
@@ -106,6 +106,50 @@ def bricks():
     return record, dict(row_, layer='soil')
 
 
+def dust():
+    """Clay and sand ground fine by feet and hooves and dry for weeks: pale, with small
+    stones in it, bits of straw, and the scuffs of soles. It takes the place of the
+    gravel of the other scenes, which this one has not got."""
+    rng = np.random.default_rng(1364)
+    metres, side = 2.1, 1536
+    px = side/metres
+    cloud = lambda low, high, lean=(1., 1.): grain.cloud(rng, metres*low, min(metres*high, .49*side), lean, side)
+    slow, mid, fine, grit = cloud(.7, 4.), cloud(5., 30.), cloud(40., 170.), cloud(170., 420.)
+    scuff = np.tanh(1.7*cloud(4., 26., (1., .5)))
+    high = .9*mid+.55*scuff+.35*fine+.22*grit
+    tone = np.exp(.060*slow+.070*mid+.045*scuff+.060*fine+.060*grit)[..., None]*np.array([.470, .365, .248])
+    # Crumbs of clay and little stones, most of them no larger than a pea.
+    kinds = np.array([(.40, .33, .25), (.30, .22, .145), (.52, .45, .36), (.36, .24, .16), (.24, .19, .145)])
+    for k in range(int(1900*metres**2)):
+        r = float(np.clip(.0026*np.exp(rng.normal(0., .55)), .0011, .012))
+        n = int(np.ceil(1.35*r*px))+1
+        cy, cx = rng.integers(0, side, 2)
+        g = np.arange(-n, n+1)/px
+        x, y = np.meshgrid(g, g)
+        a, thin = rng.uniform(0., np.pi), rng.uniform(.55, 1.)
+        u, v = (x*np.cos(a)+y*np.sin(a))/r, (y*np.cos(a)-x*np.sin(a))/(r*thin)
+        d = np.hypot(u, v)*(1.+.13*np.cos(3.*np.arctan2(v, u)+k))
+        on = np.clip((1.-d)*r*thin*px+.5, 0., 1.)
+        i, j = np.where(on > .02)
+        q = (i+cy-n) % side, (j+cx-n) % side
+        w = on[i, j]
+        high[q] += 420.*r*np.sqrt(np.clip(1.-d[i, j]**2, 0., 1.))*w
+        tone[q] += (kinds[rng.integers(len(kinds))]*np.exp(rng.normal(0., .15))-tone[q])*(.85*w)[:, None]
+    # Straw, broken short.
+    count = int(420*metres**2)
+    for (y, x), t, l, w in zip(rng.uniform(0., side, (count, 2)), rng.uniform(0., np.pi, count), rng.uniform(5., 34., count)*.0005*px, rng.uniform(.5, 1.1, count)*.0011*px):
+        r = int(np.ceil(l+w))+1
+        g = np.arange(-r, r+1)
+        u, v = np.meshgrid(g+int(y)-y, g+int(x)-x, indexing='ij')
+        on = np.clip(1.2-abs(u*np.cos(t)-v*np.sin(t))/w, 0., 1.)*np.clip(1.+(l-abs(u*np.sin(t)+v*np.cos(t)))/1.5, 0., 1.)
+        q = np.ix_((g+int(y)) % side, (g+int(x)) % side)
+        tone[q] += (np.array([.56, .455, .245])*np.exp(rng.normal(0., .2))-tone[q])*(.8*on)[..., None]
+        high[q] += .7*on
+    record, row = grain.packed(np.clip(tone, .01, .9), floor.normals(high, metres, .75), np.clip(.95+.02*fine, .7, 1.), metres)
+    return record, dict(row, layer='soil')
+
+
+register('gravel', dust, 2.1)
 register('mudcoat', coat, 1.6)
 register('mudbrick', bricks, 4*BRICK)
 
@@ -340,7 +384,7 @@ def bench(rng, long, deep, high):
     mesh.add(q, normal, np.stack(np.broadcast_arrays(x, run[None]), -1), tone, 'mudcoat', f, .93-.25*sat)
     # Both ends, closed towards the wall.
     for end in (0, -1):
-        ring = q[end]
+        ring = np.vstack([q[end], q[end][-1]*[1., 1., 0.]-[0., 0., .10]])
         mid = np.array([ring[:, 0].mean(), ring[:, 1].mean()+.05, .5*high])
         k = len(ring)
         side = np.array([1. if end else -1., 0., 0.])
