@@ -54,13 +54,8 @@ impl Water {
         };
         ensure!(it.cells.len() == Ripples::WORDS, "waves of another size");
         self.storage.write_prefix(&it.cells)?;
-        let (ptr, [x, y]) = (self.storage.address(), it.corner);
-        Ok(UVec4::new(
-            ptr as u32,
-            (ptr >> 32) as u32,
-            x.to_bits(),
-            y.to_bits(),
-        ))
+        let corner = it.corner.map(f32::to_bits);
+        Ok(addressed(self.storage.address(), corner))
     }
 }
 

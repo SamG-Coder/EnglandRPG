@@ -2,7 +2,7 @@
 //! sample sequence and positive intensity. Hearths keep their world positions
 //! for the lifetime of the renderer, and flames that are carried stand behind
 //! them. Transport applies the current intensity.
-use super::{Access, Programs, Queue, Scene, Stage, Vec4, vk};
+use super::{Access, Pass, Programs, Queue, Scene, Stage, Vec4};
 use bytemuck::{Pod, Zeroable};
 use glam::{Quat, Vec3};
 
@@ -182,12 +182,8 @@ impl State {
     }
 
     pub(super) fn record(self, previous: Self, q: &Queue, programs: &Programs) {
-        let draw = |pass: usize, x, y, z| {
-            let d = &programs.g.dev;
-            unsafe {
-                d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, programs.pipes[pass]);
-                d.cmd_dispatch(q.cmd, x, y, z);
-            }
+        let draw = |pass, groups| {
+            programs.run(q.cmd, pass, groups);
             q.barrier(
                 Stage::COMPUTE_SHADER,
                 Stage::COMPUTE_SHADER,
@@ -199,23 +195,19 @@ impl State {
             Work::Idle => return,
             Work::Resample => {}
             Work::Rebuild => {
-                draw(11, 8, 8, 128 * self.count);
-                draw(12, self.count, 1, 1);
+                draw(Pass::Burn, [8, 8, 128 * self.count]);
+                draw(Pass::FireDistribution, [self.count, 1, 1]);
             }
         }
         // Stratification uses the frame index even when the flame is paused.
-        draw(13, 128, 1, self.count);
+        draw(Pass::FireSamples, [128, 1, self.count]);
     }
 }
 
 /// Note once how far the light of every fire gets through the fixed scene.
 /// This needs finished ray structures and the values of a frame.
 pub(super) fn survey(q: &Queue, programs: &Programs, count: u32) {
-    let d = &programs.g.dev;
-    unsafe {
-        d.cmd_bind_pipeline(q.cmd, vk::PipelineBindPoint::COMPUTE, programs.pipes[22]);
-        d.cmd_dispatch(q.cmd, 8, 8, count);
-    }
+    programs.run(q.cmd, Pass::FireReach, [8, 8, count]);
     q.barrier(
         Stage::COMPUTE_SHADER,
         Stage::COMPUTE_SHADER,

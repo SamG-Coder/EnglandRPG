@@ -28,21 +28,33 @@ fn allocate_all_reachable_passes() {
     for outdoor in [true, false] {
         for glass in [true, false] {
             for mode in [Mode::QUALITY, Mode::REFERENCE] {
-                let has = |index| Programs::needed(index, mode, form(glass, outdoor, false, false));
-                assert!([0, 2, 3, 8, 9, 10].into_iter().all(has));
-                assert_eq!(has(5), glass);
-                let lit = |index| Programs::needed(index, mode, form(glass, outdoor, true, false));
-                assert!((11..=13).chain([22]).all(|i| !has(i) && lit(i)));
-                assert!((14..=21).all(|i| has(i) == outdoor));
-                let eyes =
-                    |lives| Programs::needed(meter::PASS, mode, form(glass, outdoor, true, lives));
+                use Pass::*;
+                let has = |pass: Pass| pass.needed(mode, form(glass, outdoor, false, false));
+                let always = [
+                    Trace,
+                    Reproject,
+                    FilterFine,
+                    FilterMiddle,
+                    FilterWide,
+                    Counters,
+                ];
+                assert!(always.into_iter().all(has));
+                assert_eq!(has(Transmission), glass);
+                let lit = |pass: Pass| pass.needed(mode, form(glass, outdoor, true, false));
+                let fires = [Burn, FireDistribution, FireSamples, FireReach];
+                assert!(fires.into_iter().all(|it| !has(it) && lit(it)));
+                let sky = [CloudNoise, Air, Clouds, CloudShadow];
+                let ground = [Breeze, RainCatch, RainFall, Listen];
+                assert!(sky.into_iter().chain(ground).all(|it| has(it) == outdoor));
+                let eyes = |lives| Meter.needed(mode, form(glass, outdoor, true, lives));
                 assert!(eyes(true) && !eyes(false));
                 if mode == Mode::QUALITY {
-                    assert!([1, 4, 6, 7].into_iter().all(|i| !has(i)));
+                    let native = [Resolve, Edges, EdgeSupport, GlassEdges];
+                    assert!(native.into_iter().all(|it| !has(it)));
                 } else {
-                    assert!(has(1) && has(4));
-                    assert_eq!(has(6), !outdoor);
-                    assert_eq!(has(7), !outdoor && glass);
+                    assert!(has(Resolve) && has(Edges));
+                    assert_eq!(has(EdgeSupport), !outdoor);
+                    assert_eq!(has(GlassEdges), !outdoor && glass);
                 }
             }
         }

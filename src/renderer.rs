@@ -5,7 +5,7 @@ use crate::{
     motion::{Kind, Part, Pose, Time},
     scene::{AT_FIRST, Camera, ROOMS, Scene, slim::Source},
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use ash::{
     util::read_spv,
     vk::{self, AccessFlags as Access, DescriptorType as Dt, PipelineStageFlags as Stage},
@@ -78,14 +78,23 @@ fn ray_queries_reject_nonfinite_origins_and_directions() {
 }
 
 mod listen;
+mod pass;
 mod place;
 mod power;
 mod presentation_check;
 pub use place::{Form, Over, Place};
 mod rain;
+use pass::Pass;
 mod sky;
 mod stains;
 mod terrain;
+
+/// An address on the card as the shaders take it, the lower half first, and
+/// two more words that belong to it.
+fn addressed(address: u64, more: [u32; 2]) -> UVec4 {
+    let [a, b] = more;
+    UVec4::new(address as u32, (address >> 32) as u32, a, b)
+}
 
 fn read_field<T: Pod>(g: &Arc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
     let dest = Buffer::new(g, field.size, Usage::TRANSFER_DST, true)?;
@@ -108,8 +117,10 @@ fn read_field<T: Pod>(g: &Arc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec
     dest.read()
 }
 
+// The field of one fire in shaders/fire_grid.glsl: its cells, the sums of the
+// tiles and of the layers, and the samples.
 const FIRE_WORDS: u64 = 64 * 64 * 128 + 8 * 8 * 128 + 128 + 8192;
-// And of fire_reach.glsl, with four directions to a word.
+// How far its light gets, in fire_reach.glsl, with four directions to a word.
 const REACH_WORDS: u64 = 64 * 64 / 4;
 
 #[repr(C)]
@@ -171,6 +182,8 @@ struct Frame {
     held: UVec4,
     compass: crate::legend::compass::Words,
 }
+// As long as the block in shaders/frame.glsl, in rows of four words.
+const _: () = assert!(size_of::<Frame>() == 600 * 16);
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
@@ -300,6 +313,9 @@ pub struct Settings {
     pub debug_view: u32,
 }
 
+/// What the driver gets for the path tracer, as much as the first thread has.
+const TRACE_STACK: usize = 8 << 20;
+
 struct Programs {
     g: Arc<Gpu>,
     dsl: vk::DescriptorSetLayout,
@@ -308,8 +324,8 @@ struct Programs {
     // bindings keep the existing per-stage storage buffer limit.
     sets: [vk::DescriptorSet; 3],
     layout: vk::PipelineLayout,
-    pipes: [vk::Pipeline; 24],
-    // Takes the place of pipes[0] on cards that can regroup paths.
+    pipes: [vk::Pipeline; Pass::ALL.len()],
+    // Takes the place of `Pass::Trace` on cards that can regroup paths.
     launch: Option<launch::Launch>,
 }
 impl Drop for Programs {
@@ -384,50 +400,18 @@ impl Programs {
         })
     }
 
-    // The reconstruction backend and the geometry class are fixed for
-    // this renderer, including across resize. Do not compile a traversal
-    // program whose dispatch is unreachable in this configuration.
-    fn needed(i: usize, mode: crate::dlss::Mode, form: Form) -> bool {
-        let reference = mode == crate::dlss::Mode::REFERENCE;
-        let Form {
-            glass,
-            outdoor,
-            fire,
-            living,
-            ..
-        } = form;
-        match i {
-            1 | 4 => reference,         // native resolve and edge samples
-            5 => glass,                 // transmission
-            6 => reference && !outdoor, // edge support in the test room
-            7 => reference && !outdoor && glass,
-            11..=13 | 22 => fire, // a hearth can be lit in a studio too
-            14..=21 => outdoor,   // atmosphere, meadow, precipitation and listening probes
-            meter::PASS => living,
-            _ => true, // includes replay counters
-        }
-    }
-
-    /// Pixels in a group of a pass over the film. No pixel sees the others
-    /// of its group in the passes that leave this open. The shape decides
-    /// how they walk through memory and how many the card has under way.
-    fn group(g: &Gpu, pass: usize) -> [u32; 2] {
-        let shape = match pass {
-            2 | 9 => [16, 8],
-            3 => [32, 4],
-            10 => [64, 16],
-            meter::PASS => [32, 18],
-            _ => [8, 8],
-        };
-        if shape[0] * shape[1] <= g.group_threads {
-            shape
-        } else {
-            [8, 8]
+    /// Record a pass with so many groups. Its buffers and images are bound.
+    fn run(&self, cmd: vk::CommandBuffer, pass: Pass, [x, y, z]: [u32; 3]) {
+        let pipe = self.pipes[pass as usize];
+        assert_ne!(pipe, vk::Pipeline::null(), "missing pass {pass:?}");
+        unsafe {
+            let d = &self.g.dev;
+            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, pipe);
+            d.cmd_dispatch(cmd, x, y, z);
         }
     }
 
     fn new(g: &Arc<Gpu>, settings: Settings, form: Form) -> Result<Self> {
-        let field_edges = form.outdoor;
         unsafe {
             let storage = Dt::STORAGE_BUFFER;
             let accel = Dt::ACCELERATION_STRUCTURE_KHR;
@@ -462,7 +446,7 @@ impl Programs {
                 pool: vk::DescriptorPool::null(),
                 sets: [vk::DescriptorSet::null(); 3],
                 layout: vk::PipelineLayout::null(),
-                pipes: [vk::Pipeline::null(); 24],
+                pipes: Default::default(),
                 launch: None,
             };
             let sizes = [
@@ -490,59 +474,15 @@ impl Programs {
                 &vk::PipelineLayoutCreateInfo::default().set_layouts(&[dsl]),
                 None,
             )?;
-            let mut wanted = [None; 24];
-            for (i, code) in [
-                include_bytes!(concat!(env!("OUT_DIR"), "/trace.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/resolve.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/reproject.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
-                if field_edges {
-                    include_bytes!(concat!(env!("OUT_DIR"), "/field_edges.spv")).as_slice()
-                } else {
-                    include_bytes!(concat!(env!("OUT_DIR"), "/coverage.spv")).as_slice()
-                },
-                include_bytes!(concat!(env!("OUT_DIR"), "/transmission.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/support.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/glass_aa.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/counters.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/atrous.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/burn.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/fire_distribution.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/fire_samples.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/cloud_noise.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/air.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/clouds.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/cloud_shadow.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/breeze.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/rain_catch.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/rain_fall.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/listen.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/fire_reach.spv")).as_slice(),
-                include_bytes!(concat!(env!("OUT_DIR"), "/meter.spv")).as_slice(),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                if !Self::needed(i, settings.dlss, form) {
+            let mut wanted = [None; Pass::ALL.len()];
+            let mut traced = None;
+            for pass in Pass::ALL {
+                if !pass.needed(settings.dlss, form) {
                     continue;
                 }
-                let profile = match i {
-                    0 => {
-                        u32::from(settings.temporal)
-                            | (u32::from(form.glass) << 1)
-                            | (u32::from(form.fill) << 2)
-                            | (u32::from(form.portal) << 3)
-                    }
-                    3 => 0u32,
-                    4 if field_edges => u32::MAX,
-                    4 | 6 => u32::from(form.free_canopy),
-                    9 => 1u32,
-                    10 => 2u32,
-                    _ => u32::MAX,
-                };
+                let profile = pass.profile(&settings, form);
                 let duel = u32::from(form.armed);
-                let [across, down] = Self::group(g, i);
+                let [across, down] = pass.group(g);
                 let forms = [form.threads, !form.living, form.people, form.broad_water];
                 let [threads, still, people, broad] = forms.map(u32::from);
                 let constants = [
@@ -556,18 +496,17 @@ impl Programs {
                     people,
                     broad,
                 ];
-                if i == 0
+                if pass == Pass::Trace
                     && settings.regroup
                     && let Some(rays) = &g.rays
                 {
-                    let info = crate::gpu::shader_constants(&constants);
-                    out.launch = Some(launch::Launch::new(g, rays, out.layout, &info)?);
-                    crate::load_mark("ray generation");
+                    traced = Some((rays, constants));
                     continue;
                 }
-                wanted[i] = Some((code, constants));
+                wanted[pass as usize] = Some((pass.module(form), constants));
             }
-            Self::compute(&mut out.pipes, wanted, |(code, constants)| {
+            let layout = out.layout;
+            let make = |(code, constants): (&[u8], _)| {
                 let info = crate::gpu::shader_constants(&constants);
                 let spv = read_spv(&mut Cursor::new(code))?;
                 let m = d.create_shader_module(
@@ -582,7 +521,7 @@ impl Programs {
                 let result = d.create_compute_pipelines(
                     vk::PipelineCache::null(),
                     &[vk::ComputePipelineCreateInfo::default()
-                        .layout(out.layout)
+                        .layout(layout)
                         .stage(stage)],
                     None,
                 );
@@ -594,6 +533,26 @@ impl Programs {
                     reason
                 })?;
                 Ok(pipes[0])
+            };
+            // The path tracer takes the driver longest, so nobody waits for it
+            // before all the others begin.
+            std::thread::scope(|scope| {
+                let trace = traced.map(|(rays, constants)| {
+                    let work = move || {
+                        let info = crate::gpu::shader_constants(&constants);
+                        launch::Launch::new(g, rays, layout, &info)
+                    };
+                    let thread = std::thread::Builder::new().stack_size(TRACE_STACK);
+                    thread.spawn_scoped(scope, work)
+                });
+                let trace = trace.transpose()?;
+                let others = Self::compute(&mut out.pipes, wanted, make);
+                if let Some(trace) = trace {
+                    let trace = trace.join();
+                    out.launch = Some(trace.unwrap_or_else(|_| bail!("ray generation panicked"))?);
+                    crate::load_mark("ray generation");
+                }
+                others
             })?;
             Ok(out)
         }
@@ -1141,24 +1100,53 @@ impl Renderer {
         self.frame_index = 0;
     }
     pub fn set_pose(&mut self, pose: Pose) {
-        if pose.camera != self.place.pose.camera
-            || self.place.pose.focus != pose.focus
-            || self.place.pose.transforms != pose.transforms
-            || self.place.pose.dress != pose.dress
-            || self.place.pose.light != pose.light
-            || self.place.pose.hour != pose.hour
-            || self.place.pose.fill != pose.fill
-            || (self.dlss.is_none() && self.place.pose.gain != pose.gain)
-            || self.place.pose.weather != pose.weather
-            || self.place.pose.wind != pose.wind
-            || self.place.pose.fire != pose.fire
-            || self.place.pose.fire_power != pose.fire_power
-            || self.place.pose.flames != pose.flames
-            || self.place.pose.sparks != pose.sparks
-            || self.place.pose.iron != pose.iron
-            || self.place.pose.ripples != pose.ripples
-            || self.place.pose.soaked != pose.soaked
-        {
+        // A new field has to be named here too, so that somebody decides
+        // whether a still picture may go on when it changes. The people move
+        // only with the wind and the fires, and take their blood and their
+        // wounds along.
+        let Pose {
+            marks: _,
+            flesh: _,
+            actors: _,
+            unseen: _,
+            hidden: _,
+            dress,
+            camera,
+            focus,
+            light,
+            hour,
+            fill,
+            gain,
+            transforms,
+            wind,
+            fire,
+            weather,
+            fire_power,
+            flames,
+            sparks,
+            iron,
+            ripples,
+            soaked,
+        } = &pose;
+        let old = &self.place.pose;
+        let still = *camera == old.camera
+            && *focus == old.focus
+            && *transforms == old.transforms
+            && *dress == old.dress
+            && *light == old.light
+            && *hour == old.hour
+            && *fill == old.fill
+            && (self.dlss.is_some() || *gain == old.gain)
+            && *weather == old.weather
+            && *wind == old.wind
+            && *fire == old.fire
+            && *fire_power == old.fire_power
+            && *flames == old.flames
+            && *sparks == old.sparks
+            && *iron == old.iron
+            && *ripples == old.ripples
+            && *soaked == old.soaked;
+        if !still {
             self.samples = 0;
         }
         self.camera = pose.camera;
@@ -1529,22 +1517,19 @@ impl Renderer {
                     &[p.sets[2]],
                     &[],
                 );
-                self.g
-                    .dev
-                    .cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[18]);
-                let groups = self.place.world.stem_count().div_ceil(64);
-                // What the grass did in a place that nobody saw is no past.
-                if self.place.old_wind.is_nan() {
-                    self.g.dev.cmd_dispatch(cmd, groups, 1, 1);
-                    self.q.barrier(
-                        compute,
-                        compute,
-                        Access::SHADER_WRITE,
-                        Access::SHADER_READ | Access::SHADER_WRITE,
-                    );
-                }
-                self.g.dev.cmd_dispatch(cmd, groups, 1, 1);
             }
+            let groups = [self.place.world.stem_count().div_ceil(64), 1, 1];
+            // What the grass did in a place that nobody saw is no past.
+            if self.place.old_wind.is_nan() {
+                p.run(cmd, Pass::Breeze, groups);
+                self.q.barrier(
+                    compute,
+                    compute,
+                    Access::SHADER_WRITE,
+                    Access::SHADER_READ | Access::SHADER_WRITE,
+                );
+            }
+            p.run(cmd, Pass::Breeze, groups);
             self.q.barrier(
                 compute,
                 compute | Stage::ACCELERATION_STRUCTURE_BUILD_KHR | Stage::HOST,
@@ -1626,11 +1611,10 @@ impl Renderer {
             Access::SHADER_READ | Access::SHADER_WRITE,
         );
         bind(cmd);
-        let dispatch = |index: usize| unsafe {
-            assert_ne!(p.pipes[index], vk::Pipeline::null(), "missing pass {index}");
-            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[index]);
-            let [across, down] = Programs::group(&p.g, index);
-            d.cmd_dispatch(cmd, w.div_ceil(across), h.div_ceil(down), 1);
+        // Over the whole film.
+        let dispatch = |pass: Pass| {
+            let [across, down] = pass.group(&p.g);
+            p.run(cmd, pass, [w.div_ceil(across), h.div_ceil(down), 1]);
         };
         if self.outdoor() {
             rain::catch(&self.q, p, &frame);
@@ -1648,7 +1632,7 @@ impl Renderer {
             let set = p.sets[self.frame_index as usize & 1];
             launch.record(&self.q, p.layout, set, [w, h]);
         } else {
-            dispatch(0);
+            dispatch(Pass::Trace);
         }
         if let Some(cache) = &self.place.cache {
             cache.collect(&self.q);
@@ -1661,49 +1645,42 @@ impl Renderer {
         let descriptor = p.sets[self.frame_index as usize & 1];
         if reconstruct {
             let outdoor = self.outdoor();
-            let mut filter = |slot: usize, shader: usize| {
+            let mut filter = |pass: Pass| {
                 self.q.barrier(
                     compute,
                     compute,
                     Access::SHADER_WRITE,
                     Access::SHADER_READ | Access::SHADER_WRITE,
                 );
-                dispatch(shader);
+                dispatch(pass);
                 if profiling {
                     self.q.stamp();
-                    timed[slot] = true;
+                    timed[pass.slot().expect("a pass with a time")] = true;
                 }
-                self.q.probe(match shader {
-                    2 => "reproject",
-                    3 => "filter 1",
-                    9 => "filter 2",
-                    10 => "filter 3",
-                    5 => "transmission",
-                    _ => "edges",
-                });
+                self.q.probe(pass.name());
             };
             // Ray Reconstruction consumes noisy transport directly. Retain a
             // parallel native estimate only for diagnostic layer readbacks.
             if s.denoises_itself(profiling) {
                 if self.place.form.glass {
-                    filter(0, 5);
+                    filter(Pass::Transmission);
                 }
-                filter(1, 2);
+                filter(Pass::Reproject);
                 // A stationary inspection has faded all the way to the raw
                 // mean. Keep advancing the histories so the next step is live.
                 // Offline capture and component views still need finalImage.
                 let inspecting = surface.is_some() && self.samples >= 768 && s.debug_view == 0;
                 if !inspecting {
-                    filter(2, 3);
-                    filter(3, 9);
-                    filter(4, 10);
+                    filter(Pass::FilterFine);
+                    filter(Pass::FilterMiddle);
+                    filter(Pass::FilterWide);
                     if self.dlss.is_none() && s.coverage > 0 {
-                        filter(5, 4);
+                        filter(Pass::Edges);
                         if !outdoor {
-                            filter(6, 6);
+                            filter(Pass::EdgeSupport);
                         }
                         if self.place.form.glass && !outdoor {
-                            filter(7, 7);
+                            filter(Pass::GlassEdges);
                         }
                     }
                 }
@@ -1745,7 +1722,7 @@ impl Renderer {
                 Access::SHADER_WRITE,
                 Access::SHADER_READ | Access::SHADER_WRITE,
             );
-            dispatch(1);
+            dispatch(Pass::Resolve);
             self.q.stamp();
         }
         if let Some(meter) = self.meter.as_mut().filter(|_| display) {
@@ -1846,9 +1823,8 @@ impl Renderer {
                 &[p.sets[self.frame_index.wrapping_sub(1) as usize & 1]],
                 &[],
             );
-            d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, p.pipes[8]);
-            d.cmd_dispatch(cmd, x, y, 1);
         }
+        p.run(cmd, Pass::Counters, [x, y, 1]);
         self.q.barrier(
             compute,
             Stage::TRANSFER,
