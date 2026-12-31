@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     footing::EYE,
     parish::{Kind, Lying, Moment, Slot, Sort, Thing},
-    people::{Rigid, Walk, joint},
+    people::{Rigid, Walk},
 };
 use glam::Vec2;
 use legend::kept;
@@ -329,10 +329,9 @@ impl System for Things {
         if let (Some(walk), Some(frame)) = (self.walk.clone(), frames.first_mut()) {
             self.goes(now, frame);
             if let Some(job) = &self.job {
-                let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-                let stood = frame.joint(joint::WAIST).point(waist);
+                let stood = walk.waist(frame);
                 (self.held, self.missed) = job.shows(&walk, frame);
-                self.aside = frame.joint(joint::WAIST).point(waist) - stood;
+                self.aside = walk.waist(frame) - stood;
             }
         }
         let far = |it: &Lying| now.lens.eye.distance(it.at.into());

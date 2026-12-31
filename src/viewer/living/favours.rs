@@ -5,7 +5,7 @@
 use super::{crafts, rest::Approach, *};
 use crate::{
     parish::{Place, Step},
-    people::{Walk, joint},
+    people::Walk,
 };
 use glam::Mat4;
 use std::{collections::BTreeMap, sync::Arc};
@@ -248,12 +248,11 @@ impl System for Favours {
             now.parish.laden = None;
         }
         if full.is_some() || low > 0. {
-            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-            let stood = frame.joint(joint::WAIST).point(waist);
+            let stood = walk.waist(frame);
             let share = if full.is_some() { 1. } else { low };
             let pail = crafts::pail(&walk, frame, share, low);
             self.pail = full.is_some().then_some(pail);
-            self.aside = frame.joint(joint::WAIST).point(waist) - stood;
+            self.aside = walk.waist(frame) - stood;
         }
         Ok(())
     }

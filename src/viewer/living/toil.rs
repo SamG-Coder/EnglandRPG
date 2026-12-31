@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     parish::{Place, Skill, Step, Task},
-    people::{Walk, joint},
+    people::Walk,
 };
 use glam::Mat4;
 use std::sync::Arc;
@@ -301,13 +301,9 @@ impl System for Toil {
         if works {
             now.parish.trains(&LEARNS, now.passed);
         }
-        let middle = |frame: &Frame| {
-            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-            frame.joint(joint::WAIST).point(waist)
-        };
-        let stood = middle(frame);
+        let stood = walk.waist(frame);
         self.tool = crafts::holds(at.craft, at.turn, at.hands, &walk, frame);
-        self.aside = middle(frame) - stood;
+        self.aside = walk.waist(frame) - stood;
         if at.rounds >= at.goal {
             let whose = at.whose.clone();
             at.rounds = 0;

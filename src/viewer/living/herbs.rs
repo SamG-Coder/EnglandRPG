@@ -785,10 +785,9 @@ impl System for Herbs {
         (self.heads).extend(frames.iter().map(|it| it.joint(joint::HEAD).point(head)));
         self.goes(now, &frames[0]);
         self.dries(now);
-        let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-        let stood = frames[0].joint(joint::WAIST).point(waist);
+        let stood = walk.waist(&frames[0]);
         self.shows(&walk, &mut frames[0]);
-        self.aside = frames[0].joint(joint::WAIST).point(waist) - stood;
+        self.aside = walk.waist(&frames[0]) - stood;
         Ok(())
     }
 

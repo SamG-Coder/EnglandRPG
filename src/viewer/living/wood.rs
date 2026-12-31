@@ -901,11 +901,7 @@ impl System for Wood {
         self.minds(now);
 
         let frame = &mut frames[0];
-        let middle = |frame: &Frame| {
-            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-            frame.joint(crate::people::joint::WAIST).point(waist)
-        };
-        let stood = middle(frame);
+        let stood = walk.waist(frame);
         let cut = self.cuts(&walk, frame);
         self.binds(&walk, frame);
         self.load = None;
@@ -913,7 +909,7 @@ impl System for Wood {
             let floor = &*now.floor;
             self.carries(&walk, frame, |p| floor.ground_height(p));
         }
-        self.aside = middle(frame) - stood;
+        self.aside = walk.waist(frame) - stood;
         self.sees(now, cut);
         Ok(())
     }

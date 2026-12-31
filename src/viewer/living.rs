@@ -170,7 +170,7 @@ impl Now<'_> {
     pub fn tell(&mut self, who: &str, line: &str) -> f32 {
         let name = parish::PEOPLE.get(who).map_or("Somebody", |it| it.known());
         let line = format!("{}: {line}", law::words::begins(name));
-        let lasts = LINE + LETTER * line.chars().count() as f32;
+        let lasts = lasts(&line);
         let (him, seconds) = (self.view.eye.truncate(), f64::from(lasts) * hours::PACE);
         self.parish.call(who, him, seconds);
         *self.cue = Some((legend::kept(line), lasts));
@@ -229,6 +229,11 @@ impl Now<'_> {
         let trough = self.errand.as_ref().is_some_and(|job| job.busy());
         trough || self.parish.laden.is_some()
     }
+}
+
+/// Seconds for which a line of this length stays.
+fn lasts(line: &str) -> f32 {
+    LINE + LETTER * line.chars().count() as f32
 }
 
 /// Why no hours can go by now, if somebody is after him.

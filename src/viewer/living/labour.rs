@@ -5,7 +5,7 @@ use super::{rest::RATE, *};
 use crate::{
     footing::Obstacle,
     parish::{self, Calling, Errand, Skill},
-    people::{Walk, joint},
+    people::Walk,
     sound::Blow,
 };
 use glam::Mat4;
@@ -217,7 +217,7 @@ impl Labour {
             .get(MASTER)
             .map_or("Somebody", |it| it.known());
         let line = format!("{name}: {line}");
-        let lasts = LINE + LETTER * line.chars().count() as f32;
+        let lasts = lasts(&line);
         if now.view.eye.truncate().distance(SMITH) < HEARS {
             *now.cue = Some((legend::kept(line), lasts));
         }
@@ -515,11 +515,7 @@ impl System for Labour {
         let own = self.at.as_ref().filter(|at| at.approach.is_none());
         if let Some(walk) = self.walks.first() {
             let frame = &mut frames[0];
-            let middle = |frame: &Frame| {
-                let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
-                frame.joint(joint::WAIST).point(waist)
-            };
-            let stood = middle(frame);
+            let stood = walk.waist(frame);
             if let Some(at) = own {
                 let (sledge, _missed) =
                     (self.smithy).helps((at.post, at.hands), ahead, ground, (walk, frame));
@@ -530,7 +526,7 @@ impl System for Labour {
                 }
             }
             self.coal.show(walk, frame, ground);
-            self.aside = middle(frame) - stood;
+            self.aside = walk.waist(frame) - stood;
         }
         Ok(())
     }
