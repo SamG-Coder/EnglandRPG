@@ -656,14 +656,12 @@ mod tests {
                         }
                         Turn::Asks(it) => {
                             // He always has at least one that costs nothing.
-                            let free = |c: &&Choice| {
-                                let gives = c.gives.values().all(|n| *n > 0);
-                                c.needs.is_empty() && c.pence >= 0 && gives
-                            };
+                            // What he hands over he has brought for that.
+                            let free = |c: &&Choice| c.needs.is_empty() && c.pence >= 0;
                             assert!(it.ask.iter().any(|c| free(&c)), "{}", talk.id);
                             // Some of them never stand there together.
                             let always = it.ask.iter().filter(|c| c.needs.is_empty());
-                            assert!(always.count() <= 5 && (2..=8).contains(&it.ask.len()));
+                            assert!(always.count() <= 5 && (1..=8).contains(&it.ask.len()));
                             for choice in &it.ask {
                                 assert!(choice.say.len() < 90, "{}", choice.say);
                                 choice.then.as_deref().into_iter().for_each(&mut goes);

@@ -3,7 +3,6 @@
  "arc": "chosen",
  "basis": "C",
  "kind": "story",
- "called": "A clerk",
  "known": {"why": "Somebody has called for the grave, because three strangers are at the tithe barn."},
  "with": "peter",
  "near": 5.0,

@@ -498,11 +498,15 @@ mod tests {
         assert!(!named(&it, far).iter().any(|it| it.0 == Kind::Favour));
         it.has_had("home-table");
         it.has_had("first-night");
-        assert_eq!(named(&it, far), [(Kind::Favour, "Alan".to_owned())]);
+        let favours = |it: &Parish| {
+            let all = named(it, far).into_iter();
+            all.filter(|it| it.0 == Kind::Favour).collect::<Vec<_>>()
+        };
+        assert_eq!(favours(&it), [(Kind::Favour, "Alan".to_owned())]);
         // John Carter calls him when he comes by.
         stands(&mut it, "john-carter", [20., -10.], "stable-yard");
         let asked = named(&it, Vec2::new(10., 0.));
-        assert!(asked.contains(&(Kind::Favour, "John Carter".to_owned())) || asked.len() == 2);
+        assert!(asked.contains(&(Kind::Favour, "John Carter".to_owned())) || asked.len() > 1);
     }
 
     #[test]

@@ -905,10 +905,10 @@ impl Speech {
             return;
         };
         let at = Vec2::from(other.at);
-        let most = opens.talk.near.unwrap_or(NEAR);
+        let around = opens.talk.near.unwrap_or(NEAR);
         for who in &opens.talk.may {
             let there = now.parish.folk.get(who).filter(|it| it.awake());
-            let there = there.is_some_and(|it| Vec2::from(it.at).distance(at) < most);
+            let there = there.is_some_and(|it| Vec2::from(it.at).distance(at) < around);
             let there = there && !now.parish.is_dead(who);
             let k = number(who).filter(|k| there && *k < self.walks.len());
             cast.extend(k.map(|k| (who.clone(), k)));
@@ -933,7 +933,7 @@ impl Speech {
         // The others have to be there already.
         let near = |(who, _): &(String, usize)| {
             let it = now.parish.folk.get(who);
-            it.is_some_and(|it| Vec2::from(it.at).distance(at) < most)
+            it.is_some_and(|it| Vec2::from(it.at).distance(at) < around)
         };
         if !opens.seated && !cast.iter().skip(1).all(near) {
             return;

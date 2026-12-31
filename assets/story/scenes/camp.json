@@ -10,7 +10,7 @@
  "after": [],
  "if": [],
  "over": ["camp-cart"],
- "missed": {"sets": {"cart_said": "coming"}, "says": "You took Adam's purse. You told him that a cart was coming, and you marched with the others."},
+ "missed": {"sets": {"cart_said": "coming"}},
  "stands": [
   {"place": "camp", "days": ["1367-07-29", "1367-07-29"], "before": ["lie-down"],
    "who": {
