@@ -3,6 +3,7 @@ import collections
 import sys
 import unittest
 import zlib
+from copy import copy
 from pathlib import Path
 
 import numpy as np
@@ -143,6 +144,16 @@ class Within(unittest.TestCase):
                     home.box()
                     shut += home.boxed
         self.assertGreater(shut, 25)
+
+    def test_steps_are_long_enough_for_a_boot_or_the_stairs_are_boarded_in(self):
+        treads = [h.plan.tread for h in self.houses if h.plan.stairs]
+        self.assertGreater(len(treads), 25)
+        self.assertGreater(min(treads), within.LADDER)
+        narrow = copy(next(h.plan for h in self.houses if h.plan.stairs))
+        narrow.wide = 3.4
+        narrow.x1 = narrow.wide-within.INNER
+        narrow.settle(np.random.default_rng(1))
+        self.assertLess(narrow.tread, within.LADDER)
 
     def test_one_comes_off_the_stairs_and_to_every_window_above(self):
         rooms = 0

@@ -27,6 +27,7 @@ THICK = .11                      # of the walls between the rooms
 WAY = .80                        # so wide is every way through a house. The map of the ground
                                  # has turned cells of an eighth of a metre, which take some of it
 STEP = .205, .20                 # how high and how long a step of the stairs is
+LADDER = .155                    # with shorter steps nobody could go down them on his feet
 STAIR = .86                      # how wide they are
 LANDING = .62                    # the last of them lies level with the boards above
 BOARDS = .02                     # these lie so high over the top of the storey below
@@ -94,6 +95,7 @@ class Plan:
         self.level = SILL+self.high+BOARDS
         self.steps = int(np.ceil((self.level-FLOOR)/STEP[0]))
         self.run = min((self.steps-1)*STEP[1]+LANDING, w-2*INNER-1.30)
+        self.tread = (self.run-LANDING)/max(self.steps-1, 1)
         self.stairs = None
         if self.storeys > 1:
             a, b = (self.x1-self.run, self.x1) if self.side > 0 else (self.x0, self.x0+self.run)
