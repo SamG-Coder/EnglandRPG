@@ -221,23 +221,31 @@ def offices(found):
                 found.add("an office", row["id"], f"{row['speaker']} is no {m[1].lower()} on {row['from']}")
 
 
+def told(event):
+    """The id of the line that tells what happens in a scene."""
+    return f"{'begin' if '.' in event else 'scene'}.{event}.what"
+
+
 WEEK = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
 
 
 def weekdays(found):
     """The story names a day of the week or a feast for a scene on another day."""
-    feasts = {r["feast"]: r["date"][5:] for r in DB.execute("select * from days where feast<>'' and date like '1369%'")}
     for event in DB.execute("select * from events").fetchall():
         days = DB.execute("select * from days where date between ? and ?", (event["date"], event["until"])).fetchall()
-        first = event["what"].split(". ")[0]
+        first, own = event["what"].split(". ")[0], told(event["id"])
         for name in WEEK:
             if re.search(rf"\b[Oo]n (?:the |a )?{name}\b(?! (?:the|before))", first) and all(d["weekday"] != name for d in days):
-                found.add("a weekday", f"scene.{event['id']}.what", f"“{name}”, but it is {days[0]['weekday']}")
+                found.add("a weekday", own, f"“{name}”, but it is {days[0]['weekday']}")
         for name in ("Martinmas", "All Souls", "Michaelmas", "Candlemas", "Lammas", "Epiphany", "Easter Day"):
             if re.search(rf"\b(?:At|On) {name}\b", first):
-                near = {"Martinmas": "11-11", "All Souls": "11-02", "Michaelmas": "09-29", "Candlemas": "02-02", "Lammas": "08-01", "Epiphany": "01-06"}.get(name)
-                if near and all(d["date"][5:] != near for d in days):
-                    found.add("a feast", f"scene.{event['id']}.what", f"“{name}” is on {near} and the scene on {event['date']}")
+                if name == "Easter Day":
+                    if all(d["feast"] != "Easter Sunday" for d in days):
+                        found.add("a feast", own, f"“{name}” is not on {event['date']}")
+                    continue
+                near = {"Martinmas": "11-11", "All Souls": "11-02", "Michaelmas": "09-29", "Candlemas": "02-02", "Lammas": "08-01", "Epiphany": "01-06"}[name]
+                if all(d["date"][5:] != near for d in days):
+                    found.add("a feast", own, f"“{name}” is on {near} and the scene on {event['date']}")
 
 
 #: Words that belong to an hour of the day, from and to, or to months.
@@ -265,7 +273,9 @@ def moments(found):
             first = DB.execute("select id from lines where talk=? and part='street' limit 1", (own,)).fetchone()
             found.add("no circumstances", first["id"], f"“{own}” has no hour, place or doing")
     for row in DB.execute("select * from lines where kind in ('said','chosen')").fetchall():
-        it = have.get((row["talk"], int(row["part"] == "street")))
+        # What is said at work has its hours under the name of the calling.
+        at_work = row["part"] == "work"
+        it = have.get((f"work {row['talk']}", 1) if at_work else (row["talk"], int(row["part"] == "street")))
         hours = json.loads(it["hours"]) if it and it["hours"] and it["hours"] != "null" else None
         day = (it["day"] if it else None) or row["from"]
         for pattern, first, last in HOURS:

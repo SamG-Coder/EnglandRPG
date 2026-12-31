@@ -57,15 +57,24 @@ def slug(text):
 # The story.
 
 
+def scene_of():
+    """How the book calls a scene that a talk names. One of a beginning has the
+    beginning before its own name."""
+    starts = read(STORY / "beginnings.json")["beginnings"]
+    full = {s["id"]: f"{start['id']}.{s['id']}" for start in starts for s in start["scenes"]}
+    return lambda name: full.get(name, name)
+
+
 def talks(arc):
     dates = {s["id"]: (s["date"], s.get("until", s["date"])) for s in arc["scenes"]}
+    called = scene_of()
     for path in sorted((STORY / "talks").glob("*.json")):
         talk, file = read(path), f"assets/story/talks/{path.name}"
         him, other = talk.get("by", "william"), talk["with"]
         begins, ends = talk.get("days", dates.get(talk["arc"], ("", "")))
         ends = ends or dates[talk["arc"]][1]
         needs = [*talk.get("if", ()), *([f"after {talk['after']}"] if talk.get("after") else [])]
-        common = dict(file=file, scene=talk["arc"], talk=talk["id"], begins=begins, ends=ends)
+        common = dict(file=file, scene=called(talk["arc"]), talk=talk["id"], begins=begins, ends=ends)
         for part, turns in talk["parts"].items():
             for n, turn in enumerate(turns, 1):
                 here = dict(common, part=part, needs=needs + list(turn.get("if", ())))
