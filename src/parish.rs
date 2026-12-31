@@ -77,6 +77,7 @@ pub use rounds::{Days, Due, Rounds, local};
 pub use scenes::Prop;
 pub use sentence::{Doom, Judged, Sentence};
 pub use skill::{About, Skill};
+pub use story::With;
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, MORNING, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
