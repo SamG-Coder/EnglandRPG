@@ -107,6 +107,25 @@ fn rests(at: Vec2, along: Vec2, ground: impl Fn(Vec2) -> f32) -> Rigid {
     }
 }
 
+/// He has something long on his shoulder, up to `share`. Returns where its
+/// middle is, with its Z along it.
+pub(super) fn bears(walk: &Walk, frame: &mut Frame, share: f32) -> Rigid {
+    let load = strokes::lifts(strokes::LIFTS);
+    let load = load.moved(Rigid::moved(share * labour::strokes::sways(walk, frame)));
+    let hands = load.hands.map(|hand| {
+        hand.map(|it| Held {
+            share: share * it.share,
+            ..it
+        })
+    });
+    hold(walk, frame, Trunk::default(), hands);
+    let him = Rigid {
+        rotation: frame.facing.unwrap_or(Quat::IDENTITY),
+        offset: frame.root,
+    };
+    him.then(load.thing)
+}
+
 /// How a faggot is turned on the ground, and how high its middle is.
 fn lain() -> Rigid {
     let level = rests(Vec2::new(0., -strokes::BEFORE), Vec2::X, |_| 0.);

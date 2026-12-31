@@ -76,5 +76,183 @@
       "wronged": "I can't give you a lantern, Will. Not after what you did."
     },
     "basis": "E for a watch in every village at night from Ascension to Michaelmas (docs/history/light.md). C that a man is paid to stand it for others, for the two rounds, the ranks and what they are paid. work.json has the same guess."
+  },
+  {
+    "id": "reaper",
+    "name": "Reaper",
+    "master": "walter",
+    "job": "reap",
+    "skill": "strength",
+    "at": "out on the western strips",
+    "begins": "a little after sunrise",
+    "does": "Cut corn with the others, a hand above the ground.",
+    "tasks": [
+      { "id": "swathe", "line": "Reap beside the others", "how": "Take a place on the strips. A sickle lies there for you.", "times": 4,
+        "work": { "craft": "reap", "rounds": 14, "spots": [[[-218.4, -40.6], [0.2, -1.0]], [[-223.0, -38.4], [0.3, -1.0]], [[-217.8, -31.0], [-0.2, -1.0]], [[-223.2, -30.2], [0.4, -1.0]]] } }
+    ],
+    "ranks": [
+      { "days": 0, "name": "New on the strips", "pay": 16 },
+      { "days": 3, "name": "Reaper", "pay": 18 },
+      { "days": 8, "name": "First on the strip", "pay": 20 }
+    ],
+    "brings": 40,
+    "says": {
+      "terms": "It's fourpence a day and your dinner out here with us. They're not allowed to give that much, so you needn't tell it to anybody.",
+      "takes": "Take a sickle and go in beside Agnes. She'll show you how low we cut.",
+      "tomorrow": "Come out with the rest of us in the morning, as soon as there's light enough to see the stalks.",
+      "first": "You're here, that's good. There's a sickle lying on the headland for you.",
+      "again": "That's clean enough. Go on with the next one while it's dry.",
+      "next": "Leave the sickle there and go and help the others.",
+      "paid": "That's your fourpence, Will, and you've earned it. If the weather holds I'll want you again tomorrow.",
+      "grown": "You've stopped looking at your hands, I see. There'll be a halfpenny more for you from tomorrow.",
+      "leaves": "It's up to you. I'll find somebody at Fimber if I have to.",
+      "lost": "I had three days without rain and a man short, Will. Ask me again when I've forgotten it.",
+      "wronged": "I don't want you on my land. You know very well why."
+    },
+    "basis": "E for the pay of a day of reaping and the food (assets/story/work.json, Putnam C 20, C 113, C 205), and that it was more than the statute of 1351 allowed. R for the sickle and for cutting low beside each other. C for the ranks and what Walter says."
+  },
+  {
+    "id": "binder",
+    "name": "Binder",
+    "master": "richard",
+    "job": "bind",
+    "skill": "strength",
+    "at": "at the ricks north of the green",
+    "begins": "an hour after sunrise",
+    "does": "Rake up what the reapers leave, and pitch sheaves to the rick.",
+    "tasks": [
+      { "id": "rakings", "line": "Rake the loose corn together", "how": "On the strips behind the reapers, beyond the western gate.", "times": 2,
+        "work": { "craft": "rake", "rounds": 9, "spots": [[[-215.6, -36.4], [-0.6, -0.8]], [[-214.2, -29.6], [-1.0, 0.1]], [[-224.8, -45.8], [0.5, -0.9]]] } },
+      { "id": "sheaves", "line": "Pitch sheaves to the rick", "how": "The rick stands at the north end of the lane.", "times": 3,
+        "work": { "craft": "pitch", "rounds": 7, "spots": [[[6.9, 58.0], [-0.35, 1.0]], [[7.4, 61.6], [-1.0, 0.2]], [[12.6, 60.4], [-0.35, 1.0]]] } }
+    ],
+    "ranks": [
+      { "days": 0, "name": "New at the rick", "pay": 12 },
+      { "days": 3, "name": "Binder", "pay": 13 },
+      { "days": 10, "name": "Rick man", "pay": 15 }
+    ],
+    "brings": 30,
+    "says": {
+      "terms": "I can give you threepence a day and your dinner. There's the raking behind the reapers, and then the rick.",
+      "takes": "Good lad. Go out to the strips first and rake up what they've left lying, because I don't want it said that we waste it.",
+      "tomorrow": "Come to me in the morning when the dew's going off. It only rots if we stack it wet.",
+      "first": "The rakings come first, Will, out on the strips. After that you'll find me at the rick.",
+      "again": "That's it. There's more where that came from.",
+      "next": "That'll do out here. Now come over to the rick, I've nobody left who can reach the top.",
+      "paid": "Here's your threepence. Your father used to stand just there with the same fork.",
+      "grown": "You build a straight rick now. I'm going to give you a little more for it from tomorrow.",
+      "leaves": "Well, I can't keep you. Tell your mother I asked after her.",
+      "lost": "I counted on you for three days, and I'm too old to go running after anybody. Ask me again next week.",
+      "wronged": "Not after that, Will. I have to answer for every sheaf in this village."
+    },
+    "basis": "R for the pay with food (assets/story/work.json, Putnam C 69, C 78, C 89), for raking behind the reapers and for the fork. C for the ranks, for the order of the day and for what Richard says."
+  },
+  {
+    "id": "tither",
+    "name": "Tithe man",
+    "master": "thomas",
+    "job": "tithe",
+    "skill": "strength",
+    "at": "at the tithe barn on the hill",
+    "begins": "after the morning Mass",
+    "does": "Pitch up the tenth sheaf from every cart, and sweep the floor.",
+    "tasks": [
+      {
+        "id": "tithe-sheaves",
+        "line": "Pitch the tithe sheaves",
+        "how": "In the lord's barn on the hill, past the last houses to the west.",
+        "times": 4,
+        "work": {
+          "craft": "pitch",
+          "rounds": 7,
+          "spots": [
+            [
+              [
+                -50.2,
+                124.4
+              ],
+              [
+                -0.3,
+                1.0
+              ]
+            ],
+            [
+              [
+                -50.8,
+                127.0
+              ],
+              [
+                -0.3,
+                1.0
+              ]
+            ]
+          ]
+        }
+      },
+      {
+        "id": "tithe-floor",
+        "line": "Sweep the barn floor",
+        "how": "What has fallen out of the sheaves belongs to the church too.",
+        "times": 1,
+        "work": {
+          "craft": "sweep",
+          "rounds": 12,
+          "spots": [
+            [
+              [
+                -49.6,
+                122.6
+              ],
+              [
+                1.0,
+                0.1
+              ]
+            ],
+            [
+              [
+                -50.4,
+                125.6
+              ],
+              [
+                1.0,
+                0.1
+              ]
+            ]
+          ]
+        }
+      }
+    ],
+    "ranks": [
+      {
+        "days": 0,
+        "name": "New at the barn",
+        "pay": 8
+      },
+      {
+        "days": 3,
+        "name": "Tithe man",
+        "pay": 9
+      },
+      {
+        "days": 10,
+        "name": "The rector's man",
+        "pay": 11
+      }
+    ],
+    "brings": 20,
+    "says": {
+      "terms": "It's twopence a day and your dinner. I know what Walter pays, but he pays you for what he hopes to have, and I for what God has already sent.",
+      "takes": "Good. The carts come in all morning, so go up to the barn and take the fork.",
+      "tomorrow": "Come after Mass tomorrow. You might even come before it.",
+      "first": "The fork's by the door, William. Put the wheat on the left and the barley on the right, or I'll never find out who gave what.",
+      "again": "Every tenth one, and they still send me the wet ones. Go on, there's another cart.",
+      "next": "That's the last cart for today. Now sweep up what's fallen out, it's a loaf or two.",
+      "paid": "Here's your twopence. I've written it down, so I'll know if I try to give it to you twice.",
+      "grown": "I've stopped counting after you, William. You'll have a little more from tomorrow.",
+      "leaves": "Then I'll have to carry them up myself, and preach about it on Sunday.",
+      "lost": "I had to ask Hugh, and he dropped a sheaf on his own foot. Ask me again next week.",
+      "wronged": "You'll have to come to me for something else before you come to me for work."
+    },
+    "basis": "E for a tenth of the corn and for its own barn (docs/history/economy.md, Wharram XIII p. 316). R for a man who pitched it up, with food and the pay of assets/story/work.json. C for the ranks and what Sir Thomas says."
   }
 ]

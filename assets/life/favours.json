@@ -1,0 +1,209 @@
+{
+ "about": "What the people of the village ask him for. Who asks, what he calls over the lane, what he wants, and what has to be done for it one step after the other: 'bring' so many of a thing, 'work' with a tool in the yard of whoever asks, carry 'water' there, or 'tell' somebody something in one of several 'ways'. Which way he takes is kept, and the thanks and the pay may be others for it. 'every' is the number of days after which the same people may ask again. Without it that only happens once. 'days' are month and day. What is paid is in farthings, 'gets' is a thing, and 'good' says how much better or worse somebody thinks of him. The basis says E for evidence, R for reconstruction, C for something we decided. Who wants what comes from assets/story/residents.json, and the prices from docs/history/economy.md.",
+ "favours": [
+  {"id": "water", "basis": "R, water was carried by hand, and the old had to ask for it. C who asks and what is given", "who": ["avice", "isolda-wrightson", "richard-lowson", "alice-del-grene", "christian-adamson"], "every": 2,
+   "calls": "William! Have you a moment?",
+   "asks": ["There's no water in the house, and I can't carry a pail that far today. Would you fetch me one?"],
+   "yes": "Give me the pail.", "no": "I can't now.",
+   "steps": [{"water": 1}],
+   "waits": "I can't put the pot on until there's water in it.",
+   "thanks": ["Put it down by the door. That's a weight off my mind, and there's a loaf in it for you."], "gets": "loaf", "good": 1},
+
+  {"id": "home-water", "basis": "C, his mother has her hands in the dough in the morning", "who": ["margaret"], "every": 2,
+   "calls": "Will, before you go anywhere.",
+   "asks": ["The pail's empty and I've got the dough to see to. Bring me some water up, and then you can go where you like."],
+   "yes": "Give it here.", "no": "Later, mother.",
+   "steps": [{"water": 1}],
+   "waits": "It's still empty, Will.",
+   "thanks": ["That's better. Take some cheese with you, or you'll come home hungry again."], "gets": "cheese", "good": 1},
+
+  {"id": "home-wood", "basis": "R, wood for the fire had to be fetched from outside the village. C for the rest", "who": ["margaret"], "every": 5,
+   "calls": "Will, have you looked at the woodpile?",
+   "asks": ["That's all we've got left, and the evenings are getting cold. When you cut hazel, bring one of them home before you sell the others."],
+   "yes": "I'll bring one.", "no": "We'll manage a bit longer.",
+   "steps": [{"bring": "faggot", "count": 1}],
+   "waits": "One would do for now, Will.",
+   "thanks": ["Good. Put it by the hearth, and we'll have a proper fire tonight. I kept you some bacon."], "gets": "bacon", "good": 1},
+
+  {"id": "faggots", "basis": "R, wood for the fire was bought from whoever had time to cut it. E for a price of about a halfpenny a faggot in assets/life/things/wood.json", "who": ["margery-lowson", "avice", "isolda-wrightson", "maud", "emma-sisson"], "every": 3,
+   "calls": "William, you know where the hazel is, don't you?",
+   "asks": ["I've wood for tonight and then it's gone. If you cut me two faggots I'd give you three halfpence for them."],
+   "yes": "I'll cut you two.", "no": "Not today.",
+   "steps": [{"bring": "faggot", "count": 2}],
+   "waits": "Have you been up to the hazel yet? Two faggots would do.",
+   "thanks": ["They're good and dry, too. Here's your three halfpence."], "farthings": 6, "good": 1},
+
+  {"id": "byre", "basis": "R, litter was forked out of the byres while the others were in the field. C for the pay, a part of a day's wage", "who": ["emma-colynson", "alice-del-garth", "alice-theker", "joan-nikson"], "every": 2,
+   "calls": "You there, William! Do you want to earn a halfpenny?",
+   "asks": ["Everybody's out with the corn and nobody has touched the litter in the yard. Fork it over to the heap for me and you'll have a halfpenny and something to drink."],
+   "yes": "Where's the fork?", "no": "I've work of my own.",
+   "steps": [{"work": "fork", "rounds": 12, "line": "Fork the litter"}],
+   "waits": "The fork's in the yard, and so is the litter.",
+   "thanks": ["That looks like a yard again. There's your halfpenny, and sit down with this."], "farthings": 2, "gets": "ale-cup", "good": 1},
+
+  {"id": "yard", "basis": "R, a yard is swept before corn is put down in it. C for the rest", "who": ["alice-hudson", "agnes-nelson", "alice-rogerson", "joan-hobson"], "every": 3,
+   "calls": "William! Are you any good with a broom?",
+   "asks": ["They're bringing sheaves into the yard this evening. Will you sweep it for me? I've still got the milk to strain."],
+   "yes": "I'll sweep it.", "no": "You'd better ask somebody else.",
+   "steps": [{"work": "sweep", "rounds": 14, "line": "Sweep the yard"}],
+   "waits": "The broom's by the wall.",
+   "thanks": ["Done already? I'd still be sweeping when the cart came in. Here, have some cheese."], "gets": "cheese", "good": 1},
+
+  {"id": "waybread", "basis": "E, waybread was laid on wounds (docs/history). C who has cut himself", "who": ["beatrice-carter", "alice-theker", "alice-nikson", "margery-lowson"], "days": ["09-01", "10-20"], "every": 5,
+   "calls": "William, do you know waybread when you see it?",
+   "asks": ["One of ours has cut his hand on a sickle, not deep, but it won't close. I want some waybread to lay on it."],
+   "yes": "I'll look for some.", "no": "I wouldn't know it.",
+   "steps": [{"bring": "waybread", "count": 1}],
+   "waits": "It grows where people walk, along the edge of the lane.",
+   "thanks": ["That's the one. I'll bruise it and tie it on, and it'll be shut by Sunday. This is for your trouble."], "farthings": 1, "gets": "cheese", "good": 1},
+
+  {"id": "bread", "basis": "R, whoever had reapers had to feed them. E, a loaf for a farthing (assets/story/work.json)", "who": ["emma-colynson", "alice-del-garth", "joan-nikson"], "days": ["09-01", "09-20"], "every": 3,
+   "calls": "William! Are you going past the oven?",
+   "asks": ["I've counted wrong, and there are more mouths in the field than loaves. Get me two from somewhere and I'll pay you a penny for them."],
+   "yes": "Two loaves. I'll find them.", "no": "I'm not going that way.",
+   "steps": [{"bring": "loaf", "count": 2}],
+   "waits": "Two loaves, William. They stop for their dinner at noon.",
+   "thanks": ["Now nobody goes hungry out there. Here's your penny."], "farthings": 4, "good": 1},
+
+  {"id": "john-home", "basis": "C, after what his mother says of him (assets/story/residents.json)", "who": ["alice-del-grene"], "every": 6,
+   "calls": "William, have you seen my John anywhere?",
+   "asks": ["He's been with the flock since before it was light, and he went without his bread. Tell him he's to come home and eat."],
+   "yes": "I'll tell him.", "no": "I'm not going up there.",
+   "steps": [{"tell": "john-del-grene", "ways": [
+     {"say": "Your mother wants you home. You've had nothing to eat.", "answer": "I can't leave them by themselves. Tell her I'll come when my father's up here."}]}],
+   "waits": "He'll be wherever the sheep are.",
+   "thanks": ["When his father's up there. That'll be this evening, then. Well, at least I know, and thank you."], "good": 1},
+
+  {"id": "mantle", "basis": "C, from the wishes of Avice and what Thomas Sisson knows (assets/story/residents.json)", "who": ["avice"], "days": ["09-01", "11-11"],
+   "calls": "William, come here. You're not afraid of a tailor, are you?",
+   "asks": ["Laurence has had my blue mantle to turn since haytime. Every week it's nearly done, and I'd like it on my back before the frost."],
+   "yes": "I'll go and ask him.", "no": "That's between you and him.",
+   "steps": [{"tell": "laurence", "opens": "If it's the blue mantle, it's nearly done.", "ways": [
+     {"say": "It's been nearly done since haytime. Show it to me.", "answer": "All right. I cut it too short, and I hid it behind the loom. Tell her I'll sew a border round it and she needn't pay me a penny.", "good": {"laurence": -1}},
+     {"say": "She'd only like to know which day.", "answer": "By Michaelmas. You can tell her I said so.", "thanks": "Michaelmas. He told me Lammas before that, and I believed him.", "farthings": 0, "gets": ""}]}],
+   "waits": "He's in the east row, at the Sissons'. You'll hear the loom.",
+   "thanks": ["Too short! Why couldn't he tell me that? A border will do. Since I don't have to pay him, here's a penny for you."], "farthings": 4, "good": 2},
+
+  {"id": "ale", "basis": "E, ale sold without the tasters was fined (docs/history/economy.md). C for the two women", "who": ["joan"], "days": ["09-01", "11-11"],
+   "calls": "William. Come round here, where they can't hear us.",
+   "asks": ["The tasters are at my door every time I brew. Somebody in North Row sells it out of the back door and pays nothing.", "I think it's Agnes Nelson. See if she'll sell you a jug, and find out when you can have it."],
+   "yes": "I'll ask her.", "no": "Leave me out of it.",
+   "steps": [{"tell": "agnes-nelson", "ways": [
+     {"say": "They say you've ale to sell.", "answer": "Who says so? You can have a jug on Sunday, at the back, and you didn't get it from me."},
+     {"say": "Joan's asking about your ale. I thought you'd want to know.", "answer": "Is she? Then I'd better be done with it by tonight. I won't forget that, William.", "good": {"agnes-nelson": 3, "joan": -3}, "thanks": "You told her I was asking, didn't you? I should have known better than to send you.", "farthings": 0, "gets": ""}]}],
+   "waits": "The last house but one in North Row. See if she'll sell you a jug.",
+   "thanks": ["At the back on Sunday? I'll tell the tasters where to find her. Here's a halfpenny, William, and have a cup of mine."], "gets": "ale-cup", "farthings": 2, "good": 2},
+
+  {"id": "quern", "basis": "E, lords seized hand-mills and fined those who used them, because the corn had to go to the mill. C for the two houses", "who": ["beatrice-carter"], "days": ["09-01", "11-11"],
+   "calls": "William, shut the gate behind you.",
+   "asks": ["The miller's been past three evenings running, and he stops and listens. He knows somebody here has a hand-mill.", "If he asks you, you've heard nothing. You might go and see how much he knows."],
+   "yes": "I'll have a word with him.", "no": "I don't want to know about it.",
+   "steps": [{"tell": "roger", "opens": "You live over in West Row. Whose is that quern that I hear at night?", "ways": [
+     {"say": "I've heard nothing.", "answer": "Then you sleep better than I do. Every bushel ground over there is a bushel that I don't get."},
+     {"say": "You might stop at John Carter's.", "answer": "John Carter's, is it? I'll keep your name out of it. Here's a penny.", "pence": 1, "good": {"roger": 2, "beatrice-carter": -4, "john-carter": -2}, "thanks": "He came straight to our door with Richard Dobson. They found the quern and broke the stone. Who told him, William?", "farthings": 0, "gets": ""}]}],
+   "waits": "He's down at the mill all day. In the evening he's here, listening.",
+   "thanks": ["So he only guesses. I'll put it behind the straw until he's tired of walking. Take this home to your mother."], "gets": "cheese", "good": 2},
+
+  {"id": "ash", "basis": "C, from the wish of Ralph the wright. R, fallen wood belonged to the lord and was sold or given", "who": ["ralph-webster"], "days": ["09-01", "10-20"],
+   "calls": "William! You get on with Walter Colynson, don't you?",
+   "asks": ["There's an ash down by the south pond, straight as a rule. I want it for boards, and his ploughman wants it for the fire. Would you speak to Walter before he burns it?"],
+   "yes": "I'll speak to him.", "no": "Nobody gets on with Walter.",
+   "steps": [{"tell": "walter", "ways": [
+     {"say": "Ralph wants the ash by the pond. Your man could have all the branches.", "answer": "Branches burn as well as boards. Tell him he can fetch it, and he's to be quick about it."},
+     {"say": "Ralph says the ash is his.", "answer": "Does he? It fell on the lord's ground, so he can go to Richard Dobson and buy it.", "good": {"walter": -1}, "thanks": "Buy it? I only wanted you to ask him. Why did you tell him it was mine?", "farthings": 0}]}],
+   "waits": "Walter's out on his strips as long as it's dry.",
+   "thanks": ["For the branches? Then I'm up there tomorrow with the saw. That's worth a penny to me, William."], "farthings": 4, "good": 2},
+
+  {"id": "wax", "basis": "E, wax was bought by the pound for the altar lights. C for the four pounds", "who": ["emma-webster"], "days": ["09-01", "11-11"],
+   "calls": "William, are you going up to the church?",
+   "asks": ["Sir Thomas had four pounds of wax from me at Easter, and I've not seen a penny for it. He forgets it whenever I'm standing there. Perhaps he'd remember it for you."],
+   "yes": "I'll remind him.", "no": "I'd rather not.",
+   "steps": [{"tell": "thomas", "ways": [
+     {"say": "Emma Webster is still waiting for the money for her wax.", "answer": "Four pounds, wasn't it? I have it written down, and I've been ashamed to meet her. She'll have it on Sunday, when the offerings are counted."},
+     {"say": "People are saying that the church doesn't pay for its candles.", "answer": "Do they mean Emma Webster's wax? Tell her I'll pay her on Sunday, and they can all see me do it.", "good": {"thomas": -2}}]}],
+   "waits": "He's at home after Mass, by the church.",
+   "thanks": ["On Sunday! You don't know what that is to me before Michaelmas. Here, it's not much."], "farthings": 4, "good": 2},
+
+  {"id": "sheaf", "basis": "R, a holy-water clerk lived from what the houses gave him, a sheaf at harvest among it", "who": ["hugh"], "days": ["09-01", "10-10"],
+   "calls": "William, could you help me with something? It isn't Latin.",
+   "asks": ["Every house gives the clerk a sheaf at harvest, and that's what I live on. Thomas Hudson and the constable haven't, and they laugh when I ask."],
+   "yes": "They won't laugh at me.", "no": "You'll have to ask them again.",
+   "steps": [{"tell": "thomas-hudson", "ways": [
+     {"say": "You owe the clerk a sheaf, Thomas.", "answer": "Do I? I suppose the boy has to eat. He can take one off the end of the row, and not the biggest."}]},
+     {"tell": "henry-rogerson", "ways": [
+     {"say": "Hugh hasn't had his sheaf from you.", "answer": "I've had other things in my head than sheaves. My wife will send it over tonight."},
+     {"say": "It looks bad if the constable owes the church a sheaf.", "answer": "Who's saying that? He'll have two, and you can tell them so.", "good": {"henry-rogerson": -1}, "thanks": "Two? From the constable? I'll put them where people can see them."}]}],
+   "waits": "It's Thomas Hudson in West Row and Henry Rogerson in North Row.",
+   "thanks": ["Both of them? I'd given up on Thomas. I've no money, William, but if your mother needs a hand, send for me."], "good": 2},
+
+  {"id": "pot", "basis": "C, from the wish of Joan Wilkyndoghter. E, a dead woman's goods were often argued over in the manor courts (docs/history/economy.md)", "who": ["joan-wilkyndoghter"], "days": ["09-01", "11-11"],
+   "calls": "William? Will you go somewhere with me? Or without me, that's better.",
+   "asks": ["My mother's brass pot hangs at Thomas Hudson's. I was four when she died, and I still know it, because it's got a dent like a thumb. I'm afraid to ask for it."],
+   "yes": "I'll ask for it.", "no": "Wait until you're older.",
+   "steps": [{"tell": "alice-hudson", "ways": [
+     {"say": "That pot belonged to Joan's mother.", "answer": "It was hanging there when I married him. If it's hers, she can come for it on Sunday, and she needn't be frightened of me."},
+     {"say": "Whose pot is that? It has a dent in it.", "answer": "I think it belonged to Joan's mother. Tell Joan she can come and fetch it on Sunday."}]}],
+   "waits": "It hangs over the fire. You can't mistake it.",
+   "thanks": ["She said that? I'll go on Sunday, then. Here, William, have these sloes. They're the first I've picked this year."], "gets": "sloes", "good": 2},
+
+  {"id": "wedding", "basis": "C, from the wishes of Margery Lowson and John Hudson", "who": ["margery-lowson"], "days": ["09-01", "09-29"],
+   "calls": "William, you see John Hudson most days, don't you?",
+   "asks": ["He's been coming to my door since Whitsun, and he's never named a day. I've land to think of, and two children. Tell him I want a day by Michaelmas."],
+   "yes": "I'll tell him.", "no": "Tell him yourself.",
+   "steps": [{"tell": "john-hudson", "ways": [
+     {"say": "Margery wants you to name your wedding day by Michaelmas.", "answer": "How can I? My father hasn't said a word about the land yet. I'll ask him this week, tell her that.", "thanks": "This week? He can come back when he's asked his father. Here, William, take this loaf."},
+     {"say": "If you don't name a day, you needn't come back.", "answer": "Did she say that? Then it's Martinmas, land or no land, and I'll say so at the church door.", "good": {"margery-lowson": 1}}]}],
+   "waits": "He's with his father's reapers.",
+   "thanks": ["At the church door? In front of everybody? He's never said so much at once in his life. Take this, I baked today."], "gets": "white-loaf", "good": 2},
+
+  {"id": "charcoal", "basis": "R, a smith could weld only with charcoal. C for the bargain", "who": ["nicholas"], "days": ["09-01", "10-30"],
+   "calls": "William. When does John Carter go to Settrington?",
+   "asks": ["I've charcoal for nails and none for anything better. Ask him if he'll bring me a load. I'd go over myself, only the fire doesn't wait."],
+   "yes": "I'll ask him.", "no": "You'll see him yourself.",
+   "steps": [{"tell": "john-carter", "opens": "If you want to go to York, not today.", "ways": [
+     {"say": "Nicholas needs a load of charcoal from Settrington.", "answer": "I need two iron strakes on this wheel. If he'll wait till Martinmas for his money, I'll fetch his charcoal."},
+     {"say": "Nicholas wants his charcoal, and you still owe him.", "answer": "I know what I owe him. Tell him he'll get his load, and it comes off the debt.", "good": {"john-carter": -1, "nicholas": 1}, "thanks": "Off the debt? He's never offered that before. That's a penny well spent, so here it is."}]}],
+   "waits": "He'll be at his cart, down the lane.",
+   "thanks": ["The strakes again. Well, iron I have. Tell him yes if you see him, and here's a penny for the walk."], "farthings": 4, "good": 2},
+
+  {"id": "straw", "basis": "R, a thatcher needs long straw, and got it from whoever threshed first. C for the promise", "who": ["john-hobson"], "days": ["09-08", "10-30"],
+   "calls": "William! You're not doing anything, are you?",
+   "asks": ["William Nikson's wheat is out in the open. I can't thatch his barn till Walter sends the straw he promised me. Will you go and hurry him along?"],
+   "yes": "I'll ask Walter about it.", "no": "I'm always doing something.",
+   "steps": [{"tell": "walter", "ways": [
+     {"say": "John Hobson is waiting for the straw that you promised.", "answer": "He'll have it when it's threshed. I can't thresh it while it's standing in the field.", "farthings": 0, "thanks": "When it's threshed? We'll be soaked by then. Thank you for asking, anyway. I'll have to look somewhere else."},
+     {"say": "If Nikson's wheat gets wet, they'll blame you for keeping John waiting.", "answer": "They would, too. He can have last year's from the back of my barn, as much as he can carry.", "good": {"walter": -1}}]}],
+   "waits": "Two loads of long straw. That's all it is.",
+   "thanks": ["Last year's? That's better than this year's. I'm on that roof tomorrow. There's a penny, and thank you."], "farthings": 4, "good": 2},
+
+  {"id": "barley", "basis": "C, from what William Nikson and his wife know of each other. R for a loan of seed corn between neighbours", "who": ["joan-nikson"], "days": ["09-06", "11-11"],
+   "calls": "William, may I ask you something? Not out here.",
+   "asks": ["We had six bushels of barley in March. I went to the bin one morning and it was empty, and my husband won't tell me where it went.", "Your mother hears things. Ask her for me if she knows where it went."],
+   "yes": "I'll ask her.", "no": "Ask your husband again.",
+   "steps": [{"tell": "margaret", "ways": [
+     {"say": "Joan Nikson is looking for six bushels of barley.", "answer": "William Nikson lent them to me, so that we'd have bread until you came home. He told me not to say so to her. Do what you think is right."}]},
+     {"tell": "joan-nikson", "opens": "Well? Did she know anything?", "ways": [
+     {"say": "He lent it to us. You'll have it back from me.", "answer": "To you? And he couldn't tell me that? I thought he'd drunk it.", "thanks": "I'm not angry, William. I only wanted to know. Pay it when you've threshed, and tell your mother she can come and talk to me.", "good": {"joan-nikson": 2, "william-nikson": -1, "margaret": 1}},
+     {"say": "She doesn't know either.", "answer": "Doesn't she? That's the first thing in this village that she doesn't know.", "thanks": "Then I'll have to ask him again, and he'll get up and see to the oxen again.", "good": {"william-nikson": 2, "joan-nikson": -1}}]}],
+   "waits": "Have you asked her yet? Not when my husband's there.",
+   "thanks": [""], "good": 0},
+
+  {"id": "trap", "basis": "R, eel traps were woven of withies or hazel. C that the boy wants to make one", "who": ["robert-nelson"], "days": ["09-01", "10-20"],
+   "calls": "William! You've got a knife!",
+   "asks": ["I'm making a trap for eels and I've run out of rods. They have to be long, and they won't let me go up to the hazel by myself. Will you get me some?"],
+   "yes": "One faggot, and you choose the rods.", "no": "Ask your father.",
+   "steps": [{"bring": "faggot", "count": 1}],
+   "waits": "Is it far to the hazel?",
+   "thanks": ["A whole bundle! If I catch two eels you can have one. Here, have some of my elderberries."], "gets": "elderberries", "good": 2},
+
+  {"id": "lock", "basis": "E, a tithe barn's locks and keys were the rector's care, and barns were robbed (docs/history/economy.md). C for the bargain", "who": ["thomas"], "days": ["09-01", "10-10"],
+   "calls": "William, a word, if you're not in a hurry.",
+   "asks": ["The corn of five townships is coming into the tithe barn, and the lock on it wouldn't keep out a goat. Ask Nicholas what he wants for a new one. If I ask him myself, it costs more."],
+   "yes": "I'll ask him.", "no": "He charges me more as well.",
+   "steps": [{"tell": "nicholas", "ways": [
+     {"say": "What would a good lock for a barn cost?", "answer": "A barn? You haven't got one. Tell Sir Thomas it's the iron and three days' wages, and half of it before I start."},
+     {"say": "Sir Thomas needs a lock, and he wants a fair price.", "answer": "I'm glad you told me who it's for. I'll make him a lock and two keys for the iron and two days' wages.", "good": {"nicholas": 1}, "thanks": "The iron and two days? That's less than I'd set aside. You did well to say who it was for, William.", "farthings": 4}]}],
+   "waits": "He'll be at his forge.",
+   "thanks": ["So he knew who'd sent you. He always knows. Half of it now, then, and here's something for your trouble."], "farthings": 2, "good": 1}
+ ]
+}

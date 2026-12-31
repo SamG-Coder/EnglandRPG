@@ -1,7 +1,7 @@
 //! What he has decided in the story, and the talks in which he does so. The
 //! talks stand in `assets/story/talks`, one file for each, with the names of
 //! the choices as `assets/story/arc.json` has them.
-use super::{Date, Moment, Parish, Place, Purse, goals::Kind, money::PENNY};
+use super::{Date, Moment, Parish, Place, Purse, favour::Deal, goals::Kind, money::PENNY};
 use crate::people::speech::Gesture;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::LazyLock};
@@ -110,6 +110,9 @@ pub struct Choice {
     /// Of whom he says it, as in `Says`.
     #[serde(default)]
     pub about: Option<String>,
+    /// What it means for something that somebody has asked him for.
+    #[serde(skip)]
+    pub deal: Option<Deal>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -321,6 +324,19 @@ impl Talk {
             .unwrap_or(START)
     }
 
+    /// One line of a talk.
+    pub fn line(who: &str, say: impl Into<String>) -> Turn {
+        Turn::Says(Says {
+            who: who.to_owned(),
+            say: say.into(),
+            to: None,
+            about: None,
+            shot: None,
+            hand: None,
+            needs: vec![],
+        })
+    }
+
     /// A few words with somebody whom he meets: what that one says first, and
     /// what he answers to each question.
     pub fn small(who: &str, first: String, asks: Vec<[String; 2]>, ends: &str) -> Self {
@@ -375,6 +391,11 @@ impl Talk {
                 open.push(rest);
             }
         }
+        Self::of_parts(who, parts)
+    }
+
+    /// A talk that the story does not remember.
+    pub fn of_parts(who: &str, parts: BTreeMap<String, Vec<Turn>>) -> Self {
         Self {
             id: "small".into(),
             _arc: String::new(),
@@ -417,6 +438,9 @@ impl Parish {
 
     /// He has said or done this.
     pub fn decides(&mut self, choice: &Choice) {
+        if let Some(deal) = &choice.deal {
+            self.deals(deal);
+        }
         for (flag, value) in &choice.sets {
             self.story.flags.insert(flag.clone(), value.clone());
         }

@@ -325,6 +325,18 @@ impl Wish<'_> {
         (best, keys, round)
     }
 
+    /// The best of some runs, side by side: how good it is, its keys, and how
+    /// the hands are turned.
+    pub fn best(&self, rounds: usize) -> (f32, Vec<Key>, [f32; 2]) {
+        std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..4)
+                .map(|t| scope.spawn(move || self.run(11 + 97 * t, rounds)))
+                .collect();
+            let all = runs.into_iter().map(|run| run.join().unwrap());
+            all.min_by(|a, b| a.0.total_cmp(&b.0)).unwrap()
+        })
+    }
+
     /// Prints the best of some runs, side by side, and how the arms of three
     /// men are bent in it.
     pub fn find(&self, name: &str, rounds: usize) {

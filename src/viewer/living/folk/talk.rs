@@ -65,7 +65,9 @@ impl Village {
                 traders().any(|house| house.seller() == man.who && now.parish.trades(house));
             let sent = man.errand.is_some_and(|it| it.post.is_none());
             let waits = now.parish.is_waited_for_by(&man.who);
-            let sells = sells && speech::waits(now.parish, &man.who).is_none();
+            let speaks = speech::waits(now.parish, &man.who).is_some()
+                || now.parish.speaks_of_favour(&man.who);
+            let sells = sells && !speaks;
             let busy = sells || sent || waits || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
             let hears = it.awake() && it.called.is_none() && !now.parish.hidden.contains(&man.who);
@@ -92,6 +94,14 @@ impl Village {
             *now.opens = Some(speech::Opens {
                 talk,
                 small: false,
+                seated: false,
+            });
+            return;
+        }
+        if let Some(talk) = now.parish.favour_talk(&self.all[i].who) {
+            *now.opens = Some(speech::Opens {
+                talk: Arc::new(talk),
+                small: true,
                 seated: false,
             });
             return;

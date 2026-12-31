@@ -13,6 +13,7 @@ mod court;
 mod death;
 mod debt;
 mod deeds;
+pub mod favour;
 mod fight;
 mod folk;
 pub mod goals;
@@ -56,6 +57,7 @@ pub use debt::Debt;
 pub use deeds::{
     Asked, Deed, HIM, HURRY, How, Known, Led, Wants, What, close, constable, has_to_come,
 };
+pub use favour::Step;
 pub use fight::{Did, Fight, News};
 pub use folk::{Act, Errand, Folk, Person, Stand};
 pub use healing::{Hurt, LIMBS, Limb};
@@ -184,6 +186,12 @@ pub struct Parish {
     /// The day on which his master has told him last what comes first.
     #[serde(skip)]
     pub greeted: Option<i64>,
+    /// What he has promised people, and what they think of him for it.
+    #[serde(default, skip_serializing_if = "favour::Favours::is_new")]
+    pub favours: favour::Favours,
+    /// What somebody has just given him, for him to read.
+    #[serde(skip)]
+    pub gained: Option<String>,
     /// Both his hands are full, and with what.
     #[serde(skip)]
     pub laden: Option<&'static str>,
@@ -321,6 +329,8 @@ impl Parish {
             offered: None,
             grown: vec![],
             greeted: None,
+            favours: favour::Favours::default(),
+            gained: None,
             laden: None,
             fetched: false,
             left: BTreeMap::new(),

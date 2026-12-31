@@ -293,7 +293,15 @@ mod tests {
     fn he_asks_a_master_hears_what_he_offers_and_leaves_him_again() {
         for calling in Calling::all() {
             let hour = calling.hours()[0] + 0.5;
-            let mut it = before(calling, 5, hour);
+            // The tithe is carted later than the first corn is cut.
+            let open = |day: &i64| {
+                before(calling, *day, hour)
+                    .parish
+                    .refuses(calling)
+                    .is_none()
+            };
+            let day = (5..20).find(open).expect("a day for it");
+            let mut it = before(calling, day, hour);
             let at = |it: &Living| {
                 (rows(it).iter())
                     .position(|r| r.name == calling.name)

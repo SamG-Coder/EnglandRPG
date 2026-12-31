@@ -122,10 +122,8 @@ fn no_two_days_are_the_same() {
         mornings.push(9. - due.since / HOUR);
         places.push(rounds.places[due.place].id.as_str());
     }
-    assert!(
-        places.contains(&"corn-stack") && places.contains(&"strips"),
-        "{places:?}"
-    );
+    let other = |id: &&str| *id != places[0];
+    assert!(places.iter().any(other), "{places:?}");
     for (i, hour) in mornings.iter().enumerate() {
         assert!((5.2..6.1).contains(hour), "{hour}");
         assert!(
@@ -175,7 +173,15 @@ fn a_turn_lasts_until_the_next_one() {
 fn rain_sends_them_under_a_roof() {
     let out = |wet| {
         let all = all(on(6, 10.), wet);
-        let fields = ["strips", "stubble", "headland", "baulk", "corn-stack"];
+        let fields = [
+            "strips",
+            "stubble",
+            "headland",
+            "baulk",
+            "corn-stack",
+            "rick",
+            "sheaves",
+        ];
         (all.iter())
             .filter(|(_, place)| fields.contains(&place.id.as_str()))
             .count()
@@ -418,7 +424,14 @@ fn work(id: &str, end: usize) -> Date {
 
 #[test]
 fn nobody_reaps_or_speaks_of_it_when_the_harvest_is_over() {
-    const FIELD: [&str; 4] = ["strips", "corn-stack", "baulk", "headland"];
+    const FIELD: [&str; 6] = [
+        "strips",
+        "corn-stack",
+        "baulk",
+        "headland",
+        "rick",
+        "sheaves",
+    ];
     const HARVEST: [&str; 6] = ["reap", "harvest", "shea", "wheat", "barley", "stack"];
     let out = |now| {
         let field = |it: &(&str, &Place)| FIELD.contains(&it.1.id.as_str());

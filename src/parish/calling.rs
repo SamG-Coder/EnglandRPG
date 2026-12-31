@@ -25,6 +25,20 @@ pub struct Task {
     pub line: String,
     pub how: String,
     pub times: u32,
+    /// He does it with his own hands beside the others.
+    #[serde(default)]
+    pub work: Option<Work>,
+}
+
+/// Work with a tool: the movement (`assets/life/crafts.json`), how often it is
+/// done for one time of the task, and where he can stand for it, each with what
+/// he has before him then.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Work {
+    pub craft: String,
+    pub rounds: u32,
+    pub spots: Vec<[[f32; 2]; 2]>,
 }
 
 /// What he is after so many days, and his farthings for one of them.
@@ -400,6 +414,8 @@ mod tests {
             "henry-rogerson",
             "richard",
             "john-carter",
+            "walter",
+            "thomas",
         ];
         for it in Calling::all() {
             assert!(PEOPLE.get(&it.master).is_some() && cast.contains(&it.master.as_str()));
@@ -413,6 +429,7 @@ mod tests {
             let own = match it.id.as_str() {
                 "smith" => "coal fired blow hammer strike cold enough back again",
                 "watch" => "again quick sent passed gate left away",
+                _ if it.tasks.iter().all(|task| task.work.is_some()) => "again next",
                 id => panic!("{id} has lines that nobody knows of"),
             };
             let all: Vec<_> = every.split(' ').chain(own.split(' ')).collect();

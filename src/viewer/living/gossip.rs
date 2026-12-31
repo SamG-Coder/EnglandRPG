@@ -1,0 +1,210 @@
+//! Whoever stands together talks. One of them speaks, the others look at him
+//! and nod, and after a while it is somebody else's turn. Nothing is written
+//! below it, for it is not meant for the player.
+use super::*;
+use crate::{
+    parish::Act,
+    people::{
+        Walk,
+        speech::{Gesture, Line, Speaking},
+    },
+};
+use std::{collections::BTreeMap, sync::Arc};
+
+/// Nobody sees a mouth from farther away, in metres.
+const SEEN: f32 = 32.;
+/// So near to each other they are of one company.
+const NEAR: f32 = 2.8;
+/// Seconds of quiet between two of them.
+const QUIET: f32 = 1.3;
+/// Seconds in which a head turns to somebody, and a hand comes up.
+const TURNS: f32 = 0.8;
+const LIFTS: f32 = 0.55;
+/// He nods for so long, and so far, in radians.
+const NODS: f32 = 0.7;
+const NOD: f32 = 0.05;
+/// How such talk runs. Only its breath and its length are used.
+const TALK: [&str; 8] = [
+    "And I said to him, if you want it done before the rain then you'll have to come yourself.",
+    "Well, he never did.",
+    "She told me the same thing on Sunday, only then it was twopence and not three.",
+    "Is that right?",
+    "You ask Maud, she was there, and she heard every word of it.",
+    "I shouldn't wonder, with that roof of theirs.",
+    "They've been out since sunrise and there's still all of the far strip to do.",
+    "Not this year, no.",
+];
+
+#[derive(Clone, Copy, Default)]
+struct Head {
+    looks: Vec3,
+    share: f32,
+    raised: f32,
+    hand: Option<Gesture>,
+    nodded: f32,
+}
+
+struct Company {
+    /// Who speaks, by his number among them, and to whom.
+    who: usize,
+    to: usize,
+    line: Line,
+    at: f32,
+    turn: u32,
+}
+
+#[derive(Default)]
+pub(super) struct Gossip {
+    walks: Vec<Arc<Walk>>,
+    heads: Vec<Head>,
+    all: BTreeMap<usize, Company>,
+}
+
+fn dice(a: usize, b: u32) -> usize {
+    let x = (a as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ u64::from(b).wrapping_mul(0xd6e8);
+    ((x ^ (x >> 31)).wrapping_mul(0xbf58_476d_1ce4_e5b9) >> 33) as usize
+}
+
+impl Gossip {
+    pub fn settle(&mut self, walks: Vec<Arc<Walk>>) {
+        self.heads = vec![Head::default(); walks.len()];
+        self.walks = walks;
+    }
+
+    /// Everybody who stands about and could talk, by his number.
+    fn idle(now: &Now, frames: &[Frame], eye: Vec3) -> Vec<usize> {
+        let parish = &now.parish;
+        let free = |i: &usize| {
+            let who = &now.cast[*i];
+            let there = parish.folk.get(who).is_some_and(|it| {
+                matches!(it.does, Some(Act::Rest | Act::Eat)) && it.called.is_none()
+            });
+            there
+                && frames[*i].root.distance(eye) < SEEN
+                && !parish.hidden.contains(who)
+                && !parish.errands.contains_key(who)
+                && !parish.is_dead(who)
+        };
+        (1..frames.len().min(now.cast.len())).filter(free).collect()
+    }
+}
+
+impl System for Gossip {
+    fn waits(&self, _: Bound) -> bool {
+        false
+    }
+
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        if now.bout.as_ref().is_some_and(|_| now.fights()) {
+            return Ok(());
+        }
+        let mut idle = Self::idle(now, frames, now.lens.eye);
+        idle.truncate(self.walks.len());
+        // They stand together if a chain of neighbours leads from one to the
+        // other. The first of them gives the company its number.
+        let mut companies: Vec<Vec<usize>> = vec![];
+        for &i in &idle {
+            let at = frames[i].root;
+            let near = |all: &Vec<usize>| all.iter().any(|k| frames[*k].root.distance(at) < NEAR);
+            match companies.iter_mut().find(|all| near(all)) {
+                Some(all) => all.push(i),
+                None => companies.push(vec![i]),
+            }
+        }
+        companies.retain(|all| all.len() > 1);
+        self.all
+            .retain(|first, _| companies.iter().any(|all| all[0] == *first));
+        let mut busy = vec![false; self.heads.len()];
+        for all in &companies {
+            let it = self.all.entry(all[0]).or_insert_with(|| Company {
+                who: 0,
+                to: 1,
+                line: Line::default(),
+                at: 0.,
+                turn: dice(all[0], 7) as u32 % 1000,
+            });
+            it.at += now.dt;
+            if it.at > it.line.seconds + QUIET || it.who >= all.len() || it.to >= all.len() {
+                it.turn += 1;
+                let next = dice(all[0], it.turn);
+                let who = (it.who + 1 + next % (all.len() - 1).max(1)) % all.len();
+                it.to = if all.len() == 2 { 1 - who } else { it.who };
+                it.who = who;
+                if it.to == who || it.to >= all.len() {
+                    it.to = (who + 1) % all.len();
+                }
+                it.line = Line::of(TALK[(next / 7) % TALK.len()]);
+                it.at = 0.;
+            }
+            let eyes: Vec<Vec3> = (all.iter())
+                .map(|&k| self.walks[k].gaze_of(&frames[k]))
+                .collect();
+            let speaks = it.at < it.line.seconds;
+            for (n, &k) in all.iter().enumerate() {
+                busy[k] = true;
+                let head = &mut self.heads[k];
+                let own = n == it.who && speaks;
+                let whom = eyes[if n == it.who { it.to } else { it.who }];
+                head.looks = if head.share <= 0. {
+                    whom
+                } else {
+                    let step = (now.dt / TURNS * 2.5).min(1.);
+                    head.looks.lerp(whom, step)
+                };
+                head.share = (head.share + now.dt / TURNS).min(1.);
+                if own && head.hand.is_none() && it.line.seconds > 2. {
+                    let all = [None, Some(Gesture::Open), Some(Gesture::Calm), None];
+                    head.hand = all[dice(k, it.turn) % all.len()];
+                }
+                let up = own && head.hand.is_some() && it.at < it.line.seconds - 0.4;
+                let step = now.dt / LIFTS;
+                head.raised = (head.raised + if up { step } else { -step }).clamp(0., 1.);
+                if head.raised <= 0. && !own {
+                    head.hand = None;
+                }
+                // Whoever has listened nods when the other one is done.
+                head.nodded += now.dt;
+                let done = !speaks && it.at - now.dt < it.line.seconds;
+                if done && n == it.to && it.line.seconds > 1.6 {
+                    head.nodded = 0.;
+                }
+                let t = head.nodded / NODS;
+                let nod = if t < 1. {
+                    NOD * (std::f32::consts::PI * t).sin().powi(2)
+                } else {
+                    0.
+                };
+                let how = Speaking {
+                    mouth: if own {
+                        it.line.mouth(it.at)
+                    } else {
+                        Default::default()
+                    },
+                    beat: if own { it.line.beat(it.at) } else { 0. },
+                    nod,
+                    looks: Some((head.looks, head.share)),
+                    hands: [head.hand.map(|hand| (hand, head.raised)), None],
+                    ..Speaking::default()
+                };
+                let time = f64::from(frames[k].time);
+                self.walks[k].speaks(&mut frames[k], &how, time);
+            }
+        }
+        // Whoever has gone on looks before him again.
+        for (k, head) in self.heads.iter_mut().enumerate() {
+            if busy[k] || head.share <= 0. || k >= frames.len() {
+                continue;
+            }
+            head.share = (head.share - now.dt / TURNS).max(0.);
+            head.raised = (head.raised - now.dt / LIFTS).max(0.);
+            let how = Speaking {
+                looks: Some((head.looks, head.share)),
+                hands: [head.hand.map(|hand| (hand, head.raised)), None],
+                ..Speaking::default()
+            };
+            let time = f64::from(frames[k].time);
+            self.walks[k].speaks(&mut frames[k], &how, time);
+        }
+        Ok(())
+    }
+}

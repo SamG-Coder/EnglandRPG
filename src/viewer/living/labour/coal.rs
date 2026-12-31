@@ -375,7 +375,9 @@ impl Coal {
             self.load = None;
         }
         let Some(load) = &mut self.load else {
-            now.parish.laden = None;
+            if now.parish.laden == Some("basket") {
+                now.parish.laden = None;
+            }
             return false;
         };
         let (dt, [to, front]) = (now.dt, load.spot);

@@ -1,0 +1,119 @@
+{
+ "about": "What the hands of the villagers do in the places of their day. All of it is as he sees it himself, who looks towards -Y and has his left at +X, in metres. 'keys' are moments of one round of the work: where his right hand is, which way the thing runs from there, where the palm looks and the elbow wants to be, how far he turns to his left and stoops, and how far along the thing the hand is. They are found by a search (src/viewer/living/crafts/find.rs) from 'wish', where 'tip' is the point that the far end of the thing has to reach. 'left' says how much farther along the same thing the left hand is, 'other' are the keys of a left hand with something of its own, wished for in 'reach'. A thing without keys hangs from his hand. 'where' says who does what in which place, and 'brings' what somebody has with him who comes from one. A place of a house is named by what it is. All movements are R from how such tools are used today, and who does what where is C after the work of each person in assets/story/residents.json.",
+ "crafts": [
+  {"id": "sweep", "deep": 0.38, "basis": "R, birch brooms are in pictures of the time", "thing": "broom", "tip": 1.3, "left": -0.38, "round": [0.485, -0.477],
+   "wish": [
+    {"at": 0.0, "hand": [-0.18, -0.4, 0.78], "tip": [-0.45, -0.72, 0.09], "trunk": [-0.15, 0.22]},
+    {"at": 0.3, "hand": [-0.12, -0.41, 0.74], "tip": [-0.25, -0.78, 0.03], "trunk": [-0.08, 0.24]},
+    {"at": 0.8, "hand": [0.0, -0.42, 0.72], "tip": [0.3, -0.8, 0.03], "trunk": [0.12, 0.24]},
+    {"at": 1.05, "hand": [0.01, -0.41, 0.78], "tip": [0.34, -0.76, 0.12], "trunk": [0.14, 0.22]},
+    {"at": 1.7, "same": 0}
+   ],
+   "keys": [
+    {"along": [-0.498, -0.617, -0.609], "at": 0.0, "elbow": [-0.105, -0.215, -0.971], "grip": 0.493, "hand": [-0.044, -0.217, 0.631], "palm": [0.378, -0.716, -0.587], "trunk": [0.048, 0.53]},
+    {"along": [-0.348, -0.674, -0.652], "at": 0.3, "elbow": [-0.728, 0.644, -0.236], "grip": 0.493, "hand": [0.026, -0.224, 0.603], "palm": [0.94, -0.332, -0.083], "trunk": [0.041, 0.636]},
+    {"along": [0.076, -0.734, -0.675], "at": 0.8, "elbow": [-0.691, 0.325, -0.646], "grip": 0.493, "hand": [0.201, -0.201, 0.609], "palm": [0.845, -0.401, -0.354], "trunk": [0.446, 0.67]},
+    {"along": [0.148, -0.742, -0.654], "at": 1.05, "elbow": [-0.74, 0.441, -0.508], "grip": 0.493, "hand": [0.212, -0.18, 0.665], "palm": [0.991, -0.099, -0.09], "trunk": [0.514, 0.596]},
+    {"along": [-0.498, -0.617, -0.609], "at": 1.7, "elbow": [-0.105, -0.215, -0.971], "grip": 0.493, "hand": [-0.044, -0.217, 0.631], "palm": [0.378, -0.716, -0.587], "trunk": [0.048, 0.53]}
+   ]},
+  {"id": "rake", "deep": 0.38, "basis": "R, a wooden hay rake", "thing": "rake", "tip": 1.7, "left": 0.52, "round": [0.685, 0.476], "down": [-1, 0, 0],
+   "wish": [
+    {"at": 0.0, "hand": [-0.14, -0.4, 0.92], "tip": [0.04, -1.42, 0.14], "trunk": [-0.05, 0.22]},
+    {"at": 0.4, "hand": [-0.14, -0.42, 0.88], "tip": [0.04, -1.42, 0.1], "trunk": [-0.05, 0.28]},
+    {"at": 1.3, "hand": [-0.2, -0.06, 0.92], "tip": [0.02, -1.02, 0.1], "trunk": [-0.12, 0.16]},
+    {"at": 1.6, "hand": [-0.19, -0.1, 0.98], "tip": [0.02, -1.06, 0.2], "trunk": [-0.12, 0.14]},
+    {"at": 2.3, "same": 0}
+   ],
+   "keys": [
+    {"along": [0.233, -0.868, -0.438], "at": 0.0, "elbow": [-0.199, 0.969, -0.148], "grip": 0.403, "hand": [-0.283, -0.081, 0.912], "palm": [-0.073, 0.889, -0.452], "trunk": [-0.299, 0.647]},
+    {"along": [0.223, -0.878, -0.424], "at": 0.4, "elbow": [-0.173, 0.642, -0.747], "grip": 0.403, "hand": [-0.258, -0.101, 0.776], "palm": [0.249, -0.635, -0.732], "trunk": [-0.187, 0.845]},
+    {"along": [0.243, -0.813, -0.529], "at": 1.3, "elbow": [-0.33, 0.42, -0.845], "grip": 0.403, "hand": [-0.269, 0.072, 0.937], "palm": [-0.093, 0.982, -0.162], "trunk": [-0.448, 0.569]},
+    {"along": [0.206, -0.833, -0.514], "at": 1.6, "elbow": [-0.383, 0.594, -0.707], "grip": 0.403, "hand": [-0.222, 0.127, 1.04], "palm": [0.284, 0.405, -0.869], "trunk": [-0.509, 0.263]},
+    {"along": [0.233, -0.868, -0.438], "at": 2.3, "elbow": [-0.199, 0.969, -0.148], "grip": 0.403, "hand": [-0.283, -0.081, 0.912], "palm": [-0.073, 0.889, -0.452], "trunk": [-0.299, 0.647]}
+   ]},
+  {"id": "fork", "deep": 0.55, "basis": "R, a wooden fork for dung and litter with iron on its tines", "thing": "dung-fork", "tip": 1.4, "left": 0.52, "round": [0.408, -0.399],
+   "wish": [
+    {"at": 0.0, "hand": [-0.1, -0.2, 0.86], "tip": [-0.22, -1.1, 0.18], "trunk": [-0.12, 0.34]},
+    {"at": 0.45, "hand": [-0.1, -0.34, 0.7], "tip": [-0.22, -1.24, 0.05], "trunk": [-0.12, 0.48]},
+    {"at": 1.15, "hand": [-0.12, -0.2, 0.82], "tip": [0.18, -1.12, 0.62], "trunk": [0.06, 0.24]},
+    {"at": 1.55, "hand": [-0.1, -0.24, 0.9], "tip": [0.5, -1.05, 0.72], "trunk": [0.2, 0.16]},
+    {"at": 2.6, "same": 0}
+   ],
+   "keys": [
+    {"along": [0.008, -0.877, -0.48], "at": 0.0, "elbow": [-0.313, -0.341, -0.887], "grip": 0.266, "hand": [-0.183, 0.014, 0.908], "palm": [0.908, 0.323, 0.266], "trunk": [-0.613, 0.566]},
+    {"along": [-0.058, -0.943, -0.329], "at": 0.45, "elbow": [-0.464, 0.436, -0.771], "grip": 0.266, "hand": [-0.139, -0.158, 0.425], "palm": [0.48, 0.844, 0.238], "trunk": [-0.383, 1.203]},
+    {"along": [0.344, -0.913, -0.218], "at": 1.15, "elbow": [-0.483, 0.486, -0.729], "grip": 0.266, "hand": [-0.191, -0.078, 0.88], "palm": [0.939, 0.22, -0.264], "trunk": [-0.094, 0.46]},
+    {"along": [0.556, -0.822, -0.123], "at": 1.55, "elbow": [-0.492, 0.397, -0.775], "grip": 0.266, "hand": [-0.143, -0.129, 0.845], "palm": [0.946, 0.164, -0.28], "trunk": [0.208, 0.128]},
+    {"along": [0.008, -0.877, -0.48], "at": 2.6, "elbow": [-0.313, -0.341, -0.887], "grip": 0.266, "hand": [-0.183, 0.014, 0.908], "palm": [0.908, 0.323, 0.266], "trunk": [-0.613, 0.566]}
+   ]},
+  {"id": "pitch", "deep": 0.42, "basis": "R, a forked pole of ash", "thing": "hay-fork", "tip": 1.66, "left": 0.58, "round": [0.32, -0.321],
+   "wish": [
+    {"at": 0.0, "hand": [-0.08, -0.16, 0.9], "tip": [-0.3, -1.32, 0.3], "trunk": [-0.12, 0.26]},
+    {"at": 0.55, "hand": [-0.08, -0.26, 0.8], "tip": [-0.3, -1.42, 0.16], "trunk": [-0.12, 0.36]},
+    {"at": 1.45, "hand": [-0.1, -0.26, 0.86], "tip": [0.12, -1.0, 1.86], "trunk": [0.06, 0.06]},
+    {"at": 1.85, "hand": [-0.1, -0.3, 0.96], "tip": [0.2, -1.16, 1.86], "trunk": [0.1, 0.04]},
+    {"at": 3.2, "same": 0}
+   ],
+   "keys": [
+    {"along": [-0.068, -0.938, -0.339], "at": 0.0, "elbow": [-0.305, 0.264, -0.915], "grip": 0.336, "hand": [-0.186, -0.013, 0.82], "palm": [0.844, -0.419, -0.334], "trunk": [-0.501, 0.733]},
+    {"along": [-0.106, -0.948, -0.299], "at": 0.55, "elbow": [0.048, -0.36, -0.932], "grip": 0.336, "hand": [-0.156, -0.111, 0.526], "palm": [0.932, 0.361, -0.015], "trunk": [-0.617, 1.069]},
+    {"along": [0.248, -0.679, 0.691], "at": 1.45, "elbow": [-0.023, 0.053, -0.998], "grip": 0.336, "hand": [-0.2, -0.123, 0.949], "palm": [0.891, -0.333, -0.309], "trunk": [-0.216, 0.001]},
+    {"along": [0.254, -0.689, 0.679], "at": 1.85, "elbow": [-0.347, 0.668, -0.658], "grip": 0.336, "hand": [-0.143, -0.211, 0.96], "palm": [0.95, -0.312, -0.012], "trunk": [0.003, 0.087]},
+    {"along": [-0.068, -0.938, -0.339], "at": 3.2, "elbow": [-0.305, 0.264, -0.915], "grip": 0.336, "hand": [-0.186, -0.013, 0.82], "palm": [0.844, -0.419, -0.334], "trunk": [-0.501, 0.733]}
+   ]},
+  {"id": "reap", "deep": 1.15, "basis": "R, corn was cut with a sickle a hand above the ground", "thing": "sickle", "tip": 0.28, "reach": {"hand": [0.14, -0.7, 0.5], "along": [0.0, -0.15, 1.0], "palm": [1.0, 0.0, 0.0]}, "round": [-0.001, -0.005],
+   "wish": [
+    {"at": 0.0, "hand": [-0.34, -0.62, 0.34], "tip": [-0.22, -0.86, 0.32], "trunk": [-0.1, 0.9]},
+    {"at": 0.45, "hand": [-0.24, -0.66, 0.28], "tip": [-0.02, -0.83, 0.26], "trunk": [0.0, 0.95]},
+    {"at": 0.85, "hand": [-0.1, -0.52, 0.3], "tip": [0.1, -0.7, 0.27], "trunk": [0.05, 0.92]},
+    {"at": 1.6, "same": 0}
+   ],
+   "keys": [
+    {"along": [0.432, -0.899, -0.071], "at": 0.0, "elbow": [-0.457, 0.394, -0.798], "grip": 0.011, "hand": [-0.338, -0.618, 0.341], "palm": [0.408, 0.562, -0.72], "trunk": [-0.101, 0.9]},
+    {"along": [0.767, -0.636, -0.082], "at": 0.45, "elbow": [-0.387, 0.45, -0.805], "grip": 0.011, "hand": [-0.227, -0.659, 0.284], "palm": [0.917, -0.131, -0.377], "trunk": [0.006, 0.95]},
+    {"along": [0.765, -0.636, -0.102], "at": 0.85, "elbow": [-0.533, 0.308, -0.788], "grip": 0.011, "hand": [-0.106, -0.524, 0.298], "palm": [0.701, 0.691, -0.177], "trunk": [0.05, 0.92]},
+    {"along": [0.432, -0.899, -0.071], "at": 1.6, "elbow": [-0.457, 0.394, -0.798], "grip": 0.011, "hand": [-0.338, -0.618, 0.341], "palm": [0.408, 0.562, -0.72], "trunk": [-0.101, 0.9]}
+   ],
+   "other": [
+    {"along": [-0.017, -0.297, 0.955], "at": 0.0, "elbow": [-0.02, -0.371, -0.928], "grip": 0.0, "hand": [0.141, -0.697, 0.534], "palm": [0.986, -0.065, -0.155], "trunk": [-0.101, 0.9]},
+    {"along": [-0.034, -0.4, 0.916], "at": 0.8, "elbow": [-0.053, -0.599, -0.799], "grip": 0.0, "hand": [0.143, -0.692, 0.561], "palm": [0.968, -0.06, -0.245], "trunk": [-0.101, 0.901]},
+    {"along": [-0.017, -0.297, 0.955], "at": 1.6, "elbow": [-0.02, -0.371, -0.928], "grip": 0.0, "hand": [0.141, -0.697, 0.534], "palm": [0.986, -0.065, -0.155], "trunk": [-0.101, 0.9]}
+   ]},
+  {"id": "staff", "deep": 0.14, "basis": "R, an old man on a stick", "thing": "staff", "tip": -1.09, "still": true, "round": [-0.041, 0.017],
+   "wish": [
+    {"at": 0.0, "hand": [-0.27, -0.27, 1.08], "tip": [-0.29, -0.36, 0.0], "trunk": [0.0, 0.1]}
+   ],
+   "keys": [
+    {"along": [-0.013, -0.036, 0.999], "at": 0.0, "elbow": [-0.041, -0.256, -0.966], "grip": -0.006, "hand": [-0.3, -0.384, 1.129], "palm": [0.821, -0.143, -0.553], "trunk": [-0.004, 0.23]},
+    {"along": [-0.013, -0.036, 0.999], "at": 0.5, "elbow": [-0.041, -0.256, -0.966], "grip": -0.006, "hand": [-0.3, -0.384, 1.129], "palm": [0.821, -0.143, -0.553], "trunk": [-0.004, 0.23]}
+   ]},
+  {"id": "pail", "basis": "R, water was carried by hand from pond and spring", "thing": "pail", "hangs": 0.262, "walks": true},
+  {"id": "sheaf", "basis": "R, sheaves were carried on the shoulder where no cart went", "thing": "sheaf", "shoulder": 0.05, "walks": true},
+  {"id": "ale", "basis": "R, a wooden cup", "food": "ale-cup"},
+  {"id": "bread", "basis": "R, bread at the meals", "food": "loaf"}
+ ],
+ "where": [
+  {"place": "yard", "who": "woman", "does": ["sweep", "pail", "fork", "sweep"]},
+  {"place": "yard", "who": "man", "does": ["fork", "rake", "pitch"]},
+  {"place": "yard", "who": "child", "does": ["sweep", "pail"]},
+  {"place": "hall", "who": "woman", "does": ["sweep", "sweep"]},
+  {"place": "strips", "who": "anybody", "does": ["reap", "reap", "rake"]},
+  {"place": "stubble", "who": "anybody", "does": ["rake"]},
+  {"place": "rick", "who": "anybody", "does": ["pitch", "pitch", "rake"]},
+  {"place": "corn-stack", "who": "anybody", "does": ["pitch", "rake"]},
+  {"place": "barn-door", "who": "anybody", "does": ["fork", "sweep"]},
+  {"place": "tithe-barn", "who": "anybody", "does": ["pitch", "sweep"]},
+  {"place": "cart", "who": "anybody", "does": ["pitch"]},
+  {"place": "common-oven", "who": "anybody", "does": ["sweep", "rake"]},
+  {"place": "pond", "who": "anybody", "does": ["pail"]},
+  {"place": "ford", "who": "anybody", "does": ["pail"]},
+  {"place": "alehouse", "who": "anybody", "does": ["ale"]},
+  {"place": "baulk", "who": "anybody", "does": ["bread", "ale"]},
+  {"place": "green", "who": "old", "does": ["staff"]}
+ ],
+ "brings": [
+  {"from": "ford", "does": "pail"},
+  {"from": "pond", "does": "pail"},
+  {"from": "sheaves", "to": "rick", "does": "sheaf"}
+ ]
+}

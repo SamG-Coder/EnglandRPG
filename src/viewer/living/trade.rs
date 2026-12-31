@@ -135,8 +135,10 @@ impl System for Trade {
             id,
         });
         // First he says what he has to say.
-        let sellers = sellers
-            .filter(|it| speech::waits(now.parish, self.sellers[it.id].house.seller()).is_none());
+        let sellers = sellers.filter(|it| {
+            let who = self.sellers[it.id].house.seller();
+            speech::waits(now.parish, who).is_none() && !now.parish.speaks_of_favour(who)
+        });
         let reapers = Job::of(REAPERS).filter(|job| now.parish.hires(job).is_ok());
         let oven = now.errand.as_ref().filter(|job| job.delivered());
         let carry = reapers.and(oven).map(|job| Offer {

@@ -278,7 +278,7 @@ fn between([from, until]: &[String; 2], day: &Today) -> bool {
     *from <= name && name < *until
 }
 
-fn seed(name: &str) -> u64 {
+pub(super) fn seed(name: &str) -> u64 {
     // FNV-1a.
     (name.bytes()).fold(0xcbf2_9ce4_8422_2325, |sum, byte| {
         (sum ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
@@ -606,6 +606,10 @@ mod file {
         table: Vec<[[f32; 2]; 2]>,
         #[serde(default)]
         yard: Vec<[[f32; 2]; 2]>,
+        /// What a day calls "water" or "corner" is another place for each
+        /// house: the one that is nearest to it.
+        #[serde(default)]
+        near: BTreeMap<String, String>,
         basis: String,
     }
 
@@ -824,7 +828,9 @@ mod file {
             ensure!(points.len() > 1, "a lane needs two ends: {name}");
             it.lanes.push(points.into_iter().map(Vec2::from).collect());
         }
+        let mut near = HashMap::new();
         for house in map.houses {
+            near.insert(house.id.clone(), house.near.clone());
             it.house(house)?;
         }
         for spot in map.places {
@@ -840,7 +846,7 @@ mod file {
             "after which harvest?"
         );
         for whose in &year.rounds {
-            it.round(whose, &year.rounds, &days)
+            it.round(whose, &year.rounds, &days, &near)
                 .with_context(|| format!("the round of {}", whose.who))?;
         }
         if let Some(nights) = year.watch {
@@ -1005,6 +1011,7 @@ mod file {
             whose: &Whose,
             all: &[Whose],
             days: &BTreeMap<&str, &Day>,
+            near: &HashMap<String, BTreeMap<String, String>>,
         ) -> Result<()> {
             let who = somebody(&whose.who)?;
             ensure!(self.number(&who.id).is_none(), "it is in the list twice");
@@ -1023,6 +1030,8 @@ mod file {
             let legs = |id: &str| -> Result<Vec<Leg>> {
                 let day = days.get(id).with_context(|| format!("what is {id}?"))?;
                 let place = |name: &String| {
+                    let own = near.get(&home).and_then(|it| it.get(name));
+                    let name = own.unwrap_or(name);
                     let role = format!("{home}-{name}");
                     (self.place(name).or_else(|| self.place(&role)))
                         .with_context(|| format!("where is {name}?"))

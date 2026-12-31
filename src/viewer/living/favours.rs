@@ -1,0 +1,251 @@
+//! What people ask him for, as he meets it (`parish::favour`). Whoever needs
+//! something calls out to him when he comes by. He fills a pail where the water
+//! is and sets it down in their yard. Work with a tool there goes on in
+//! `toil.rs`, and what they say to each other in `folk/talk.rs`.
+use super::{crafts, rest::Approach, *};
+use crate::{
+    parish::Step,
+    people::{Walk, joint},
+};
+use glam::Mat4;
+use std::{collections::BTreeMap, sync::Arc};
+
+/// So near he has to come before somebody calls out to him, and so near he can
+/// still see who it was, in metres.
+const CALLS: f32 = 7.5;
+/// Seconds until the next one calls.
+const RESTS: f32 = 25.;
+const FACE: f32 = 1.5;
+/// So near he has to be to the water, or to the place in the yard.
+const REACH: f32 = 3.2;
+/// Seconds in which he stoops with the pail and comes up again.
+const STOOPS: f32 = 1.9;
+/// It is still seen where he has set it down for so long, in metres.
+const LEFT: f32 = 60.;
+/// What a full pail teaches his arms, as a share of the time.
+const LEARNS: [(crate::parish::Skill, f32); 1] = [(crate::parish::Skill::Strength, 0.3)];
+
+/// He is on his way to where he fills it or sets it down, or stoops there.
+struct Stoops {
+    favour: String,
+    spot: [Vec2; 2],
+    approach: Option<Approach>,
+    age: f32,
+    /// It is full, and he sets it down.
+    down: bool,
+}
+
+#[derive(Default)]
+pub(super) struct Favours {
+    walk: Option<Arc<Walk>>,
+    at: Option<Stoops>,
+    /// Where the pail is that he carries, and one that he has set down.
+    pail: Option<Mat4>,
+    left: Option<Mat4>,
+    aside: Vec3,
+    rests: f32,
+    /// On which day each of them has called out to him.
+    called: BTreeMap<&'static str, i64>,
+}
+
+impl Favours {
+    pub fn settle(&mut self, walk: Option<Arc<Walk>>) {
+        (self.walk, self.rests) = (walk, 4.);
+    }
+
+    pub fn way(&self) -> Option<Way> {
+        let at = self.at.as_ref()?;
+        let [to, front] = at.spot;
+        Some(match &at.approach {
+            Some(approach) => approach.way(to, front),
+            None => Way {
+                to,
+                front: Some(front),
+            },
+        })
+    }
+
+    pub fn aside(&self) -> Vec3 {
+        self.aside
+    }
+
+    /// The water that he has promised somebody: whose it is, whether the pail
+    /// is full, and where the water is and has to go.
+    fn water(now: &Now) -> Option<(String, bool, [[Vec2; 2]; 2])> {
+        let parish = &*now.parish;
+        parish.promises().find_map(|(favour, it)| {
+            let step = favour.steps.get(it.step)?;
+            let water = matches!(step, Step::Water { .. });
+            let places = water.then(|| parish.water_for(&it.who))??;
+            Some((favour.id.clone(), it.done % 2 == 1, places))
+        })
+    }
+
+    /// Somebody who needs something sees him and calls.
+    fn calls(&mut self, now: &mut Now) {
+        self.rests -= now.dt;
+        let busy = now.cue.is_some() || now.parish.is_accused() || now.parish.asked.is_some();
+        if self.rests > 0. || busy || !now.at_peace() || now.passage.is_some() {
+            return;
+        }
+        let (day, eye) = (now.parish.now.day_number(), now.view.eye);
+        let near = |who: &str| {
+            let it = now.parish.folk.get(who)?;
+            let free = it.awake() && it.called.is_none() && !now.parish.hidden.contains(who);
+            let at = Vec2::from(it.at);
+            let face = at.extend(now.floor.ground_height(at) + FACE);
+            let far = face.distance(eye);
+            (free && far < CALLS && now.floor.in_sight(face, eye)).then_some(far)
+        };
+        let all = now.parish.asks().into_iter();
+        let all = all.filter(|(_, who)| self.called.get(who) != Some(&day));
+        let all = all.filter_map(|(favour, who)| Some((near(who)?, favour, who)));
+        if let Some((_, favour, who)) = all.min_by(|a, b| a.0.total_cmp(&b.0)) {
+            now.tell(who, &favour.calls);
+            self.called.insert(who, day);
+            self.rests = RESTS;
+        }
+    }
+}
+
+impl System for Favours {
+    fn waits(&self, bound: Bound) -> bool {
+        !matches!(bound, Bound::Nothing | Bound::Load)
+    }
+
+    fn offers(&self, now: &Now) -> Vec<Offer> {
+        if !now.at_peace() || self.at.is_some() || now.parish.asked.is_some() {
+            return vec![];
+        }
+        let Some((_, full, [from, to])) = Self::water(now) else {
+            return vec![];
+        };
+        let [at, _] = if full { to } else { from };
+        let eye = now.view.eye;
+        let free = at.distance(eye.truncate()) < REACH;
+        if !free || Approach::find(now.floor, eye, at).is_none() {
+            return vec![];
+        }
+        vec![Offer {
+            at: at.extend(now.floor.ground_height(at) + 0.3),
+            reach: REACH,
+            line: if full {
+                "Set the pail down"
+            } else {
+                "Fill the pail"
+            },
+            id: 0,
+        }]
+    }
+
+    fn take(&mut self, _: usize, now: &mut Now) -> Result<()> {
+        let Some((favour, down, [from, to])) = Self::water(now) else {
+            return Ok(());
+        };
+        if now.parish.man.torch.is_some() || now.parish.man.held.is_some() {
+            now.say("Both your hands have to be free");
+            return Ok(());
+        }
+        let spot = if down { to } else { from };
+        self.at = Approach::find(now.floor, now.view.eye, spot[0]).map(|approach| Stoops {
+            favour,
+            spot,
+            approach: Some(approach),
+            age: 0.,
+            down,
+        });
+        Ok(())
+    }
+
+    fn press(&mut self, key: K, _: &mut Now) -> Result<bool> {
+        let walks = matches!(key, K::KeyW | K::KeyA | K::KeyS | K::KeyD);
+        if walks && self.at.as_ref().is_some_and(|at| at.approach.is_some()) {
+            self.at = None;
+        }
+        Ok(false)
+    }
+
+    fn advance(&mut self, now: &mut Now, frames: &mut Vec<Frame>) -> Result<()> {
+        (self.aside, self.pail) = (Vec3::ZERO, None);
+        if now.cue.is_none()
+            && let Some(line) = now.parish.gained.take()
+        {
+            now.say(line);
+        }
+        self.calls(now);
+        let eye = now.view.eye;
+        if (self.left).is_some_and(|it| it.w_axis.truncate().distance(eye) > LEFT) {
+            self.left = None;
+        }
+        let Some(walk) = self.walk.clone() else {
+            return Ok(());
+        };
+        let mut full = Self::water(now).filter(|(_, full, _)| *full);
+        if now.fights()
+            && let Some((id, ..)) = full.take()
+        {
+            // He lets it fall, and has to go for more.
+            if let Some(it) = now.parish.favours.taken.get_mut(&id) {
+                it.done -= 1;
+            }
+            self.at = None;
+        }
+        let frame = &mut frames[0];
+        let mut low = 0.;
+        if let Some(at) = &mut self.at {
+            let [to, front] = at.spot;
+            if let Some(approach) = &mut at.approach {
+                match approach.step(to, front, now, frame) {
+                    Some(true) => at.approach = None,
+                    Some(false) => self.at = None,
+                    None => {}
+                }
+            } else {
+                let half = STOOPS / 2.;
+                let before = at.age;
+                at.age += now.dt;
+                low = 1. - ((at.age - half) / half).abs().min(1.);
+                if before < half && at.age >= half {
+                    if at.down {
+                        let down = crafts::stands(to + 0.45 * front, front, now.floor);
+                        self.left = Some(down);
+                    }
+                    now.parish.moves_pail(&at.favour);
+                    full = Self::water(now).filter(|(_, full, _)| *full);
+                }
+                if at.age >= STOOPS {
+                    self.at = None;
+                }
+            }
+        }
+        if full.is_some() {
+            now.parish.laden = Some(PAIL);
+            now.parish.trains(&LEARNS, now.passed);
+        } else if now.parish.laden == Some(PAIL) {
+            now.parish.laden = None;
+        }
+        if full.is_some() || low > 0. {
+            let waist = Vec3::Z * (0.965 + 0.69 * walk.stature);
+            let stood = frame.joint(joint::WAIST).point(waist);
+            let share = if full.is_some() { 1. } else { low };
+            let pail = crafts::pail(&walk, frame, share, low);
+            self.pail = full.is_some().then_some(pail);
+            self.aside = frame.joint(joint::WAIST).point(waist) - stood;
+        }
+        Ok(())
+    }
+
+    fn show(&self, _: &Parish, objects: &mut Objects, _: &mut Pose) {
+        for (n, at) in [self.pail, self.left].into_iter().enumerate() {
+            if let Some(at) = at {
+                objects.put(PAIL, ("favours", n as u64), at);
+            }
+        }
+    }
+
+    fn keeps_him(&self) -> bool {
+        self.at.is_some()
+    }
+}
+
+const PAIL: &str = "pail";

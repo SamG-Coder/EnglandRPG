@@ -21,14 +21,17 @@ use glam::Vec2;
 use objects::Objects;
 use std::path::PathBuf;
 
+mod crafts;
 pub(super) mod crossing;
 mod debt;
 mod doom;
 pub(super) mod doors;
 mod dress;
 mod eat;
+mod favours;
 mod fight;
 mod folk;
+mod gossip;
 mod hands;
 mod herbs;
 mod home;
@@ -50,6 +53,7 @@ mod soles;
 mod speech;
 mod streets;
 pub(super) mod swim;
+mod toil;
 mod torch;
 mod trade;
 mod watching;
@@ -346,11 +350,15 @@ struct Systems {
     swim: swim::Swim,
     doors: doors::Doors,
     speech: speech::Speech,
+    crafts: crafts::Crafts,
+    toil: toil::Toil,
+    gossip: gossip::Gossip,
+    favours: favours::Favours,
 }
 
 /// The systems that need nothing but people, horses and the ground, by their
 /// numbers in `Systems::all`. The others know their places in the village.
-const ANYWHERE: [usize; 13] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20, 22];
+const ANYWHERE: [usize; 14] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 20, 22, 25];
 /// Those that work in York as well: its sellers, its law, and what that does to
 /// him.
 const CITY: [usize; 4] = [11, 13, 19, 21];
@@ -358,7 +366,7 @@ const CITY: [usize; 4] = [11, 13, 19, 21];
 /// the slope.
 const GLEN: [usize; 3] = [11, 13, 17];
 
-fn works_at<S>(place: Place, all: [S; 23]) -> impl Iterator<Item = (usize, S)> {
+fn works_at<S>(place: Place, all: [S; 27]) -> impl Iterator<Item = (usize, S)> {
     let here = move |who| {
         let own = match place {
             Place::Wharram => true,
@@ -374,7 +382,7 @@ fn works_at<S>(place: Place, all: [S; 23]) -> impl Iterator<Item = (usize, S)> {
 impl Systems {
     /// Those that work here, each with its number.
     fn all(&self) -> impl Iterator<Item = (usize, &dyn System)> {
-        let all: [&dyn System; 23] = [
+        let all: [&dyn System; 27] = [
             &self.folk,
             &self.fight,
             &self.hours,
@@ -398,13 +406,17 @@ impl Systems {
             &self.swim,
             &self.doors,
             &self.speech,
+            &self.crafts,
+            &self.toil,
+            &self.gossip,
+            &self.favours,
         ];
         works_at(self.place, all)
     }
 
     fn all_mut(&mut self) -> impl Iterator<Item = (usize, &mut dyn System)> {
         let place = self.place;
-        let all: [&mut dyn System; 23] = [
+        let all: [&mut dyn System; 27] = [
             &mut self.folk,
             &mut self.fight,
             &mut self.hours,
@@ -428,6 +440,10 @@ impl Systems {
             &mut self.swim,
             &mut self.doors,
             &mut self.speech,
+            &mut self.crafts,
+            &mut self.toil,
+            &mut self.gossip,
+            &mut self.favours,
         ];
         works_at(place, all)
     }
@@ -698,6 +714,7 @@ impl Living {
         }
         let walks: Vec<_> = scene.men().iter().map(|a| a.walk.clone()).collect();
         self.systems.pack.walks.clone_from(&walks);
+        self.systems.gossip.settle(walks.clone());
         let (place, now) = (self.systems.place, self.parish.now);
         (self.systems.horses).settle(scene, [&self.cast, herd], place, floor)?;
         self.systems.doom.settle(walks.clone(), place, floor);
@@ -724,6 +741,9 @@ impl Living {
             .wood
             .settle(walks.first().cloned(), place, floor);
         self.systems.watching.settle(walks.clone(), floor);
+        self.systems.crafts.settle(walks.clone());
+        self.systems.toil.settle(walks.first().cloned());
+        self.systems.favours.settle(walks.first().cloned());
         self.systems.watching.hang(scene);
         self.systems.herbs.settle(walks.clone(), scene, floor);
         (self.systems.folk).settle(place, walks, &self.cast, &[], now, floor)
@@ -772,6 +792,7 @@ impl Living {
     /// goes on by.
     pub fn pass(&mut self, dt: f32) -> f32 {
         let works = self.systems.labour.haste() * self.systems.wood.haste();
+        let works = works * self.systems.toil.haste();
         let haste = works * self.systems.watching.haste(&self.parish);
         let pace = self.systems.hours.pace(&self.parish) * haste;
         let dawn = self.parish.now.next(MORNING);
@@ -1025,7 +1046,9 @@ impl Living {
         // Whatever X does on a seat, he can get up, and at his work he can let
         // go of it.
         let sits = self.systems.rest.keeps_him();
-        let works = self.systems.labour.keeps_him() || self.systems.wood.holds_on();
+        let works = self.systems.labour.keeps_him()
+            || self.systems.wood.holds_on()
+            || self.systems.toil.holds_on();
         self.hint = (self.before.as_ref()).map_or("", |(_, Offer { line, .. })| {
             let up = if works {
                 labour::OFF
@@ -1182,7 +1205,8 @@ impl Living {
     pub fn way(&self) -> Option<Way> {
         let it = &self.systems;
         let own = it.law.way().or(it.torch.way());
-        let own = own.or(it.rest.way()).or(it.labour.way());
+        let own = own.or(it.rest.way()).or(it.labour.way()).or(it.toil.way());
+        let own = own.or(it.favours.way());
         let own = own.or(it.wood.way()).or(it.watching.way());
         let own = own.or(it.herbs.way()).or(it.lying.way());
         own.or(it.horses.way()).or(it.speech.way())
@@ -1213,7 +1237,7 @@ impl Living {
     pub fn aside(&self) -> Vec3 {
         let it = &self.systems;
         let work = it.labour.aside() + it.wood.aside() + it.herbs.aside();
-        let work = work + it.lying.aside();
+        let work = work + it.lying.aside() + it.toil.aside() + it.favours.aside();
         it.rest.aside() + work + it.doom.aside() + it.horses.aside()
     }
 

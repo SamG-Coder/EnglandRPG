@@ -763,12 +763,14 @@ impl Parish {
     fn credit(&self, house: &'static House, price: u32, sort: Sort) -> Option<Result<Moment, Why>> {
         let trusts = |it: &&Trust| it.only.is_empty() || it.only.contains(&sort);
         let trust = house.trusts.as_ref().filter(trusts)?;
+        // Whoever has done something for somebody is trusted with more.
+        let limit = trust.up_to + self.favours.trust(&house.who);
         Some(if self.overdue().any(Debt::own) {
             Err(Why::Late)
         } else if trust.worked && !self.worked_for(&house.who) {
             Err(Why::Work)
-        } else if self.owes(&house.who) + price > trust.up_to {
-            Err(Why::Limit(trust.up_to))
+        } else if self.owes(&house.who) + price > limit {
+            Err(Why::Limit(limit))
         } else {
             Ok(self.now.term())
         })
