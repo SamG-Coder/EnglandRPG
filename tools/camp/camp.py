@@ -443,7 +443,7 @@ class Camp(urquhart.Place):
     def cloak(self, n):
         """One on its peg. The wall is behind it at positive y."""
         rng = self.own('cloak', n)
-        mesh = wares.cloak(rng, (1.10, 1.22, .98)[n], .44, ([.120, .105, .088], [.155, .098, .058], [.104, .110, .114])[n], hood=n != 1)
+        mesh = quarters.cloak(rng, ([.120, .105, .088], [.155, .098, .058], [.104, .110, .114])[n], (1.06, 1.14, .98)[n], (3.4, 4.2, 3.8)[n])
         made.leg(mesh, [0., .07, -.01], [0., -.075, .018], .011, adobe.GREY, rng, around=8)
         return mesh
 
