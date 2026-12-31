@@ -119,9 +119,9 @@ def halts(york, galtres, border):
                               days=[still('rows', 'bay-boat', 'C')], rounds=[whose('gillecrist', 'rows')]))
 
 
-def goes_round(line, boxes, room=ROOM, turns=4000, enough=1.):
+def goes_round(line, boxes, room=ROOM, turns=4000, enough=1., keeps=False):
     """The same way, bent softly aside wherever something stands too near to it.
-    Both ends stay where they are."""
+    Both ends stay where they are. With 'keeps' it cuts no bend where nothing stands."""
     line = np.array(line, float)
     own = line.copy()
     def off(p):
@@ -136,7 +136,8 @@ def goes_round(line, boxes, room=ROOM, turns=4000, enough=1.):
     for turn in range(turns):
         far, way = off(line)
         push = np.maximum(room+.05-far, 0.)[:, None]*way
-        line[1:-1] += .5*push[1:-1]+.12*(.5*(line[:-2]+line[2:])-line[1:-1])+.004*(own-line)[1:-1]
+        soft = line-own if keeps else line
+        line[1:-1] += .5*push[1:-1]+.12*(.5*(soft[:-2]+soft[2:])-soft[1:-1])+.004*(own-line)[1:-1]
     dense = np.concatenate([np.linspace(a, b, 8, endpoint=False) for a, b in zip(line[:-1], line[1:])])
     least = off(dense)[0].min()
     print('  the nearest stone is', round(float(least), 2), 'm away, and the way goes', round(float(np.abs(line-own).max()), 2), 'm aside')

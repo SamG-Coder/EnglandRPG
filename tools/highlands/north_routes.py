@@ -70,7 +70,18 @@ class Way:
         far = np.linalg.norm(middle[:, None]-self.points[None, ::8], axis=-1)
         s = self.metres[::8][far.argmin(1)]
         low, high = self.reach(name)
-        return boxes[(far.min(1) < 12.) & (s > low+.5) & (s < high-.5)]
+        near = (far.min(1) < 12.) & (s > low+.5) & (s < high-.5)
+        return self.high(boxes[near])
+
+    @staticmethod
+    def high(boxes, small=.13):
+        """Without what is no larger than a hand and stands alone: an axle goes over it."""
+        size = np.prod(boxes[:, 2:]-boxes[:, :2], axis=1)
+        whole = size.copy()
+        for i in np.where(size < small)[0]:
+            touches = (boxes[:, :2] < boxes[i, 2:]+.01).all(1) & (boxes[:, 2:] > boxes[i, :2]-.01).all(1)
+            whole[i] = size[touches].sum()
+        return boxes[whole >= small]
 
     @staticmethod
     def opened(boxes, holes):
@@ -102,7 +113,7 @@ class Way:
             for i in range(0, len(q), 200):
                 by_x, by_y = (np.maximum(np.maximum(boxes[None, :, k]-q[i:i+200, k, None], q[i:i+200, k, None]-boxes[None, :, k+2]), 0.) for k in (0, 1))
                 near |= (np.hypot(by_x, by_y) < ROOM[by]+2.5).any(0)
-            own[on] = carriage.goes_round(q, boxes[near], ROOM[by], 1500, .9*ROOM[by])
+            own[on] = carriage.goes_round(q, boxes[near], ROOM[by], 1500, .9*ROOM[by], keeps=True) if near.any() else q
         return t, own
 
     def leg(self, by, line, first, last):
