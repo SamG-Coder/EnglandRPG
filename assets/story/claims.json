@@ -24885,6 +24885,83 @@
     "low": 4,
     "high": 4
    }
+  },
+  {
+   "id": "road-bed",
+   "topic": "road",
+   "text": "A bed for a night in a house beside the road costs a halfpenny. Seven people paid 2d. for their beds together in 1332.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "the road north",
+   "sources": [
+    {
+     "name": "docs/history/highland-road.md, What it costs",
+     "link": ""
+    }
+   ],
+   "covers": [
+    "blankets"
+   ],
+   "sum": {
+    "of": "a bed for a night",
+    "words": [
+     "bed",
+     "night",
+     "straw",
+     "roof",
+     "hay",
+     "wall"
+    ],
+    "unit": "each",
+    "low": 1,
+    "high": 4
+   }
+  },
+  {
+   "id": "road-stall",
+   "topic": "road",
+   "text": "Hay and oats for a horse for a night cost threepence or fourpence in a house beside the road.",
+   "grade": "R",
+   "from": null,
+   "to": null,
+   "where": "the road north",
+   "sources": [
+    {
+     "name": "docs/history/highland-road.md, What it costs",
+     "link": ""
+    }
+   ],
+   "covers": [],
+   "sum": {
+    "of": "a night for a horse",
+    "words": [
+     "horse"
+    ],
+    "unit": "each",
+    "low": 10,
+    "high": 16
+   }
+  },
+  {
+   "id": "neville-cross",
+   "topic": "road",
+   "text": "Ralph Neville had a cross set up beside the road on the hill before Durham after the battle of 17 October 1346.",
+   "grade": "R",
+   "from": "1346-10-17",
+   "to": null,
+   "where": "Durham",
+   "sources": [
+    {
+     "name": "Neville's Cross Monument, Co-Curate, Newcastle University",
+     "link": "https://co-curate.ncl.ac.uk/nevilles-cross-monument"
+    }
+   ],
+   "covers": [
+    "Neville",
+    "Lord Neville"
+   ],
+   "hold": "Told in the Rites of Durham of 1593, which we know only from others. An older cross stood on the hill before."
   }
  ]
 }

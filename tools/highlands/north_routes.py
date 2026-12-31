@@ -138,22 +138,22 @@ def main():
     start = way.metres[0]
     simon = dict(id='north', driver='simon-tait', horses=['carrier'], wears=['halter', 'bridle'], days=[], rests=.1, fare=36, pace=1.25, legs=legs(
         'cart',
-        ('the cross before Durham', False, start, CROSS[0], [(14., 'Hold on to the rail. Bootham has more holes than houses.'), (210., 'The forest of Galtres. Keep your purse under your shirt.'),
-                                                             (1150., 'That is the cross. Agnes lets a bed there, and she waters nothing but the horses.')]),
-        ('the Tweed', True, CROSS[0], FERRY[0], [(30., 'Durham lies behind the hill. You can hear the bells when the wind is right.'), (520., 'There is the ferry house. The bridge has been down all my life.')]),
-        ('the Tay', True, FERRY[0], YARD[0], [(22., "The warden's men look for bows, corn, armour and English money."), (150., 'Lift your feet. It is no deeper than the axle, most days.'),
-                                              (660., 'Perth. This is as far as a cart goes. From here it is ponies, and Bethoc has them.')]),
-        ('the Tweed', False, YARD[1], FERRY[1], [(20., 'Home, then. She smells her own stable from here.'), (640., 'The Tweed again. The beer gets better on the other side.')]),
-        ('the cross before Durham', True, FERRY[1], CROSS[1], [(500., 'There is the cross. Half of the way.')]),
-        ('York', True, CROSS[1], start+3., [(800., 'Galtres again. Half a day, and you sleep in your own bed.'), (1160., 'There she is. You can smell the Ouse from here.')])),
+        ('the cross before Durham', False, start, CROSS[0], [(14., 'north-bootham'), (210., 'north-galtres'),
+                                                             (1150., 'north-cross')]),
+        ('the Tweed', True, CROSS[0], FERRY[0], [(30., 'north-durham'), (520., 'north-ferry')]),
+        ('the Tay', True, FERRY[0], YARD[0], [(22., 'north-search'), (150., 'north-water'),
+                                              (660., 'north-perth')]),
+        ('the Tweed', False, YARD[1], FERRY[1], [(20., 'north-home'), (640., 'north-tweed-home')]),
+        ('the cross before Durham', True, FERRY[1], CROSS[1], [(500., 'north-cross-home')]),
+        ('York', True, CROSS[1], start+3., [(800., 'north-galtres-home'), (1160., 'north-york-home')])),
                  basis='C. R a carter with a cart of his own, for a common carrier with a fixed road is not proved before about 1420, and carts went as far as Perth (docs/history/highland-road.md)')
     bethoc = dict(id='mounth', driver='bethoc', by='pony', horses=['bethocs'], his='garron', wears=['halter', 'blanket'], days=[], rests=.1, fare=12, pace=1.05, legs=legs(
         'pony',
-        ('the hut on the Mounth', False, PONIES[0], HUT[0], [(30., 'The cart stays here. From here it is ponies.'), (330., 'No house for two days, but one. Let her choose where she puts her feet.'),
-                                                             (570., 'There is the hut. Gilleoin has a fire, and he will talk all night.')]),
-        ('Castle Urquhart', True, HUT[0], gate[0], [(40., 'This is the top. Everything runs north from here.'), (700., 'Down there is the loch. It never freezes.'), (1200., 'There is the castle.')]),
-        ('the hut on the Mounth', False, gate[1], HUT[1], [(20., 'South it is. Keep behind me.'), (1200., 'The hut again. He has nobody to talk to since we left.')]),
-        ('the Tay', True, HUT[1], PONIES[1], [(40., 'Down there it is warmer.'), (580., 'My yard. The boy has seen us already.')])),
+        ('the hut on the Mounth', False, PONIES[0], HUT[0], [(30., 'mounth-start'), (330., 'mounth-house'),
+                                                             (570., 'mounth-hut')]),
+        ('Castle Urquhart', True, HUT[0], gate[0], [(40., 'mounth-top'), (700., 'mounth-loch'), (1200., 'mounth-castle')]),
+        ('the hut on the Mounth', False, gate[1], HUT[1], [(20., 'mounth-back'), (1200., 'mounth-hut-back')]),
+        ('the Tay', True, HUT[1], PONIES[1], [(40., 'mounth-down'), (580., 'mounth-yard')])),
                   basis='R small horses carried people and loads over the hills (docs/history/highland-road.md). C Bethoc, her ponies and her words')
     for route in (simon, bethoc):
         for leg in route['legs']:

@@ -31,15 +31,15 @@
      "said": [
       {
        "after": 14.0,
-       "line": "Hold on to the rail. Bootham has more holes than houses."
+       "line": "north-bootham"
       },
       {
        "after": 210.0,
-       "line": "The forest of Galtres. Keep your purse under your shirt."
+       "line": "north-galtres"
       },
       {
        "after": 1150.0,
-       "line": "That is the cross. Agnes lets a bed there, and she waters nothing but the horses."
+       "line": "north-cross"
       }
      ],
      "stretches": [
@@ -153,11 +153,11 @@
      "said": [
       {
        "after": 30.0,
-       "line": "Durham lies behind the hill. You can hear the bells when the wind is right."
+       "line": "north-durham"
       },
       {
        "after": 520.0,
-       "line": "There is the ferry house. The bridge has been down all my life."
+       "line": "north-ferry"
       }
      ],
      "stretches": [
@@ -223,15 +223,15 @@
      "said": [
       {
        "after": 22.0,
-       "line": "The warden's men look for bows, corn, armour and English money."
+       "line": "north-search"
       },
       {
        "after": 150.0,
-       "line": "Lift your feet. It is no deeper than the axle, most days."
+       "line": "north-water"
       },
       {
        "after": 660.0,
-       "line": "Perth. This is as far as a cart goes. From here it is ponies, and Bethoc has them."
+       "line": "north-perth"
       }
      ],
      "stretches": [
@@ -304,11 +304,11 @@
      "said": [
       {
        "after": 20.0,
-       "line": "Home, then. She smells her own stable from here."
+       "line": "north-home"
       },
       {
        "after": 640.0,
-       "line": "The Tweed again. The beer gets better on the other side."
+       "line": "north-tweed-home"
       }
      ],
      "stretches": [
@@ -381,7 +381,7 @@
      "said": [
       {
        "after": 500.0,
-       "line": "There is the cross. Half of the way."
+       "line": "north-cross-home"
       }
      ],
      "stretches": [
@@ -447,11 +447,11 @@
      "said": [
       {
        "after": 800.0,
-       "line": "Galtres again. Half a day, and you sleep in your own bed."
+       "line": "north-galtres-home"
       },
       {
        "after": 1160.0,
-       "line": "There she is. You can smell the Ouse from here."
+       "line": "north-york-home"
       }
      ],
      "stretches": [
@@ -585,15 +585,15 @@
      "said": [
       {
        "after": 30.0,
-       "line": "The cart stays here. From here it is ponies."
+       "line": "mounth-start"
       },
       {
        "after": 330.0,
-       "line": "No house for two days, but one. Let her choose where she puts her feet."
+       "line": "mounth-house"
       },
       {
        "after": 570.0,
-       "line": "There is the hut. Gilleoin has a fire, and he will talk all night."
+       "line": "mounth-hut"
       }
      ],
      "stretches": [
@@ -661,15 +661,15 @@
      "said": [
       {
        "after": 40.0,
-       "line": "This is the top. Everything runs north from here."
+       "line": "mounth-top"
       },
       {
        "after": 700.0,
-       "line": "Down there is the loch. It never freezes."
+       "line": "mounth-loch"
       },
       {
        "after": 1200.0,
-       "line": "There is the castle."
+       "line": "mounth-castle"
       }
      ],
      "stretches": [
@@ -814,11 +814,11 @@
      "said": [
       {
        "after": 20.0,
-       "line": "South it is. Keep behind me."
+       "line": "mounth-back"
       },
       {
        "after": 1200.0,
-       "line": "The hut again. He has nobody to talk to since we left."
+       "line": "mounth-hut-back"
       }
      ],
      "stretches": [
@@ -963,11 +963,11 @@
      "said": [
       {
        "after": 40.0,
-       "line": "Down there it is warmer."
+       "line": "mounth-down"
       },
       {
        "after": 580.0,
-       "line": "My yard. The boy has seen us already."
+       "line": "mounth-yard"
       }
      ],
      "stretches": [

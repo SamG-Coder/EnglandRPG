@@ -179,6 +179,10 @@ impl Village {
         let about = |(kind, how)| words::about(kind, how, &man.who);
         let about = news.chain(side).filter_map(about);
         all.extend(about.map(|case| (case, vec![])));
+        // Whoever lives beside a long road knows it, and some have a bed.
+        let road = ["bed", "road-north", "road-south"];
+        let road = road.into_iter().filter(|it| words::has(it, &man.who));
+        all.extend(road.map(|case| (case, vec![])));
         all.extend(self.somebody_else(i, now));
         // The watch at night has nothing to do with it.
         if let Some(day) = time.rest_day().filter(|_| (EARLY[1]..19.).contains(&hour)) {

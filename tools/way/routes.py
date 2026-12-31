@@ -24,7 +24,7 @@ ABOUT = ("The roads that a carrier goes with his cart, and when. A route has leg
          "places. 'stretches' is the way of the horse in each of them, in the metres of that place. Two neighbours have the lock between them alike, so one goes on where the other one is "
          "left. He is ready at the hour 'ready' and leaves at 'leaves', counted in hours of the clock from sunrise or from sunset. With 'early' he goes as soon as somebody sits beside him. "
          "'days' are those of the week. On a day of rest nobody drives. 'rests' are the hours that the horse stands at the least. 'fare' is in pence for one leg, 'pace' in metres a second. "
-         "'said' is what he says after so many metres. Made by tools/way/routes.py, so change it there. The basis says E for evidence, R for reconstruction and C for something we decided.")
+         "'said' is what he says after so many metres: a case of words.json, of which he takes another line each time, or a line. Made by tools/way/routes.py, so change it there. The basis says E for evidence, R for reconstruction and C for something we decided.")
 
 # The street before Monk Bar and the road at the west end of the village: the
 # middle of it from the place where he stands. Each in the metres of its place.
@@ -122,11 +122,9 @@ def main():
     legs = []
     for home, about in enumerate((
             dict(to='York', ready=['sunrise', 1.5], leaves=['sunrise', 2.5], early=True,
-                 said=[say(20., 'That was the last roof. Now we have the wind for company.'), say(560., 'Mind your hat under the bank. It is all downhill to the water from here.'),
-                       say(1062., 'The Derwent. They still talk about the battle there, and that was three hundred years ago.'), say(1400., 'There is Monk Bar. I stop outside, the carts within stand in each other\'s way.')]),
+                 said=[say(20., 'cart-village'), say(430., 'cart-way'), say(1080., 'cart-bridge'), say(1462., 'cart-ridge'), say(1568., 'cart-bar')]),
             dict(to='Wharram', ready=['sunset', -4.0], leaves=['sunset', -3.0], early=True,
-                 said=[say(24., 'Home, then. He knows the way better than I do.'), say(700., 'Halfway. You may shut your eyes if you like, I have got mine open.'),
-                       say(1420., 'Smell that? Somebody has got a fire going. We are nearly there.')]))):
+                 said=[say(24., 'cart-home'), say(535., 'cart-bridge-home'), say(1430., 'cart-dusk')]))):
         line, along = road(bool(home))
         stretches = []
         for name, low, high, shift in parts[::-1] if home else parts:

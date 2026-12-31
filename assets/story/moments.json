@@ -981,6 +981,48 @@
      "state": [
       "cold, half awake, short"
      ]
+    },
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    },
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
     }
    }
   },
@@ -995,6 +1037,48 @@
      "does": "goes home or stands at his door",
      "state": [
       "tired, wonders who is still out"
+     ]
+    },
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    },
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
      ]
     }
    }
@@ -1025,6 +1109,48 @@
      "does": "waits for the rain to stop",
      "state": [
       "damp, annoyed because of the corn"
+     ]
+    },
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    },
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
      ]
     }
    }
@@ -2728,6 +2854,18 @@
      "state": [
       "pleased, he does not like to drive alone"
      ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
     }
    }
   },
@@ -2743,6 +2881,18 @@
      "state": [
       "practical"
      ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
     }
    }
   },
@@ -2757,6 +2907,18 @@
      "does": "looks at what lies in the other one's hand and closes it again for him",
      "state": [
       "kind, and has been poor himself"
+     ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    },
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
      ]
     }
    }
@@ -2811,7 +2973,7 @@
     11.0,
     15.0
    ],
-   "place": "on the last rise, where the Minster comes into sight",
+   "place": "at the end of the sunk lane, where the gate and the Minster come into sight",
    "who": {
     "john-carter": {
      "does": "points with the whip",
@@ -2893,6 +3055,12 @@
      "state": [
       "startled, then short"
      ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
     }
    }
   },
@@ -2907,6 +3075,12 @@
      "does": "holds her and looks over his shoulder",
      "state": [
       "does not mind either way"
+     ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
      ]
     }
    }
@@ -3156,6 +3330,738 @@
      "does": "walks with lantern and staff",
      "state": [
       "sleepier with every round"
+     ]
+    }
+   }
+  },
+  "cross-door": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "at the house by the cross on the hill before Durham",
+   "who": {
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    }
+   }
+  },
+  "cross-pen": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "at the house by the cross on the hill before Durham",
+   "who": {
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    }
+   }
+  },
+  "cross-yard": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "at the house by the cross on the hill before Durham",
+   "who": {
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    }
+   }
+  },
+  "ferry-water": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "by the Tweed",
+   "who": {
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    }
+   }
+  },
+  "ferry-door": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "by the Tweed",
+   "who": {
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    }
+   }
+  },
+  "ferry-pen": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "by the Tweed",
+   "who": {
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    }
+   }
+  },
+  "carter-door": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "in the yard by the Tay",
+   "who": {
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    }
+   }
+  },
+  "carter-pen": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "in the yard by the Tay",
+   "who": {
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    }
+   }
+  },
+  "carter-yard": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "in the yard by the Tay",
+   "who": {
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    }
+   }
+  },
+  "hut-door": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "at the hut of turf on the Mounth",
+   "who": {
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "hut-pen": {
+   "hours": [
+    5.0,
+    22.0
+   ],
+   "place": "at the hut of turf on the Mounth",
+   "who": {
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "bed": {
+   "hours": [
+    9.0,
+    23.0
+   ],
+   "place": "beside the road north, in a house where one can sleep",
+   "who": {
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "bed-morning": {
+   "hours": [
+    5.0,
+    12.0
+   ],
+   "place": "beside the road north, in a house where one can sleep",
+   "who": {
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "road-north": {
+   "hours": [
+    6.0,
+    21.0
+   ],
+   "place": "beside the road north, in a house where one can sleep",
+   "who": {
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    },
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "road-south": {
+   "hours": [
+    6.0,
+    21.0
+   ],
+   "place": "beside the road north, in a house where one can sleep",
+   "who": {
+    "road-hostess": {
+     "does": "wipes her hands and does three things at once",
+     "state": [
+      "has been on her feet since before the sun, talks fast, wants the money for a roof"
+     ]
+    },
+    "road-hind": {
+     "does": "rubs down a horse with straw",
+     "state": [
+      "is happier with them than with people, not sure what to do with his hands"
+     ]
+    },
+    "road-ferryman": {
+     "does": "stands by the flat boat with one foot in the water",
+     "state": [
+      "has shouted over the river since he was twenty, does not notice any more that he shouts"
+     ]
+    },
+    "road-ferrywife": {
+     "does": "counts fish into a barrel",
+     "state": [
+      "keeps her place in the count, thinks of her sons whenever a stranger comes"
+     ]
+    },
+    "bethoc": {
+     "does": "looks at the hoofs of a pony",
+     "state": [
+      "tired, short, listens more than she says"
+     ]
+    },
+    "road-boy": {
+     "does": "carries hay that is too much for him",
+     "state": [
+      "wide awake, wants to be asked"
+     ]
+    },
+    "road-hutman": {
+     "does": "sits before his fire and puts a peat on it",
+     "state": [
+      "has had nobody to talk to for days, slow, glad"
+     ]
+    }
+   }
+  },
+  "north-bootham": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-galtres": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-cross": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-durham": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-ferry": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-search": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-water": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-perth": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-tweed-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-cross-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-galtres-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "north-york-home": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the seat of the cart on the road between York and Perth",
+   "who": {
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
+     ]
+    }
+   }
+  },
+  "mounth-start": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-house": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-hut": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-top": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-loch": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-castle": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-back": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-hut-back": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-down": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-yard": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "mounth-rope": {
+   "hours": [
+    5.0,
+    21.0
+   ],
+   "place": "on the path over the Mounth, behind one another",
+   "who": {
+    "bethoc": {
+     "does": "walks before the ponies and does not turn round",
+     "state": [
+      "saves her breath for the hill"
+     ]
+    }
+   }
+  },
+  "cart-dark": {
+   "hours": [
+    16.0,
+    24.0
+   ],
+   "place": "beside the cart or the ponies, or on the way with them",
+   "who": {
+    "john-carter": {
+     "does": "holds the horse in the middle of the road",
+     "state": [
+      "cannot see the ruts any more, wants to be home"
+     ]
+    },
+    "simon-tait": {
+     "does": "holds the reins and looks at the road between her ears",
+     "state": [
+      "has gone this way for years, glad of anybody who listens"
      ]
     }
    }

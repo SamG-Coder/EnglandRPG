@@ -207,6 +207,67 @@ fn everybody_is_once(it: &Stage) {
     }
 }
 
+/// What can be read at the foot of the picture, if it is one of his lines for
+/// this case.
+fn says(it: &mut Stage, case: &str) -> bool {
+    let all = crate::parish::words::all(case, "john-carter");
+    assert!(!all.is_empty(), "he has nothing to say for {case}");
+    let line = it.living.cue().map_or("", |(line, _)| line);
+    all.iter().any(|own| line.ends_with(own))
+}
+
+/// Whoever drives or leads has lines for every place at which his road wants him
+/// to say something, and for what can always happen.
+#[test]
+fn they_have_words_for_every_stretch_of_their_roads() {
+    let mut count = vec![];
+    for route in ROUTES.iter() {
+        let mut cases = vec!["cart-fare", "cart-work", "cart-poor"];
+        if route.goes_through(Place::York) {
+            cases.extend(["cart-horse", "cart-down", "cart-dark"]);
+        }
+        let always = cases.len();
+        for leg in 0..route.legs() {
+            let run = route.leg(leg);
+            let marks = (0..run.long() as usize).map(|gone| gone as f32);
+            cases.extend(marks.filter_map(|gone| run.says([gone, gone + 1.])));
+        }
+        count.push((route.id.as_str(), cases.len() - always));
+        for case in cases {
+            let all = crate::parish::words::all(case, &route.driver);
+            assert!(!all.is_empty(), "{} has nothing for {case}", route.driver);
+        }
+    }
+    count.sort();
+    assert_eq!(count, [("mounth", 10), ("north", 13), ("york", 8)]);
+}
+
+/// He calls to him once, takes his penny with another word, and says on the way
+/// what belongs there.
+#[test]
+fn he_calls_and_thanks_and_talks_on_the_way() {
+    let mut it = village(7.3);
+    it.run(30., 0.2);
+    assert!(says(&mut it, "cart-ready"), "{:?}", it.living.cue());
+    it.run(30., 12.);
+    assert!(it.living.cue().is_none(), "he goes on calling");
+    looks_at_the_seat(&mut it);
+    assert!(it.press(K::KeyX));
+    it.draw(1. / 30.);
+    assert!(says(&mut it, "cart-fare"), "{:?}", it.living.cue());
+    it.run(30., 16.);
+    assert!(hauler(&it).he.sits());
+    for (case, gone) in [("cart-village", 18.), ("cart-down", 60.)] {
+        is_so_far(&mut it, gone);
+        it.run(30., 8.);
+        if case == "cart-down" {
+            assert!(it.press(K::KeyX));
+            it.draw(1. / 30.);
+        }
+        assert!(says(&mut it, case), "{case}: {:?}", it.living.cue());
+    }
+}
+
 #[test]
 fn he_pays_in_the_village_and_rides_over_both_locks_and_home_again() {
     for hz in [60., 30., 144.] {
