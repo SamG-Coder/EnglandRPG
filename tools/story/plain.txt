@@ -39,6 +39,7 @@ anyway
 anywhere
 apart
 april
+arch
 are
 aren't
 arm
@@ -56,6 +57,7 @@ away
 baby
 back
 bad
+badly
 bag
 bake
 bank
@@ -97,6 +99,7 @@ bin
 bind
 binding
 bird
+bishop
 bit
 bite
 biting
@@ -111,6 +114,7 @@ board
 boat
 bone
 book
+bored
 born
 borrow
 borrowed
@@ -140,6 +144,8 @@ brother-in-law
 brought
 brown
 bruised
+brushed
+build
 building
 bundle
 buried
@@ -281,6 +287,7 @@ drew
 drier
 drif
 drink
+dripping
 drive
 drop
 drove
@@ -301,6 +308,7 @@ early
 earn
 earned
 earth
+easier
 east
 easy
 eat
@@ -330,6 +338,7 @@ every
 everybody
 everyone
 everything
+everywhere
 except
 excuse
 expect
@@ -350,6 +359,7 @@ father
 fathom
 fault
 february
+fed
 feed
 feeding
 feel
@@ -427,6 +437,7 @@ giving
 glad
 gladly
 glum
+goat
 god
 goe
 going
@@ -479,6 +490,7 @@ heart
 hearth
 hearth-slab
 heat
+heath
 heavier
 heavy
 held
@@ -547,6 +559,7 @@ juice
 july
 just
 justices'
+kale
 keep
 keeping
 kept
@@ -599,6 +612,7 @@ leave
 leaving
 left
 leg
+lend
 less
 lesson
 let
@@ -653,6 +667,7 @@ many
 mar
 march
 marched
+matter
 may
 meal
 mean
@@ -707,6 +722,7 @@ never
 new
 next
 nice
+nicely
 nick
 night
 ninepence
@@ -778,6 +794,7 @@ perhap
 pick
 picked
 piece
+pine
 pitch
 pity
 place
@@ -791,6 +808,7 @@ ploughing
 point
 pole
 poles
+polite
 pot
 practise
 practised
@@ -817,6 +835,7 @@ quickest
 quickly
 quiet
 quieter
+quietly
 rack
 rail
 rain
@@ -826,6 +845,7 @@ ran
 rat
 rather
 rattle
+raven
 reach
 read
 reading
@@ -942,6 +962,7 @@ shortest
 shortly
 shot
 should
+should've
 shoulder
 shout
 shouted
@@ -974,6 +995,7 @@ small
 smaller
 smell
 snail
+snore
 snow
 so'
 softer
@@ -1065,11 +1087,13 @@ swim
 swing
 swore
 sworn
+tail
 take
 taken
 taking
 talk
 talked
+talking
 tall
 tapped
 taste
@@ -1162,6 +1186,7 @@ twice
 twist
 twopence
 tying
+ugly
 under
 underneath
 understand

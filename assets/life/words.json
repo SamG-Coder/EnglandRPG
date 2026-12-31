@@ -3,6 +3,15 @@
   "places": {
     "bootham-cart": ["to my cart", "at his cart before Bootham Bar"],
     "road-seat": ["on", "on the road"],
+    "cross-door": ["to the house by the cross", "at the door of the house by the cross"],
+    "cross-pen": ["to the horses", "with the horses behind the house"],
+    "ferry-door": ["to the ferryman's house", "at the door of the ferryman's house"],
+    "ferry-pen": ["to the barrels", "with the barrels behind the ferryman's house"],
+    "ferry-water": ["down to the river", "down at the river"],
+    "carter-door": ["to the yard by the Tay", "at the door of the yard by the Tay"],
+    "carter-pen": ["to the ponies", "with the ponies in the pen"],
+    "hut-door": ["to the hut", "at the door of the hut"],
+    "hut-pen": ["to the peats", "with the peats behind the hut"],
     "road-toll": ["back to the road", "by the road in the forest"],
     "road-heap": ["back to my heap", "at his heap in the wood"],
     "road-bar": ["back to the hurdle", "at the hurdle on the road"],
@@ -210,6 +219,9 @@
   "sword": "What do you hear?",
   "long for sale": "What came with you from Malton?",
   "long at his side": "What about my sword?",
+  "bed": "Have you got a bed for me?",
+  "road-north": "What's the road like to the north?",
+  "road-south": "What's the road like to the south?",
   "ends": "God keep you."
  },
  "lines": {
@@ -360,6 +372,171 @@
       "road-collier": [
         "If it burns through on one side I've lost a week, so I don't sleep much.",
         "You can go by. Only don't put your foot on the turf."
+      ]
+    },
+    "cross-door": {
+      "road-hostess": [
+        "Come in or stay out, but shut the door. I've got ale on the fire.",
+        "Everybody who comes up that hill wants to sit down first and talk afterwards, so do sit down.",
+        "That's Lord Neville's cross. He put it up after the battle, and I sell ale to whoever looks at it."
+      ]
+    },
+    "cross-pen": {
+      "road-hind": [
+        "Did you say something? I'm sorry, I was only telling her that it's nearly time for her oats.",
+        "You can tell by the legs how somebody rides. I wouldn't lend most of them a goat.",
+        "I've fed them and brushed them for six years, and nobody's ever let me sit on one."
+      ]
+    },
+    "cross-yard": {
+      "road-hostess": [
+        "Mind the hens, because one of them bites, and I've never found out which.",
+        "Look at that roof! It wants new straw before it snows, and nobody's going to pay for it but me."
+      ],
+      "road-hind": [
+        "I've got to fetch water again, because they drink more than everybody in the house put together."
+      ]
+    },
+    "ferry-water": {
+      "road-ferryman": [
+        "You've got to speak up! I've had that river in my ears for thirty years.",
+        "The king says the fare's his, and the bishop says it's his. I only know that it isn't mine.",
+        "Do you see that stone? In the year of the plague the water stood a yard over it."
+      ]
+    },
+    "ferry-door": {
+      "road-ferrywife": [
+        "Forty-one, forty-two, wait a moment, forty-three. Yes, what do you want?",
+        "The Scots pay me well for salt, and the English pay me badly for salmon. So I talk to both.",
+        "I've got two sons in the war. If you meet a Paxton anywhere, tell him that his bed's still made."
+      ]
+    },
+    "ferry-pen": {
+      "road-ferrywife": [
+        "This barrel's full and that one nearly is, and then I've got to find somebody who wants them.",
+        "Salt gets into every cut you've got, and after twenty years you stop looking for them."
+      ]
+    },
+    "carter-door": {
+      "bethoc": [
+        "Carts go no farther than this. There's my yard, and then there's the hill.",
+        "When the king goes north, everybody lets out ponies. When he's back, everybody buys hay."
+      ]
+    },
+    "carter-pen": {
+      "bethoc": [
+        "That one bites, and the other one kicks. You'll get used to it sooner than they will.",
+        "I've got four languages, and in all of them I'd tell you not to stand behind her."
+      ],
+      "road-boy": [
+        "That one's Dubh, and the fat one's Abbot. We call him that because he once bit a friar in the sleeve.",
+        "She'll let me go over the Mounth by myself this year. She hasn't said so yet, but she will.",
+        "Do you want to know which one's the best? It's the ugly one, and it was just the same with the last four."
+      ]
+    },
+    "carter-yard": {
+      "road-boy": [
+        "I can carry two sacks at once. Well, I can carry one, and then I come back for the other."
+      ]
+    },
+    "hut-door": {
+      "road-hutman": [
+        "You're the first one since Sunday. Sit down and tell me something. It doesn't matter what.",
+        "I hang a light over the door when it snows. Mostly there's nobody who sees it.",
+        "They pay me in meal and in news, and I'd sooner have the news."
+      ]
+    },
+    "hut-pen": {
+      "road-hutman": [
+        "I turn the peats over every morning. When I've done the last one, I begin again with the first.",
+        "I had a dog who did this with me. Now I've got to shout at the wind myself."
+      ]
+    },
+    "bed": {
+      "road-hostess": [
+        "It's a halfpenny for the bed. A horse is threepence, and it gets better food than you do.",
+        "The one by the wall's a halfpenny, because the roof doesn't leak there, and a horse is threepence."
+      ],
+      "road-ferryman": [
+        "You'll have to ask my wife! She does the beds, and I do the water."
+      ],
+      "road-ferrywife": [
+        "The bed's a halfpenny, and a horse is threepence. I count the blankets in the morning."
+      ],
+      "bethoc": [
+        "A halfpenny for the straw, and threepence for a horse. If you snore, you sleep with the ponies."
+      ],
+      "road-hutman": [
+        "The bed's a halfpenny, if you've got one. A horse is threepence, because I carried that hay up here."
+      ]
+    },
+    "bed-morning": {
+      "road-hostess": [
+        "There you are! I've brewed twice since you came, so now you know how long you've been here.",
+        "You did right to stay. You couldn't even tell me your name when you came up that hill."
+      ],
+      "road-ferrywife": [
+        "I've filled two barrels since you lay down. Now eat something before you go.",
+        "The water's gone down since you came. My husband says that he'd have lost you in it before."
+      ],
+      "bethoc": [
+        "Good. Nobody should go up there tired. The hill doesn't care how far you've come already.",
+        "You did well to wait. The ones who didn't wait came back on foot."
+      ],
+      "road-hutman": [
+        "You stayed longer than anybody this year. Now I'll have to talk to the fire again.",
+        "You did right to wait. I know where the path is, but I can't carry you down it."
+      ]
+    },
+    "road-north": {
+      "road-hostess": [
+        "From here it's open heath with the sea beside you, and nothing to stand behind when it blows.",
+        "Put your money in your shoe before you get to the Tweed. The warden's men look everywhere else."
+      ],
+      "road-hind": [
+        "If you ride, get down where it's steep and walk. It won't kill you, but it might kill the horse."
+      ],
+      "road-ferryman": [
+        "There's hardly anybody over there. The fields lie empty, because we burnt them, or they did.",
+        "If you've got a horse, keep to the stones at the ford. Beside them it's over your head."
+      ],
+      "road-ferrywife": [
+        "Take bread with you. Between here and the Tay you'll see more ravens than ovens."
+      ],
+      "bethoc": [
+        "You go up for two days, and then you come to a hut. He'll talk until you fall asleep.",
+        "Drink before you come to the last trees. After that the water's brown, and it isn't ale."
+      ],
+      "road-boy": [
+        "Let go of the reins if you can't see the path any more. They know it, and you don't!"
+      ],
+      "road-hutman": [
+        "The path goes where the stones stand up. If you can't find the next one, go back to the last one.",
+        "It's easier on the other side, because it's downhill. You'll smell the pines before you see them."
+      ]
+    },
+    "road-south": {
+      "road-hostess": [
+        "It's all downhill now. There's a wooden arch in the bridge, so don't run on it.",
+        "After the fields you come to the forest. Don't stop in there, not even if somebody asks you nicely."
+      ],
+      "road-hind": [
+        "Lean back when it goes downhill, or you'll both be at the bottom sooner than you'd like."
+      ],
+      "road-ferryman": [
+        "You've got the sea beside you all the way to Durham, and nothing that keeps the wind off."
+      ],
+      "road-ferrywife": [
+        "The warden's men are polite, but they've got all day. So show them everything at once."
+      ],
+      "bethoc": [
+        "It's flat from here. You'll be bored before you get to the Tweed."
+      ],
+      "road-boy": [
+        "I've been as far as the Tweed once! There's a man there who shouts all the time."
+      ],
+      "road-hutman": [
+        "Go down slowly. It's always the ones who are nearly home who break a leg."
       ]
     },
     "road-toll": {
@@ -687,6 +864,27 @@
    ],
    "philip-spynk": [
     "Good morrow. It was quiet all night."
+   ],
+   "road-hostess": [
+    "You're up before my hens. There's pottage left from last night, if you don't mind it cold."
+   ],
+   "road-hind": [
+    "Be quiet, because they're still asleep. I mean the horses. She's been up for an hour already."
+   ],
+   "road-ferryman": [
+    "The river never sleeps, so I don't either. Do you want to go over?"
+   ],
+   "road-ferrywife": [
+    "There's bread and there's fish, and if you don't want any fish, then there's bread."
+   ],
+   "bethoc": [
+    "We go at first light or we don't go at all. So you're late already."
+   ],
+   "road-boy": [
+    "I've been up since it was dark! Abbot got out, and I found him in the middle of the kale."
+   ],
+   "road-hutman": [
+    "I don't sleep much any more. Come here, you can have the warm side of the fire."
    ]
   },
   "late": {
@@ -707,6 +905,27 @@
    "edmund-tuke": [
     "If you can't sleep, I'd change places with you at once.",
     "There's an owl that comes by here every night. That's four times now since it got dark."
+   ],
+   "road-hostess": [
+    "I was just going to bar the door. Come in, but don't wake the lad."
+   ],
+   "road-hind": [
+    "I sleep out here with them. It's warmer than in the house, and only the grey one snores."
+   ],
+   "road-ferryman": [
+    "I don't take anybody over in the dark. I did it once, and I can still hear the horse."
+   ],
+   "road-ferrywife": [
+    "He's asleep, so talk quietly. When he's awake they can hear him in Berwick."
+   ],
+   "bethoc": [
+    "It's dark, and the ponies are asleep. You should be as well."
+   ],
+   "road-boy": [
+    "I'm not tired. I'm only sitting here because the ponies like it."
+   ],
+   "road-hutman": [
+    "Come in, come in. Nobody goes past a fire up here, and least of all at night."
    ]
   },
   "feast": {
@@ -743,6 +962,27 @@
    ],
    "philip-spynk": [
     "It's raining. I can wait."
+   ],
+   "road-hostess": [
+    "Get in here, you're dripping. Put your cloak by the fire, and not on my bread."
+   ],
+   "road-hind": [
+    "They don't mind the rain, they only mind the wind, and I mind both of them."
+   ],
+   "road-ferryman": [
+    "This is nothing! When it comes down brown from the hills, that's when I tie the boat up twice."
+   ],
+   "road-ferrywife": [
+    "Stand in here with the barrels. You'll smell of it for a week, but you'll be dry."
+   ],
+   "bethoc": [
+    "If you want to wait until it's dry here, then you'd better build a house."
+   ],
+   "road-boy": [
+    "You should've been here last spring. We had to pull the grey one out by her tail!"
+   ],
+   "road-hutman": [
+    "That's only water. When it gets quiet and white out there, I start to count my peats."
    ]
   },
   "sword": {
