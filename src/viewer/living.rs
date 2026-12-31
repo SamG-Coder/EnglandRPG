@@ -212,11 +212,11 @@ impl Now<'_> {
     }
 
     /// He cannot go on with his work: he fights, has a sword in his hand, or is
-    /// led away or held, or it is dark before his eyes.
+    /// led away or held.
     fn is_called_off(&self) -> bool {
         let bare = (self.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
         let taken = self.parish.led.is_some() || self.parish.is_held();
-        self.fights() || !bare || taken || self.is_dark()
+        self.fights() || !bare || taken
     }
 
     /// He has no sword in his hand, no load and nobody against him.
