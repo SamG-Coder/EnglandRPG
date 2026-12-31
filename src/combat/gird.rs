@@ -161,7 +161,7 @@ pub(super) struct Gird {
 }
 
 impl Gird {
-    fn new(drawn: bool) -> Self {
+    pub fn new(drawn: bool) -> Self {
         Self {
             drawn,
             waits: false,
@@ -314,6 +314,11 @@ impl Fighter {
     /// place of the first only at his side.
     pub(super) fn wear(&mut self, make: Option<&'static Make>, drawn: bool) {
         let off = self.hang.get_or_insert_default().off;
+        if let Some(waster) = &mut self.waster {
+            // It stays at his side as long as he has something else in his hand.
+            waster.own = make;
+            return;
+        }
         let Some(gird) = &mut self.gird else {
             if let Some(make) = make {
                 self.gird = Some(Gird::new(drawn));
@@ -345,7 +350,7 @@ impl Fighter {
     /// He wants his sword in his hand, or at his side.
     pub(super) fn reach(&mut self, drawn: bool) {
         let off = self.hang.as_ref().is_some_and(|hang| hang.off.is_some());
-        if let Some(gird) = &mut self.gird {
+        if let Some(gird) = self.gird.as_mut().filter(|_| self.waster.is_none()) {
             gird.drawn = drawn && !off;
         }
     }
@@ -439,8 +444,9 @@ impl Fighter {
         let Some(hang) = &mut self.hang else {
             return;
         };
-        let filled = self.gird.as_ref().is_some_and(|gird| gird.at < CLEAR);
-        let blade = self.sword.make.steel[1];
+        let at_side = self.waster.and_then(|waster| waster.own);
+        let filled = self.gird.as_ref().is_some_and(|gird| gird.at < CLEAR) || at_side.is_some();
+        let blade = at_side.unwrap_or(self.sword.make).steel[1];
         hang.swing(
             (&*self.walk, &*frame),
             self.belt,
@@ -473,7 +479,7 @@ impl Fighter {
         // Unless he has a load in his arms.
         let free = 1. - self.hold.map_or(0., |hold| hold.share.clamp(0., 1.));
         // On guard he holds this arm somewhere else.
-        let empty = if hang.scabbard {
+        let empty = if hang.scabbard || at_side.is_some() {
             self.reached.pose.ease
         } else {
             0.
@@ -490,6 +496,13 @@ impl Fighter {
             let (hung, lies) = gird.hung(frame.joint(WAIST), hang, palm, blade);
             hang.follow(lies, 1. - gird.since([CLEAR, LOOSE]));
             place = if gird.free() { place } else { hung };
+        }
+        if let Some(waster) = &mut self.waster {
+            let hung = Gird::new(false).hung(frame.joint(WAIST), hang, None, blade);
+            waster.side = at_side.map_or(super::STOWED, |_| hung.0);
+            if at_side.is_some() {
+                hang.follow(hung.1, 1.);
+            }
         }
         if let Some((lay, share)) = intent.palms {
             let now = own.undo().then(place);
@@ -524,6 +537,9 @@ impl Fighter {
     /// Where his sword is, in his hand or at his side.
     pub(super) fn shown(&self) -> Rigid {
         let off = self.hang.as_ref().and_then(|hang| hang.off);
+        if let Some(waster) = &self.waster {
+            return waster.side;
+        }
         match &self.gird {
             Some(gird) => off.unwrap_or(gird.place[0]),
             None => self.sword.placement(),
@@ -556,6 +572,10 @@ impl Duel {
     pub(crate) fn change(&mut self, make: Option<&'static Make>, drawn: bool) -> bool {
         let man = &mut self.fighters[0];
         let moved = (man.hang.as_ref()).is_none_or(|hang| hang.moved(man.belt));
+        if man.waster.is_some() {
+            man.wear(make, drawn);
+            return moved;
+        }
         let had = man.gird.as_ref().map(|_| man.sword.make.index());
         if had == make.map(Make::index) {
             return moved;
@@ -606,7 +626,7 @@ impl Duel {
     /// The same for anybody, by his number in the scene.
     pub(crate) fn lost_by(&self, man: usize) -> Option<Vec3> {
         let man = self.man(man)?;
-        let can = man.is_disarmed() && !man.response.down();
+        let can = man.is_disarmed() && !man.response.down() && man.waster.is_none();
         can.then(|| man.sword.placement().offset)
     }
 
@@ -614,6 +634,7 @@ impl Duel {
         let Some(man) = self.man_mut(man) else {
             return;
         };
+        man.has_his_own_again();
         if let Some(gird) = &mut man.gird {
             *gird = Gird::new(false);
             man.takes_heart();

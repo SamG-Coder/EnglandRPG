@@ -39,7 +39,7 @@ Talks and acts have their names in common. Once he has had a talk or done an act
   "who": { "gilbert": [[13, 22], [13, 30]], "richard": [[11, 24], [13, 22]] } }
 ```
 
-Each of them goes there in time and looks at the second point. Whoever is asleep, dead or on the road does not.
+Each of them goes there in time and looks at the second point. Whoever is named in `"sits": ["adam"]` sits there and stays so, whoever speaks to him. His point is the one where the feet are before the seat (`assets/life/seats.json`). Whoever is asleep, dead or on the road does not.
 
 ## What is open to him
 
@@ -70,6 +70,10 @@ A choice in a talk can have the same `sets`, `pence` and `gives`, and besides th
 ```
 
 They go at each other when the talk is over. `with` is `fists`, `wood` or `swords`. In a bout with fists or blades of wood nobody is hurt badly, and nobody runs for the constable. The choice `first-bout` is `won`, `lost` or `left` afterwards.
+
+With `wood` both have a [blade of ash](../history/story-things.md) in the hand as the talk ends, and their own swords stay at their sides. Afterwards they put them down. They are the two copies of `practice-blade` in [`objects.json`](../../assets/life/objects.json). In a place without them it is a bout with fists.
+
+`"hard": 0.3` says how hard the other one comes at him, from 0 to 1. With less he strikes less often and more softly, draws back so that one can see it coming, and wards off less. Without it he does what he can.
 
 ## What lies there
 

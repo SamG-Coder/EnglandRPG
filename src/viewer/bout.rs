@@ -461,6 +461,11 @@ impl Bout {
         Some(self.shown.as_ref()?.moment.sheath)
     }
 
+    /// The blades of wood that can be seen, each with a number of its own.
+    pub fn wood(&self) -> &[(usize, Rigid)] {
+        (self.shown.as_ref()).map_or(&[], |shown| shown.moment.wood())
+    }
+
     /// What he aims at in the moment shown.
     pub fn mark(&self) -> Option<Mark> {
         self.shown.as_ref()?.moment.mark()

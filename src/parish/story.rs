@@ -49,12 +49,19 @@ impl Story {
 
 /// Two who have agreed to go at each other, and the choice that keeps how it
 /// went: "won", "lost" or "left".
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bout {
     pub who: String,
     pub id: String,
     pub with: With,
+    /// How hard the other one comes at him, from nothing up to one.
+    #[serde(default = "with_all_he_has")]
+    pub hard: f32,
+}
+
+fn with_all_he_has() -> f32 {
+    1.
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -664,6 +671,8 @@ mod tests {
                             assert!(always.count() <= 5 && (1..=8).contains(&it.ask.len()));
                             for choice in &it.ask {
                                 assert!(choice.say.len() < 90, "{}", choice.say);
+                                let hard = choice.fight.as_ref().map_or(1., |it| it.hard);
+                                assert!((0. ..=1.).contains(&hard), "{}", talk.id);
                                 choice.then.as_deref().into_iter().for_each(&mut goes);
                             }
                         }

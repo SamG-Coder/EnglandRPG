@@ -204,6 +204,12 @@ What a man has suffered is his: wounds, blood, strength, his sword and what has 
 
 A neighbour gives up when the player stands on guard within 2.8 m of him and he has no sword, less than 62% of his strength, or a fifth of his blood gone. The player lowers his guard by himself 1.4 s later. These limits are C.
 
+**Blades of wood.** Two who have agreed on a bout with them have one each in the hand as soon as their talk is over ([waster.rs](../../src/combat/waster.rs)). It is moved by the same arm, the same strokes, guards and binds as a sword, with the figures of its own model in [wasters.json](../../fixtures/arms/wasters.json): 0.36 kg of ash that balances 14 cm before the cross. No scene has parts of it for everybody. The two that there are lie among the small things and go where the fight has them. His own sword hangs at his side meanwhile, and nothing of the bout is saved.
+
+It parts nothing, whatever its edge or its point meets. The same contact pushes back as at a blow with the flat, and [knock.rs](../../src/combat/response/knock.rs) makes pain of the joules that are left in him, and on the head a moment without his senses. A neighbour gives up when pain has taken 36 to 54% of his strength, and whoever is struck again with half of it gone goes down. These figures are C. When it is over each of them lowers the blade, holds it away from him and opens his hand. It falls and lies there until nobody sees it.
+
+`Opponent::hard` says how hard the other one comes, from nothing to one. With less he rests longer after each stroke, draws back for longer before the next, reads fewer of the player's and has less strength in his own. With one nothing about him changes.
+
 Whoever is after him because he has killed somebody ([hunt.rs](../../src/viewer/living/law/hunt.rs)) strikes at him even when his hand is empty, until he gives up or lies on the ground. Whoever has a sword gets the place against him, and everybody else goes at him with his fists.
 
 **Hunger.** What he has eaten and slept counts here too ([body.rs](../../src/parish/body.rs)). Of the first hours he feels nothing. Fourteen hours after a full meal and twenty hours after a full night he has 64% of his strength, and his quick cuts have 8.7 J on average instead of 14.6 J (`combat_a_hungry_man_cuts_less_hard`).

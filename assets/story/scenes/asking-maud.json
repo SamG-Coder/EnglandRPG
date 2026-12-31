@@ -14,7 +14,7 @@
  "stands": [],
  "acts": [],
  "props": [
-  {"object": "tally-hung-4", "place": "wharram", "at": [-11.82, 14.3, 1.95], "turn": -3, "if": ["p3=made"]}
+  {"object": "tally-hung-4", "place": "wharram", "at": [-12.685, 14.73, 2.31], "turn": -3, "if": ["p3=made"]}
  ],
  "news": [
   {"id": "both-isabel", "who": ["isabel-joandoghter"], "if": ["p2=made", "p3=made"], "days": ["1368-09-23", "1368-10-02"],

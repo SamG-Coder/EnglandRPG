@@ -562,6 +562,7 @@ impl Live {
                     looks: to.extend(floor.ground_height(to) + 1.5).into(),
                     busy: false,
                     touches: false,
+                    sits: false,
                 };
                 let errand = Errand {
                     to: at.into(),

@@ -46,6 +46,11 @@ pub(super) struct Rise {
 }
 
 impl Rise {
+    /// He has it with him no longer and does not take it along.
+    pub fn lets_go(&mut self) {
+        (self.lay, self.takes) = (None, None);
+    }
+
     pub fn shift(&mut self, by: Vec3) {
         let takes = self.takes.iter_mut();
         takes.for_each(|(place, _)| place.offset += by);

@@ -14,7 +14,7 @@
  "stands": [],
  "acts": [],
  "props": [
-  {"object": "tally-hung", "place": "wharram", "at": [-11.66, 14.3, 1.95], "turn": 11, "if": ["p6=made"]}
+  {"object": "tally-hung", "place": "wharram", "at": [-12.685, 14.89, 2.31], "turn": 11, "if": ["p6=made"]}
  ],
  "news": [
   {"id": "chest-hugh", "who": ["hugh"], "if": ["p6=made"], "days": ["1368-09-25", "1368-10-02"],

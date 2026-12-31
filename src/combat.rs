@@ -42,6 +42,7 @@ mod target;
 pub(crate) use target::Mark;
 #[cfg(test)]
 pub(crate) mod tests;
+mod waster;
 mod wound;
 pub(crate) use sword::Make;
 use sword::Sword;
@@ -186,6 +187,8 @@ struct Fighter {
     trained: Trained,
     /// Others hold him like this.
     captive: Option<Box<Frame>>,
+    /// What is in his hand is a blade of wood for practice.
+    waster: Option<waster::Waster>,
     /// What the state knew of his wounds when he last heard of it.
     known: Hurt,
     /// His legs do not have to carry him.
@@ -301,6 +304,7 @@ impl Fighter {
             vigour: 1.,
             trained: Trained::default(),
             captive: None,
+            waster: None,
             known: Hurt::default(),
             leans: false,
             hang: None,
@@ -309,6 +313,7 @@ impl Fighter {
     }
 
     fn reset(&mut self) {
+        self.has_his_own_again();
         self.stroke = Stroke::default();
         self.arm = WeaponArm::with(self.sword.make.steel);
         self.bid = Default::default();
@@ -482,6 +487,7 @@ impl Fighter {
         let mut walking = None;
         let mut takes = None;
         let settled = self.settles(dt);
+        let settled = self.waster.map_or(settled, |it| settled.min(it.share()));
         if self.response.down() && rises {
             self.comes_round(dt);
         }
@@ -532,6 +538,7 @@ impl Fighter {
                 .map(|_| (frame.joints, settled));
             let mut pose = gird.map_or(sample.pose, |gird| gird.pose(sample.pose, self.sword.make));
             pose = self.plea.map_or(pose, |plea| plea.pose(pose));
+            pose = self.waster.map_or(pose, |waster| waster.pose(pose));
             self.response
                 .react(&mut pose, frame.facing.unwrap_or(Quat::IDENTITY));
             let hold = self.grip * strength * self.response.grip();
@@ -602,6 +609,8 @@ pub(crate) struct Moment {
     who: [usize; 2],
     /// Everybody who stands round the player.
     round: Vec<(usize, Frame, Rigid)>,
+    /// The blades of wood, each with the number of whoever has it or had it.
+    wood: Vec<(usize, Rigid)>,
 }
 
 impl Moment {
@@ -639,6 +648,12 @@ impl Moment {
                 .map(|(from, to)| from.between(to, t))
                 .or(end.mark),
             who: end.who,
+            wood: (end.wood.iter())
+                .map(|&(man, to)| {
+                    let from = self.wood.iter().find(|it| it.0 == man);
+                    (man, from.map_or(to, |from| from.1.between(to, t)))
+                })
+                .collect(),
         }
     }
 
@@ -651,7 +666,7 @@ impl Moment {
     /// One man's sword hand, and a place beside it as he faces.
     pub(crate) fn beside(&self, man: usize, offset: Vec3) -> [Vec3; 2] {
         let turn = self.frames[man].facing.unwrap_or(Quat::IDENTITY);
-        let hand = self.swords[man].offset;
+        let hand = self.in_hand(man).offset;
         [hand, hand + turn * offset]
     }
 }
@@ -699,6 +714,9 @@ pub(crate) struct Duel {
     truce: Option<Truce>,
     /// The block that somebody lies on.
     wood: Option<Wood>,
+    /// Blades of wood that lie on the ground after a bout or fall there, each
+    /// with the number of whoever had it.
+    lying: Vec<(usize, Sword)>,
 }
 
 impl Duel {
@@ -802,6 +820,7 @@ impl Duel {
             early: None,
             truce: None,
             wood: None,
+            lying: vec![],
         })
     }
 
@@ -841,6 +860,7 @@ impl Duel {
         self.effects.reset();
         self.flesh.reset();
         self.wood = None;
+        self.lying.clear();
         self.rooms = AT_FIRST;
         // Whoever stands there now still does.
         let second = self.who[1];
@@ -878,7 +898,7 @@ impl Duel {
     pub(crate) fn armed(&self) -> bool {
         let player = &self.fighters[0];
         let may = self.truce.is_none_or(|truce| truce.free) && player.plea.is_none();
-        !player.response.down() && player.sword.held() && may
+        !player.response.down() && player.sword.held() && may && !player.has_done()
     }
 
     /// His hands are free for something else.
@@ -1155,10 +1175,11 @@ impl Duel {
             // A severed hand takes the sword with it. A broken arm turns it.
             let shown = moment.of(man).map(|(_, sword)| sword);
             let whole = shown.unwrap_or_else(|| fighter.shown());
-            let held = fighter.sword.held();
+            let held = fighter.sword.held() && fighter.waster.is_none();
             let sword = self.flesh.sword(man, whole.matrix(), held, pose, behind);
+            let own = fighter.own_sword();
             for (make, parts) in Make::all().iter().zip(slots.chunks(2)) {
-                let his = std::ptr::eq(make, fighter.sword.make);
+                let his = own.is_some_and(|own| std::ptr::eq(make, own));
                 for i in parts {
                     pose.transforms[*i] = if his { sword } else { STOWED.matrix() };
                 }
@@ -1181,6 +1202,7 @@ impl Duel {
             mark: self.mark(),
             who: self.who,
             round: self.round(),
+            wood: self.wood_now(),
         }
     }
 
@@ -1199,6 +1221,7 @@ impl Duel {
         self.consider(eye, dt);
         self.holds();
         self.mercy(eye, dt);
+        self.puts_wood_down(floor, dt);
         self.teach();
         self.fighters[0].stroke.lower(!self.alert.on, dt);
         if let Some((feet, yaw)) = self.fighters[1].stands_up() {
@@ -1280,7 +1303,7 @@ impl Duel {
                 Some(blood::Bleeds {
                     frame: place.map_or(man.last.as_ref(), |place| Some(&frames[place]))?,
                     sword: sword.unwrap_or_else(|| man.shown().matrix()),
-                    make: man.sword.make,
+                    make: man.own_sword().unwrap_or_default(),
                     flow: man.response.flow * share,
                 })
             };

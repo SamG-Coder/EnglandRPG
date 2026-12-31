@@ -3,6 +3,7 @@
 //! only slightly worse to receive. Standing or falling is decided by his
 //! legs and balance. These are game rules on a simulation clock.
 mod fist;
+mod knock;
 mod limb;
 
 use super::{

@@ -1,7 +1,7 @@
 //! Days that go by at once. He gets up, works for whoever has hired him or
 //! needs a man for the day, eats, sleeps, and has at the end what he would have
 //! if he had lived through each of them.
-use super::{DAY, Job, MORNING, Moment, PEOPLE, Parish, Purse, REAPERS, Shut, Wage, money::PENNY};
+use super::{Job, MORNING, Moment, PEOPLE, Parish, Purse, REAPERS, Shut, Wage, money::PENNY};
 
 /// In the evening he is at home. C
 const EVENING: f64 = 19.5;
@@ -145,7 +145,7 @@ impl Parish {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parish::{Calling, Date, Kinds};
+    use crate::parish::{Calling, DAY, Date, Kinds};
 
     fn parish(day: i64) -> Parish {
         let mut it = Parish::begin(&Kinds::read().unwrap(), &[]);

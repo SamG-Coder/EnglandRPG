@@ -191,6 +191,7 @@ impl Happens {
                 looks: post.looks.into(),
                 busy: false,
                 touches: false,
+                sits: false,
             }),
         };
         now.parish.errands.insert(who.clone(), errand);
@@ -686,6 +687,7 @@ pub(super) fn at_the_wheel(cart: &Cart) -> Errand {
             looks: cart.side(false, 0., 0.9, 0.7).into(),
             busy: true,
             touches: false,
+            sits: false,
         }),
     }
 }

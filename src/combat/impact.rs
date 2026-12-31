@@ -205,7 +205,13 @@ impl Duel {
                 }
             }
             let Bind { impulse, point, .. } = self.bind;
-            self.rang = Some((Ring::Blades, point));
+            let blunt = |f: &Fighter| f.sword.make.is_blunt();
+            let sound = if self.fighters.iter().any(blunt) {
+                Ring::Sticks
+            } else {
+                Ring::Blades
+            };
+            self.rang = Some((sound, point));
             // The nearer blade says which way the other one came.
             let from = usize::from(attack[0]);
             let way = self.fighters[1 - from].sword.blade().tip - old[1 - from].tip;
@@ -241,11 +247,20 @@ impl Duel {
         let Some(&worst) = hits.iter().find(|h| !h.again).or(hits.first()) else {
             return;
         };
-        let mut off = false;
-        for &hit in hits {
-            off |= self.open_wound(owner, target, hit, frame);
-        }
         let joules: f32 = hits.iter().map(|h| h.joules).sum();
+        let mut off = false;
+        let blunt = self.fighters[owner].sword.make.is_blunt();
+        if blunt {
+            // After the bout nothing counts any more.
+            if self.fighters[owner].has_done() {
+                return;
+            }
+            (self.fighters[target].response).knocked(worst.joint, joules);
+        } else {
+            for &hit in hits {
+                off |= self.open_wound(owner, target, hit, frame);
+            }
+        }
         let parts: Vec<_> = hits.iter().map(|h| (h.joint, h.joules)).collect();
         let quick = self.fighters[owner].clock(1.);
         let time = (self.time() - worst.age / quick).max(0.);
@@ -311,6 +326,7 @@ impl Duel {
             match (owner, target, worst.cuts()) {
                 (0, 0, _) => "Struck by your own blade",
                 (_, 0, _) => stopped.unwrap_or("Struck"),
+                _ if blunt => stopped.unwrap_or("A hit"),
                 (_, _, true) => "Cut",
                 _ => stopped.unwrap_or("Glancing blow"),
             },

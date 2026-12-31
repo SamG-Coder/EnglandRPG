@@ -72,6 +72,9 @@ pub struct Stand {
     /// takes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub touches: bool,
+    /// He sits there, if there is a seat, and stays so whoever speaks to him.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sits: bool,
 }
 
 impl Errand {

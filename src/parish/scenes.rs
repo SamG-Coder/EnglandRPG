@@ -95,6 +95,9 @@ struct Stands {
     place: Place,
     /// Each of them, where he stands, and what he looks at.
     who: BTreeMap<String, [[f32; 2]; 2]>,
+    /// Those who sit there. The point is where the feet are before the seat.
+    #[serde(default)]
+    sits: Vec<String>,
     #[serde(flatten)]
     when: When,
     #[serde(flatten)]
@@ -329,11 +332,11 @@ impl Parish {
     }
 
     /// Whom the story needs at a certain spot in this place now.
-    pub fn who_stands(&self) -> Vec<(&'static str, [Vec2; 2])> {
+    pub fn who_stands(&self) -> Vec<(&'static str, [Vec2; 2], bool)> {
         let all = self.scenes().flat_map(|it| &it.stands);
         let all = all.filter(|it| it.place == self.place && it.when.holds(self));
-        let all = all.flat_map(|it| &it.who);
-        all.map(|(who, at)| (who.as_str(), at.map(Vec2::from)))
+        let all = all.flat_map(|it| it.who.iter().map(move |who| (it, who)));
+        all.map(|(it, (who, at))| (who.as_str(), at.map(Vec2::from), it.sits.contains(who)))
             .collect()
     }
 
