@@ -4,7 +4,7 @@
 use super::{
     Frame, Rigid, Walk, carry::seen, digits, gaze, life::Nature, mouth::Bite, ramp, skeleton::*,
 };
-use glam::{Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 
 /// Seconds of a vowel, of any other letter, of the gap between two words, and
 /// of the breath at a comma and at the end of a sentence. Together that makes
@@ -161,6 +161,9 @@ pub(crate) enum Gesture {
     Calm,
     /// It goes to his own chest.
     Chest,
+    /// He holds something upright before him in his fist, for the other one to
+    /// see.
+    Holds,
 }
 
 impl Gesture {
@@ -181,6 +184,8 @@ impl Gesture {
                 [0.24, 0.20, -0.55, 1.95, -0.10, -0.10, 0.04],
                 [0.50, 0.40, 0.36, 0.36, 0.42],
             ),
+            // As a torch is held, and a little further out.
+            Self::Holds => ([0.42, 0.20, -0.16, 1.22, -0.08, -0.24, -0.14], [1.; 5]),
         }
     }
 }
@@ -286,12 +291,30 @@ impl Walk {
         for (n, bone) in (k + ARM..).zip([reach.upper, reach.fore, reach.hand]) {
             j[n] = seen(i, bone);
         }
-        digits::close(j, i, self.stature, fingers);
+        if gesture == Gesture::Holds {
+            let round = digits::round(reach.hand, self.stature);
+            for (n, bone) in (finger(i, 0)..).zip(round) {
+                j[n] = seen(i, bone);
+            }
+        } else {
+            digits::close(j, i, self.stature, fingers);
+        }
         let bind = self.arm_bind(i);
         for n in (k + ARM..=k + HAND).chain(finger(i, 0)..finger(i, 0) + 15) {
             j[n] = j[n].then(bind);
         }
         frame.leave(&before, ramp(0., 1., share));
+    }
+
+    /// Where something thin is that he holds in his right fist. It stands along
+    /// Z, and X points before him.
+    pub(crate) fn in_his_fist(&self, frame: &Frame) -> Mat4 {
+        let shaft = self.arm_bind(0).undo().then(digits::shaft(self.stature));
+        let held = frame.joints[limb(0) + HAND].then(shaft);
+        let up = (held.rotation * Vec3::Z).normalize();
+        let on = Vec3::NEG_Y.reject_from_normalized(up).normalize_or(Vec3::X);
+        let turn = Mat3::from_cols(on, up.cross(on), up);
+        frame.placement(false) * Mat4::from_mat3_translation(turn, held.offset)
     }
 }
 
@@ -379,7 +402,7 @@ mod tests {
         use crate::people::joint;
         for h in [-0.09, 0., 0.105] {
             let walk = level(h);
-            for gesture in [Gesture::Open, Gesture::Calm, Gesture::Chest] {
+            for gesture in [Gesture::Open, Gesture::Calm, Gesture::Chest, Gesture::Holds] {
                 for i in [0, 1] {
                     let start = walk.sample(0.);
                     let mut last = start.clone();
@@ -397,6 +420,10 @@ mod tests {
                     let [fore, hand] = [joint::FOREARM, joint::HAND].map(|n| j[n].then(bind));
                     let wrist = fore.rotation.angle_between(hand.rotation);
                     assert!(wrist < 0.6, "{gesture:?}: a bent wrist, {wrist}");
+                    if gesture == Gesture::Holds && i == 0 {
+                        let up = walk.in_his_fist(&last).z_axis.z;
+                        assert!(up > 0.94, "it leans over, {up}");
+                    }
                 }
             }
         }

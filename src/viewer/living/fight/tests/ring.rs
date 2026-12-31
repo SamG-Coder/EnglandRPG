@@ -23,7 +23,8 @@ const OTHERS: [&str; 6] = [
     "william",
     "nicholas",
     "margaret",
-    "hugh",
+    // He is over sixty and need not come.
+    "john-wrightson",
     "john-carter",
     "john-adamson",
 ];

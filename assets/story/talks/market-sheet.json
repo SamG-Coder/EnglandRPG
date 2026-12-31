@@ -57,7 +57,7 @@
    {"wait": 1.0, "who": "stephen", "shot": "wide"},
    {"who": "stephen", "say": "Those two are with me, serjeant.", "to": "york-gilbert-kirkby"},
    {"who": "york-gilbert-kirkby", "say": "And who might you be with?", "to": "stephen"},
-   {"who": "stephen", "say": "It's all in here. You're very welcome to read it, if you've got the time for it now.", "to": "york-gilbert-kirkby", "hand": "open"},
+   {"who": "stephen", "say": "It's all in here. You're very welcome to read it, if you've got the time for it now.", "to": "york-gilbert-kirkby", "holds": "sheet-roll"},
    {"wait": 2.0, "who": "york-gilbert-kirkby", "shot": "hands", "looks": "down"},
    {"who": "york-gilbert-kirkby", "say": "I can see from here whose seal that is, thank you. If they're with you, then take them away with you.", "to": "stephen"},
    {"who": "william-palmer", "say": "And what about my servant?", "to": "york-gilbert-kirkby"},

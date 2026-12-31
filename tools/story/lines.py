@@ -101,7 +101,7 @@ def staged():
         common = dict(file=file, scene=called(play["arc"]), talk=play["id"], begins=begins, ends=play.get("until", begins))
         own, needs = f"stage.{play['id']}", list(play.get("if", ()))
         yield Line(f"{own}.name", play["name"], "shown", part="stage", needs=needs, **common)
-        if "missed" in play:
+        if "says" in play.get("missed", {}):
             yield Line(f"{own}.missed", play["missed"]["says"], "told", part="stage", needs=needs, **common)
         for act in play["acts"]:
             first, last = act.get("days", (common["begins"], common["ends"]))

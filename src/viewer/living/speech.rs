@@ -15,6 +15,7 @@ use crate::{
     },
     sound::voice::{NotYet, Said, Soul, Speaker, Voices},
 };
+use glam::Mat4;
 use shots::{Face, Follows, Seen, Set, Take, Want};
 use std::sync::{Arc, LazyLock};
 
@@ -67,6 +68,8 @@ const RESTS: f32 = 6.;
 const HEAD_GOES: f32 = 0.45;
 const HAND_GOES: f32 = 0.5;
 const FOCUS_GOES: f32 = 0.42;
+/// The middle of what he holds out is so far below his fist, in metres.
+const BELOW: f32 = 0.055;
 /// For so many seconds of the village they mind him at a time.
 const MINDS: f64 = 90.;
 
@@ -168,6 +171,15 @@ struct Manner {
     nodded: f32,
 }
 
+/// What somebody holds out to the others.
+struct Held {
+    who: usize,
+    name: String,
+    /// He has not begun to take it away again.
+    up: bool,
+    at: Option<Mat4>,
+}
+
 struct Scene {
     talk: Arc<Talk>,
     small: bool,
@@ -201,6 +213,7 @@ struct Scene {
     count: usize,
     follows: Follows,
     manners: Vec<Manner>,
+    held: Option<Held>,
     /// Who has spoken last.
     last: usize,
 }
@@ -365,6 +378,7 @@ impl Scene {
                     let Some(line) = line_of(&says, &self.cast, self.last) else {
                         continue;
                     };
+                    self.holds(says.holds, &line);
                     Doing::Says(line)
                 }
                 Some(Turn::Asks(Asks { ask })) => {
@@ -394,6 +408,21 @@ impl Scene {
         }
     }
 
+    /// With this line he holds something out, or takes it away again as soon as
+    /// they no longer speak with him.
+    fn holds(&mut self, name: Option<String>, line: &Speaks) {
+        if let Some(name) = name {
+            self.held = Some(Held {
+                who: line.who,
+                name,
+                up: true,
+                at: None,
+            });
+        } else if let Some(it) = &mut self.held {
+            it.up &= line.to == it.who;
+        }
+    }
+
     /// He says or does the one that he has chosen.
     fn chooses(&mut self, choice: Choice, now: &mut Now) {
         now.parish.decides(&choice);
@@ -414,6 +443,7 @@ impl Scene {
             about: choice.about,
             shot: None,
             hand: None,
+            holds: None,
             needs: vec![],
         };
         if says.say.starts_with('(') {
@@ -670,7 +700,13 @@ impl Scene {
             // His hand comes up with the first word and goes down with the
             // last one.
             let wants = speaks.filter(|says| says.at < says.line.seconds - 0.3);
-            let wants = wants.and_then(|says| says.hand).filter(|_| free[k.min(1)]);
+            let holds = self.held.as_ref().is_some_and(|it| it.who == k && it.up);
+            let wants = if holds {
+                Some(Gesture::Holds)
+            } else {
+                wants.and_then(|says| says.hand)
+            };
+            let wants = wants.filter(|_| free[k.min(1)]);
             match (it.hand, wants) {
                 (_, Some(hand)) if it.hand.is_none() || it.raised <= 0. => it.hand = Some(hand),
                 (None, _) => {}
@@ -709,6 +745,13 @@ impl Scene {
             };
             let time = f64::from(frames[*body].time);
             walks[*body].speaks(&mut frames[*body], &how, time);
+            let has = it.hand == Some(Gesture::Holds);
+            if let Some(held) = self.held.as_mut().filter(|held| held.who == k) {
+                held.at = has.then(|| {
+                    let down = Mat4::from_translation(-BELOW * Vec3::Z);
+                    walks[*body].in_his_fist(&frames[*body]) * down
+                });
+            }
         }
     }
 
@@ -976,6 +1019,7 @@ impl Speech {
             count: 0,
             follows: Follows::default(),
             manners,
+            held: None,
             last: 0,
         };
         scene.next(now);
@@ -1210,7 +1254,12 @@ impl System for Speech {
         Ok(())
     }
 
-    fn show(&self, _: &Parish, _: &mut Objects, pose: &mut Pose) {
+    fn show(&self, _: &Parish, objects: &mut Objects, pose: &mut Pose) {
+        if let Some(Held { name, at, .. }) = self.on.as_ref().and_then(|it| it.held.as_ref())
+            && let Some(at) = at
+        {
+            objects.put(name, ("speech", 0), *at);
+        }
         let taken = self.on.as_ref().and_then(|it| it.take.as_ref());
         let Some((_, seen)) = taken else {
             return;

@@ -322,7 +322,7 @@ def names_fit(arc, people, talks, files):
             yield f"{where}: {f['when'][0]} is no day of {f['arc']}"
         if "missed" in f:
             yield from does(where, f["missed"])
-            if len(f["missed"]["says"]) > LONGEST:
+            if len(f["missed"].get("says", "")) > LONGEST:
                 yield f"{where}: what he reads is longer than {LONGEST} letters"
         if f["over"] and "missed" not in f:
             yield f"{where}: nobody knows what happens without him"
