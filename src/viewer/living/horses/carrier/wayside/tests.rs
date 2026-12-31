@@ -233,7 +233,7 @@ fn the_cart_stands_until_they_have_looked_or_the_forester_has_his_toll() {
     let toll = meeting(Event::Toll, false);
     for (of, asks, key, costs) in [
         (search, "Let him look", K::KeyN, 4.),
-        (toll, "Give him two pence", K::KeyX, 2.),
+        (toll, "Give him twopence", K::KeyX, 2.),
     ] {
         let mut it = drives(of, 8., day(of, true));
         let had = pence(&it);
