@@ -363,7 +363,7 @@ MENU = re.compile(r"src/(menu|legend/keys|title|legend\.rs|visits|weather|settin
 #: Here people speak.
 #: The files in which somebody speaks. What the others say is a notice beside a key,
 #: such as a price or why something does not work.
-SPEAKS = {"law/words.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "doom.rs", "horses/carrier.rs", "horses/carrier/events.rs"}
+SPEAKS = {"law/words.rs", "law/hunt.rs", "law/minds.rs", "folk/talk.rs", "doom.rs", "horses/carrier.rs", "horses/carrier/events.rs", "horses/carrier/wayside.rs"}
 #: What these files say is told, on these days. A line beside a key stays a hint.
 TELLS = {"src/week.rs": ("1368-09-05", "1368-09-08")}
 SENTENCE = re.compile(r"[A-Za-z]{2,}[,.!?]? [A-Za-z{]")
