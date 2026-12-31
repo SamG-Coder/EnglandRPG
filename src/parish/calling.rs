@@ -249,7 +249,15 @@ impl Parish {
         self.pays(calling, sum)
     }
 
-    fn pays(&mut self, calling: &Calling, sum: u32) -> Option<Wage> {
+    /// Whoever has less than that gives him what he has, and owes him the rest
+    /// for as long as he works there.
+    fn pays(&mut self, calling: &Calling, whole: u32) -> Option<Wage> {
+        let master = &calling.master;
+        let purse = self.chests.get(master).map_or(0, |it| it.purse.sum());
+        let sum = whole.min(purse + self.owes(master));
+        if self.service.with.is_some() {
+            self.service.owed = whole - sum;
+        }
         if sum == 0 {
             return None;
         }
@@ -480,6 +488,27 @@ mod tests {
         assert_eq!((it.service.owed, it.service.missed), (4, 0));
         assert_eq!(whole_day(&mut it).unwrap().sum, 12);
         assert_eq!((it.service.owed, it.service.days["smith"]), (0, 1));
+    }
+
+    #[test]
+    fn a_master_with_too_little_money_pays_the_rest_later() {
+        let mut it = parish(5, 8.);
+        it.serve(smith());
+        let chest = |it: &mut Parish, sum| {
+            it.chests.get_mut("nicholas").unwrap().purse = Purse::of(sum);
+        };
+        // The day itself brings him something.
+        chest(&mut it, 0);
+        it.service.owed = 100;
+        let had = it.man.purse.sum();
+        let first = whole_day(&mut it).unwrap();
+        assert!(first.sum < 108 && it.service.owed == 108 - first.sum);
+        assert_eq!(it.man.purse.sum() + first.off, had + first.sum);
+        chest(&mut it, 1000);
+        it.pass(DAY, false);
+        let rest = it.service.owed;
+        assert_eq!(whole_day(&mut it).unwrap().sum, 8 + rest);
+        assert_eq!(it.service.owed, 0);
     }
 
     #[test]
