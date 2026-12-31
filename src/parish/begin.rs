@@ -61,6 +61,8 @@ impl Parish {
         parish.now = Moment::at(Date::read(&it.date), it.hour);
         parish.story.who.clone_from(&it.who);
         parish.place = first.place;
+        // On the next morning there is bread and ale again.
+        parish.laid = Some(parish.now);
         let [at, to] = first.at.map(Vec2::from);
         parish.stood = Some([at.extend(0.), (to - at).extend(0.)].map(Into::into));
         let man = &mut parish.man;
@@ -117,6 +119,10 @@ mod tests {
         // Richard is the first with something to say, and nobody else before.
         let due: Vec<_> = it.who_is_due().map(|talk| talk.id.as_str()).collect();
         assert_eq!(due, ["home-richard"]);
+        assert!(!it.table_waits());
+        it.now = first;
+        assert!(it.table_waits());
+        it.now = Moment::at(Date::read("1368-09-04"), 19.);
         it.has_had("home-richard");
         it.has_had("home-margaret");
         assert_eq!(it.talk_with("margaret").unwrap().id, "home-table");

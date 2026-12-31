@@ -1020,8 +1020,11 @@ impl Speech {
     fn sends(&mut self, now: &mut Now) -> Option<Arc<Talk>> {
         self.rests -= now.dt;
         let him = now.view.eye.truncate();
-        // Whom the law needs has no time for this.
-        let calm = now.at_peace() && !now.parish.is_accused();
+        // Whom the law needs has no time for this, nor whoever is led away or
+        // has to answer somebody.
+        let parish = &now.parish;
+        let bound = parish.asked.is_some() || parish.is_held() || parish.led.is_some();
+        let calm = now.at_peace() && !parish.is_accused() && !bound && now.passage.is_none();
         let free = calm && now.parish.mounted.is_none();
         let mut sent = vec![];
         let mut begins = None;

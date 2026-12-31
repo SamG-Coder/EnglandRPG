@@ -172,7 +172,7 @@ pub struct Round {
     pub home: String,
     /// The days of the year between which he is here, and where he is on all
     /// others.
-    stays: Option<([String; 2], usize)>,
+    stays: Option<(Vec<[String; 2]>, usize)>,
     work: Vec<Leg>,
     /// His day of work outside the harvest, if it is another one.
     later: Vec<Leg>,
@@ -456,7 +456,8 @@ impl Rounds {
     /// Where he goes on one day, in order. Before it there is always another.
     fn turns(&self, who: usize, [before, day]: [&Today; 2], wet: bool) -> Vec<Turn> {
         let round = &self.rounds[who];
-        if let Some((_, away)) = round.stays.as_ref().filter(|(days, _)| !between(days, day)) {
+        let here = |days: &[[String; 2]]| days.iter().any(|days| between(days, day));
+        if let Some((_, away)) = round.stays.as_ref().filter(|(days, _)| !here(days)) {
             let at = day.midnight.after(day.hour(LEAVES) * HOUR);
             let (place, sure) = (*away, true);
             return vec![Turn { at, place, sure }];

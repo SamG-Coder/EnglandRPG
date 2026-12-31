@@ -549,7 +549,7 @@ mod tests {
         }
         it.story.had.insert("carrier".into(), it.now);
         assert!(!due(&it, "carrier") && !due(&it, "on-the-seat"));
-        it.place = Place::Border;
+        it.place = Place::Wear;
         assert!(due(&it, "on-the-seat"));
         it.now = day("1370-03-01");
         assert!(due(&it, "on-the-seat"));
