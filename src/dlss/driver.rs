@@ -134,7 +134,7 @@ impl Drop for Driver {
             if let Some(sl) = self.g.streamline() {
                 sl.suspend();
             }
-            let _ = d.device_wait_idle();
+            self.g.wait_idle();
             #[cfg(streamline)]
             if let Some(sl) = self.g.streamline() {
                 sl.release();
@@ -163,7 +163,7 @@ fn streamline_lets_go_of_the_images_after_the_wait() {
         .split_once("impl Drop for Driver")
         .unwrap();
     let (drop, _) = drop.split_once("drop(self.neural.take())").unwrap();
-    let (before, after) = drop.split_once("device_wait_idle()").unwrap();
+    let (before, after) = drop.split_once("wait_idle()").unwrap();
     assert!(before.contains("sl.suspend()"));
     assert!(after.contains("sl.release()"));
 }

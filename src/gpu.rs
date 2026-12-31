@@ -542,7 +542,7 @@ pub struct Gpu {
 impl Drop for Gpu {
     fn drop(&mut self) {
         unsafe {
-            let _ = self.dev.device_wait_idle();
+            self.wait_idle();
             #[cfg(streamline)]
             if let Some(sl) = self.streamline() {
                 sl.shutdown();
@@ -657,7 +657,7 @@ impl Gpu {
             }
             let ((_, graphics_queue), physical, props, name, family, bits, budget_ext, can_mask) =
                 suitable.into_iter().max_by_key(|d| d.0).context(
-                    "No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 22 storage slots and timestamped compute queue",
+                    "No matching Vulkan 1.2 device with KHR ray queries, acceleration structures, BDA, 23 storage slots and timestamped compute queue",
                 )?;
             if budget_ext {
                 required.push(ash::ext::memory_budget::NAME);
@@ -1027,6 +1027,14 @@ impl Gpu {
         open.is_some() && open == heap(F::DEVICE_LOCAL)
     }
 
+    /// Returns once the card has nothing left to do. Vulkan wants nobody else
+    /// at any of its queues meanwhile, and a thread beside the game has one.
+    pub fn wait_idle(&self) {
+        let _turn = self.joiner.as_ref().map(gentle::Joiner::turn);
+        // A card that is lost has nothing left to do either.
+        let _ = unsafe { self.dev.device_wait_idle() };
+    }
+
     /// Whether memory can come and go under a buffer, see pages.rs.
     pub fn has_pages(&self) -> bool {
         self.joiner.is_some()
@@ -1367,6 +1375,7 @@ const MAX_PROBES: u32 = 64;
 
 /// Work for a frame that the CPU has yet to prepare. It follows everything
 /// sent before it, and the fence of its frame covers it as well.
+#[derive(Default)]
 struct Early {
     pool: vk::CommandPool,
     cmd: vk::CommandBuffer,
@@ -1420,23 +1429,21 @@ pub struct Queue {
 }
 
 impl Early {
-    fn new(g: &Gpu) -> Result<Self> {
+    /// What it has by then belongs to its queue, even if something goes wrong.
+    fn fill(&mut self, g: &Gpu) -> Result<()> {
         unsafe {
             let pool = vk::CommandPoolCreateInfo::default().queue_family_index(g.family);
-            let pool = g.dev.create_command_pool(&pool, None)?;
+            self.pool = g.dev.create_command_pool(&pool, None)?;
             let one = vk::CommandBufferAllocateInfo::default()
-                .command_pool(pool)
+                .command_pool(self.pool)
                 .command_buffer_count(1);
+            self.cmd = g.dev.allocate_command_buffers(&one)?[0];
             let stamps = vk::QueryPoolCreateInfo::default()
                 .query_type(vk::QueryType::TIMESTAMP)
                 .query_count(EARLY_STAMPS);
-            Ok(Self {
-                pool,
-                cmd: g.dev.allocate_command_buffers(&one)?[0],
-                stamps: g.dev.create_query_pool(&stamps, None)?,
-                names: RefCell::default(),
-            })
+            self.stamps = g.dev.create_query_pool(&stamps, None)?;
         }
+        Ok(())
     }
 }
 
@@ -1446,7 +1453,7 @@ impl Drop for Queue {
             let d = &self.g.dev;
             // Beside a game nothing is under way that has not been waited for.
             if self.hatch.is_none() {
-                let _ = d.device_wait_idle();
+                self.g.wait_idle();
             }
             if let Some(probes) = &self.probes {
                 d.destroy_query_pool(probes.pool, None);
@@ -1464,21 +1471,24 @@ impl Drop for Queue {
 
 impl Queue {
     pub fn new(g: &Arc<Gpu>) -> Result<Self> {
+        Self::make(g, None)
+    }
+    /// For a thread beside the game. Whatever it finishes goes in there.
+    pub fn beside(g: &Arc<Gpu>, hatch: slice::Hatch) -> Result<Self> {
+        Self::make(g, Some(hatch))
+    }
+    fn make(g: &Arc<Gpu>, hatch: Option<slice::Hatch>) -> Result<Self> {
         unsafe {
-            let pool = g.dev.create_command_pool(
-                &vk::CommandPoolCreateInfo::default().queue_family_index(g.family),
-                None,
-            )?;
             let mut q = Self {
                 g: g.clone(),
-                pool,
+                pool: vk::CommandPool::null(),
                 cmd: vk::CommandBuffer::null(),
                 parts: Default::default(),
                 fence: vk::Fence::null(),
                 stamps: vk::QueryPool::null(),
                 probes: None,
-                hatch: None,
-                early: [Early::new(g)?, Early::new(g)?],
+                hatch,
+                early: Default::default(),
                 leading: None,
                 waiting: None,
                 led: None,
@@ -1492,9 +1502,16 @@ impl Queue {
                 flight_ms: 0.,
                 passes: Vec::new(),
             };
+            for early in &mut q.early {
+                early.fill(g)?;
+            }
+            q.pool = g.dev.create_command_pool(
+                &vk::CommandPoolCreateInfo::default().queue_family_index(g.family),
+                None,
+            )?;
             let parts = g.dev.allocate_command_buffers(
                 &vk::CommandBufferAllocateInfo::default()
-                    .command_pool(pool)
+                    .command_pool(q.pool)
                     .command_buffer_count(2),
             )?;
             q.parts.copy_from_slice(&parts);
@@ -1508,12 +1525,6 @@ impl Queue {
             )?;
             Ok(q)
         }
-    }
-    /// For a thread beside the game. Whatever it finishes goes in there.
-    pub fn beside(g: &Arc<Gpu>, hatch: slice::Hatch) -> Result<Self> {
-        let mut q = Self::new(g)?;
-        q.hatch = Some(hatch);
-        Ok(q)
     }
     /// Whether its work has to come in slices.
     pub fn is_beside(&self) -> bool {
