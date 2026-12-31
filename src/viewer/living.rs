@@ -621,6 +621,7 @@ impl Living {
 
     /// The places that this start can show besides this one.
     pub fn may_reach(&mut self, places: Vec<Place>) {
+        self.systems.horses.may_reach(&places);
         self.ways.open = places;
     }
 
@@ -963,6 +964,9 @@ impl Living {
         for (who, place) in brings.into_iter().flatten() {
             self.systems.folk.bring(&who, place);
         }
+        for who in self.systems.horses.sends_away() {
+            self.systems.folk.sends_away(who);
+        }
         // Whoever is held has only that left to him, and whoever has his arms
         // full only what he can do with it.
         let bound = Bound::of(&now);
@@ -1045,6 +1049,9 @@ impl Living {
             if self.unsaved.is_some_and(|left| left <= 0.) {
                 self.keep();
             }
+        }
+        if self.systems.horses.is_asleep() {
+            self.sleeps_on_the_way();
         }
         if self.passage.is_none() && self.cue.is_none() {
             self.cue = self.trouble.take().map(|line| (line, SAID));
@@ -1288,7 +1295,7 @@ impl Living {
                 .map(|[at, to]| [at.extend(0.), (to - at).extend(0.)].map(Into::into)),
             _ => None,
         };
-        self.parish.mounted = None;
+        (self.parish.mounted, self.parish.paid) = (None, None);
         self.passage = None;
         self.wakes = FIRST;
     }

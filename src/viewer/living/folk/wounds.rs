@@ -117,9 +117,19 @@ impl Village {
         beds.into_iter().find(sleeps)
     }
 
-    /// Where he belongs now. Whoever cannot walk is at home.
+    /// Where he belongs now. Whoever cannot walk is at home, and whoever drives
+    /// his cart is out of the way.
     pub(super) fn due(&self, i: usize, round: usize, wet: bool, now: Moment) -> Due {
         let due = self.rounds.due_in(&self.days, round, now, wet);
+        if let Some(away) = self.is_away(i) {
+            return Due {
+                place: away,
+                before: away,
+                since: crate::parish::DAY,
+                left: RESTS,
+                ..due
+            };
+        }
         let bed = self.all[i].lame.then(|| self.bed(round, now)).flatten();
         bed.map_or(due, |bed| Due {
             place: bed,

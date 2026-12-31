@@ -170,6 +170,10 @@ struct Village {
     /// now.
     riders: Vec<(String, [Vec2; 2])>,
     carried: Vec<usize>,
+    /// Who drives a cart today, and the place where he is out of the way. Some
+    /// of them have just left this place with it.
+    roads: Vec<(String, usize)>,
+    gone: Vec<String>,
     /// The beds and benches that this place has for them.
     seats: Vec<crate::people::Seat>,
     words: Words,
@@ -265,6 +269,13 @@ impl Folk {
         }
     }
 
+    /// From the next picture on he is not in this place any more.
+    pub fn sends_away(&mut self, who: &str) {
+        if let Some(village) = &mut self.0 {
+            village.gone.push(who.into());
+        }
+    }
+
     /// From the next picture on he is there and has this side before him.
     pub fn bring(&mut self, who: &str, place: [Vec2; 2]) {
         if let Some(village) = &mut self.0 {
@@ -357,6 +368,8 @@ impl Village {
             brought: vec![],
             riders: vec![],
             carried: vec![],
+            roads: vec![],
+            gone: vec![],
             seats: vec![],
             words: Words::default(),
         })
@@ -938,6 +951,7 @@ impl Village {
         self.tend(leap, now, frames)?;
         self.hear(now);
         self.looks = LOOKS;
+        self.takes_to_the_road(now);
         if leap {
             self.put_all(now, frames)?;
         } else {
@@ -970,6 +984,7 @@ impl Village {
             now.parish.hidden.remove(&who);
         }
         self.are_carried(now, frames)?;
+        self.are_gone(now)?;
         self.heed(now);
         for (whose, way) in self.finder.found() {
             self.answer(whose, way, now.floor);
@@ -1038,6 +1053,56 @@ impl Village {
         self.change_over(now);
         self.gather(now);
         self.share(now)
+    }
+
+    /// Who drives today.
+    fn takes_to_the_road(&mut self, now: &Now) {
+        let hauls = now.parish.hauls.iter().filter(|it| !it.over);
+        let roads: Vec<_> = hauls
+            .filter_map(|it| Some((it.route().driver.clone(), self.rounds.away(&it.route)?)))
+            .collect();
+        if roads != self.roads {
+            let old = std::mem::replace(&mut self.roads, roads);
+            for man in &mut self.all {
+                let named = |(who, _): &(String, usize)| *who == man.who;
+                if old.iter().chain(&self.roads).any(named) {
+                    // His day is another one from now on.
+                    man.left = 0.;
+                }
+            }
+        }
+    }
+
+    /// Where he is out of the way while he drives.
+    fn is_away(&self, i: usize) -> Option<usize> {
+        let mut roads = self.roads.iter();
+        roads.find_map(|(who, away)| (*who == self.all[i].who).then_some(*away))
+    }
+
+    /// Whoever has left with his cart is out of sight at once.
+    fn are_gone(&mut self, now: &mut Now) -> Result<()> {
+        for who in std::mem::take(&mut self.gone) {
+            let Some(i) = self.all.iter().position(|man| man.who == who) else {
+                continue;
+            };
+            let spot = self.is_away(i).zip(self.all[i].round);
+            let spot = spot.map(|(place, round)| (place, self.rounds.spot(round, place)));
+            let man = &mut self.all[i];
+            (man.way, man.asked, man.errand) = (None, None, None);
+            man.goes = Goes::Nowhere;
+            if let Some((place, _)) = spot {
+                man.place = place;
+            }
+            if let Feet::Neighbour(n) = man.feet {
+                // Where he is out of the way there is room for him.
+                if let Some((_, spot)) = spot.filter(|(_, spot)| now.floor.clear(spot[0])) {
+                    self.others.put(n, spot, now.floor)?;
+                }
+                self.others.bury(n, now.floor);
+                now.parish.hidden.insert(who);
+            }
+        }
+        Ok(())
     }
 
     /// Whoever sits on a cart is where that has him. Once he has got down he is
@@ -1113,6 +1178,8 @@ impl Village {
             let does = match place.does {
                 // He has got up for it.
                 Act::Sleep if man.errand.is_some() => Act::Work,
+                // He drives, or waits beside his cart.
+                Act::Away if man.errand.is_some() || self.carried.contains(&i) => Act::Work,
                 does => does,
             };
             let does = (matches!(man.goes, Goes::Nowhere) && day).then_some(does);

@@ -27,10 +27,12 @@ impl Village {
     /// leap everybody already is where he belongs. The one who has the place
     /// against the player stays on the doorstep.
     pub(super) fn go_in(&mut self, leap: bool, now: &mut Now) {
-        if now.parish.place == Place::Wharram {
-            return;
-        }
+        let village = now.parish.place == Place::Wharram;
         for i in 0..self.bodies {
+            // In the village nobody but a carrier is ever out of sight.
+            if village && self.is_away(i).is_none() {
+                continue;
+            }
             let man = &self.all[i];
             let Feet::Neighbour(n) = man.feet else {
                 now.parish.hidden.remove(&man.who);
@@ -40,7 +42,9 @@ impl Village {
                 self.others.rise(n, now.floor);
             }
             let does = self.rounds.places[man.place].does;
-            let home = matches!(man.goes, Goes::Nowhere) && man.round.is_some();
+            // Whoever sits on a cart or has something to do out here is not.
+            let busy = man.errand.is_some() || self.carried.contains(&i);
+            let home = matches!(man.goes, Goes::Nowhere) && man.round.is_some() && !busy;
             let inside = home && matches!(does, Act::Sleep | Act::Away) && !self.has_bed(i);
             if !inside || now.parish.hidden.contains(&man.who) || self.fights(i, now) {
                 continue;

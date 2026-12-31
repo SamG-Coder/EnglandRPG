@@ -974,7 +974,9 @@ impl Parish {
                 && self.folk[who].place == *shop
                 && self.now.rest_day().is_none();
         }
-        self.awake(who) && (self.at_home(who) || !house.at_home && self.at_work(who))
+        // Nobody has his goods with him on the road.
+        let here = self.awake(who) && !self.is_on_the_road(who);
+        here && (self.at_home(who) || !house.at_home && self.at_work(who))
     }
 
     /// What has been brought to the houses and mended there since this

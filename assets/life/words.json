@@ -4,6 +4,7 @@
     "bootham-cart": ["to my cart", "at his cart before Bootham Bar"],
     "road-seat": ["on", "on the road"],
     "road-toll": ["back to the road", "by the road in the forest"],
+    "road-heap": ["back to my heap", "at his heap in the wood"],
     "road-bar": ["back to the hurdle", "at the hurdle on the road"],
     "waits": ["into the wood", "in the wood"],
     "bay-boat": ["to my boat", "at his boat in the bay"],
@@ -68,6 +69,7 @@
     "fallow": ["to the fallow", "on the fallow with the dung cart"],
     "wold": ["up to the flock", "up on the wold with the flock"],
     "malton": ["to Malton", "on the road to Malton"],
+    "route-york": ["to York with the cart", "on the road to York with the cart"],
     "mill": ["to the mill", "at the mill"],
     "watch-round": ["back to my round", "on watch, going round the lane"],
     "watch-south": ["to the watch", "on watch at the south end of the lane"],
@@ -242,6 +244,12 @@
         "That big one over there belongs to the king. This one's mine, and she doesn't let any water in."
       ]
     },
+    "road-heap": {
+      "road-collier": [
+        "If it burns through on one side I've lost a week, so I don't sleep much.",
+        "You can go by. Only don't put your foot on the turf."
+      ]
+    },
     "road-toll": {
       "road-forester": [
         "Every cart that comes through here pays twopence, and I've got to write down whose it was.",
@@ -364,6 +372,13 @@
     "I looked at the sky before it was light, and I still don't know what it wants."
    ]
   },
+  "route-york": {
+   "john-carter": [
+    "I go to York on Tuesdays, Thursdays and Saturdays, and I'm home by dark. Mostly.",
+    "It's a penny there and a penny back, or you help me with the sacks.",
+    "He's nine years old, and he could take the cart to York without me."
+   ]
+  },
   "cart": {
    "anybody": [
     "The cart's got to be empty before evening, because somebody else wants it tomorrow."
@@ -374,6 +389,7 @@
    ],
    "john-carter": [
     "Stand still, you two! I didn't mean you, Will, I meant the horses.",
+    "York, Tuesday, Thursday and Saturday. Be at the west end two hours after sunrise.",
     "She's pulled for me since Lammas and never complained once, which is more than I can say for Alan.",
     "Everybody wants the cart this week, and I've only got the one."
    ]
