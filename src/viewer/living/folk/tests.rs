@@ -836,6 +836,17 @@ fn the_rain_sends_them_in_and_the_dry_ground_out_again() {
     assert_eq!(stage.state(1), ("bed", Some(Act::Sleep), true));
 }
 
+/// A carrier was on the road when the player lay down, and is at home when he
+/// gets up.
+#[test]
+fn whoever_has_come_home_meanwhile_is_seen_again() {
+    let mut stage = Stage::small(FAR_AWAY);
+    stage.living.parish.hidden.insert("alan".to_owned());
+    stage.living.go_on_to(9.);
+    stage.draw(1. / 30.);
+    assert!(!stage.living.parish.hidden.contains("alan"));
+}
+
 mod errands;
 mod talk;
 mod week;

@@ -29,17 +29,22 @@ impl Village {
     pub(super) fn go_in(&mut self, leap: bool, now: &mut Now) {
         let village = now.parish.place == Place::Wharram;
         for i in 0..self.bodies {
-            // In the village nobody but a carrier is ever out of sight.
-            if village && self.is_away(i).is_none() {
-                continue;
-            }
             let man = &self.all[i];
             let Feet::Neighbour(n) = man.feet else {
                 now.parish.hidden.remove(&man.who);
                 continue;
             };
+            // Who was away may be at home by now, and then he has to be seen.
             if leap && now.parish.hidden.remove(&man.who) {
                 self.others.rise(n, now.floor);
+            }
+            // In the village nobody but a carrier is ever out of sight, and he
+            // comes out again as soon as he is back.
+            if village && self.is_away(i).is_none() {
+                if matches!(man.goes, Goes::Nowhere) && now.parish.hidden.contains(&man.who) {
+                    self.all[i].goes = Goes::Soon;
+                }
+                continue;
             }
             let does = self.rounds.places[man.place].does;
             // Whoever sits on a cart or has something to do out here is not.
