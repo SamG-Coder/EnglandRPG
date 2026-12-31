@@ -13,10 +13,10 @@
  ],
  "acts": [],
  "props": [
-  {"object": "bowl", "place": "wharram", "at": [-10.4, 15.9, 0.74], "turn": 20, "days": ["1368-09-04", "1369-05-06"]},
-  {"object": "bowl", "place": "wharram", "at": [-10.9, 16.1, 0.74], "turn": 75, "days": ["1368-09-04", "1369-05-06"]},
-  {"object": "bowl", "place": "wharram", "at": [-10.4, 15.3, 0.74], "turn": 140, "days": ["1368-09-04", "1369-05-06"]},
-  {"object": "bowl", "place": "wharram", "at": [-10.9, 15.2, 0.74], "turn": 210, "days": ["1368-09-04", "1369-05-06"]}
+  {"object": "bowl", "place": "wharram", "at": [-14.30, 14.42, 0.8145], "turn": 20, "days": ["1368-09-04", "1369-05-06"]},
+  {"object": "bowl", "place": "wharram", "at": [-14.66, 14.50, 0.8145], "turn": 75, "days": ["1368-09-04", "1369-05-06"]},
+  {"object": "bowl", "place": "wharram", "at": [-14.28, 14.84, 0.8145], "turn": 140, "days": ["1368-09-04", "1369-05-06"]},
+  {"object": "bowl", "place": "wharram", "at": [-14.64, 14.92, 0.8145], "turn": 210, "days": ["1368-09-04", "1369-05-06"]}
  ],
  "news": [
   {"id": "bed-nicholas", "who": ["nicholas"], "if": ["home=bed"], "days": ["1368-09-05", "1368-09-20"],

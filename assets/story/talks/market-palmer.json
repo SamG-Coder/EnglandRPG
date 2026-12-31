@@ -5,6 +5,7 @@
  "kind": "story",
  "called": "A farmer",
  "with": "william-palmer",
+ "near": 4.0,
  "others": ["agnes"],
  "if": ["wool!=taken"],
  "days": ["1368-09-16", "1368-09-16"],

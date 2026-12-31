@@ -684,6 +684,18 @@ mod tests {
                     talk.id
                 );
             }
+            // Those who belong together stand near enough to speak.
+            let at = |who: &String| talk.stands.get(who).map(|[at, _]| glam::Vec2::from(*at));
+            for who in talk.cast().chain(&talk.may) {
+                if let (Some(a), Some(b)) = (at(&talk.with), at(who)) {
+                    let most = talk.near.unwrap_or(3.2) - 0.1;
+                    assert!(
+                        a.distance(b) < most,
+                        "{}: {who} stands too far off",
+                        talk.id
+                    );
+                }
+            }
             for who in talk.cast().chain(&talk.may) {
                 assert!(PEOPLE.contains_key(who), "who is {who}?");
             }

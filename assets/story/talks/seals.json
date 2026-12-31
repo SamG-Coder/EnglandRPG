@@ -6,6 +6,7 @@
  "called": "A clerk",
  "known": {"why": "Somebody has called for the grave, because three strangers are at the tithe barn."},
  "with": "peter",
+ "near": 5.0,
  "others": ["giles", "simon", "thomas"],
  "days": ["1368-10-03", "1368-10-03"],
  "hours": [13, 17.5],

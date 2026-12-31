@@ -5,11 +5,12 @@
  "kind": "story",
  "known": {"by": "market-sheet", "why": "Stephen has gone ahead to the cart."},
  "with": "stephen",
+ "near": 4,
  "others": ["john-carter"],
  "after": "market-sheet",
  "days": ["1368-09-16", "1368-09-16"],
  "comes": 8,
- "stands": {"stephen": [[23.9, 41.6], [27.4, 40.2]], "john-carter": [[27.6, 42.4], [25.6, 40.4]], "agnes": [[30.4, 45.2], [27.4, 41.8]]},
+ "stands": {"stephen": [[27.2, 34.2], [29.2, 35.2]], "agnes": [[28.5, 32.7], [28.8, 35.2]]},
  "parts": {
   "start": [
    {"who": "john-carter", "say": "So that's three of them for you to pull home now, lass. You'll wish that you still had the wool.", "to": "stephen", "shot": "wide"},

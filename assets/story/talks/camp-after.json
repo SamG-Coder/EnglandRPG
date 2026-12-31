@@ -5,6 +5,7 @@
  "kind": "story",
  "known": {"by": "camp-lesson", "why": "They have just put the blades down."},
  "with": "adam",
+ "near": 4.4,
  "others": ["stephen", "john-dune"],
  "place": "camp",
  "after": "adam-bout",
