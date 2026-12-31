@@ -28,8 +28,9 @@ fn everybody_who_lives_here_but_the_player_has_a_round() {
     let names = lives.map(|it| it.id.as_str());
     let rounds = Rounds::all();
     let without: Vec<_> = names.filter(|who| rounds.number(who).is_none()).collect();
-    // And the steward, who only comes for the court.
-    assert_eq!((without, rounds.rounds.len()), (vec!["william"], 97));
+    // And the steward, who only comes for the court, and the three who seal the
+    // barn on the same day.
+    assert_eq!((without, rounds.rounds.len()), (vec!["william"], 100));
 }
 
 #[test]

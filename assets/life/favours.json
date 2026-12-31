@@ -139,7 +139,7 @@
    "asks": ["Every house gives the clerk a sheaf at harvest, and that's what I live on. Thomas Hudson and the constable haven't, and they laugh when I ask."],
    "yes": "They won't laugh at me.", "no": "You'll have to ask them again.",
    "steps": [{"tell": "thomas-hudson", "ways": [
-     {"say": "You owe the clerk a sheaf, Thomas.", "answer": "Do I? I suppose the boy has to eat. He can take one off the end of the row, and not the biggest."}]},
+     {"say": "You owe the clerk a sheaf, Thomas.", "answer": "Do I? I suppose he has to eat like the rest of us. He can take one off the end of the row, and not the biggest."}]},
      {"tell": "henry-rogerson", "ways": [
      {"say": "Hugh hasn't had his sheaf from you.", "answer": "I've had other things in my head than sheaves. My wife will send it over tonight."},
      {"say": "It looks bad if the constable owes the church a sheaf.", "answer": "Who's saying that? He'll have two, and you can tell them so.", "good": {"henry-rogerson": -1}, "thanks": "Two? From the constable? I'll put them where people can see them."}]}],

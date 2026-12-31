@@ -1,0 +1,36 @@
+{
+ "id": "market-agnes",
+ "arc": "work",
+ "basis": "C",
+ "kind": "story",
+ "with": "agnes",
+ "days": ["1368-09-11", "1368-09-15"],
+ "comes": 5,
+ "parts": {
+  "start": [
+   {"who": "agnes", "say": "John Carter says that you're coming to York on Saturday. I'm going too, because I want shoes before it gets cold.", "shot": "both"},
+   {"who": "agnes", "say": "I've got sevenpence. Is that enough?"},
+   {"ask": [{"say": "It ought to be, but Malton would be nearer.", "then": "malton"}, {"say": "I don't know, I've never been there either.", "then": "never"}, {"say": "Who's going to reap for you on that day?", "then": "reaps"}]}
+  ],
+  "malton": [
+   {"wait": 1.0, "who": "agnes", "shot": "close", "looks": "away"},
+   {"who": "agnes", "say": "There's a man who goes to Malton nearly every Saturday, and I don't want to stand there with one shoe on when he comes by."},
+   {"ask": [{"say": "What sort of man is he?", "then": "who"}, {"say": "Then it had better be York.", "then": "end"}]}
+  ],
+  "who": [
+   {"who": "agnes", "say": "Nobody that you know, Will. I'd sooner leave it at that, if you don't mind."},
+   {"go": "end"}
+  ],
+  "never": [
+   {"who": "agnes", "say": "Then stay near me when I'm buying them, because they think twice about the price when there's a man standing there."},
+   {"go": "end"}
+  ],
+  "reaps": [
+   {"who": "agnes", "say": "Nobody is, so that's another fourpence that the shoes are costing me, and I still want them."},
+   {"go": "end"}
+  ],
+  "end": [
+   {"who": "agnes", "say": "I'll be at the cart on Saturday before you are. And please don't call out my name while we're in there, not even if you can't find me."}
+  ]
+ }
+}

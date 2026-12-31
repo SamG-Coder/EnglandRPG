@@ -57,6 +57,9 @@ pub struct Scene {
     missed: Option<Missed>,
     #[serde(default)]
     stands: Vec<Stands>,
+    /// What is open to him that is shut otherwise.
+    #[serde(default)]
+    opens: Vec<Opens>,
     #[serde(default)]
     acts: Vec<Does>,
     #[serde(default)]
@@ -82,6 +85,8 @@ struct There {
 #[serde(default, deny_unknown_fields)]
 struct Missed {
     sets: BTreeMap<String, String>,
+    /// Things that somebody has taken from him or for him meanwhile.
+    gives: BTreeMap<String, i32>,
     says: String,
 }
 
@@ -94,6 +99,22 @@ struct Stands {
     when: When,
     #[serde(flatten)]
     rest: Rest,
+}
+
+#[derive(Debug, Deserialize)]
+struct Opens {
+    what: Shuts,
+    #[serde(flatten)]
+    when: When,
+    #[serde(flatten)]
+    rest: Rest,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Shuts {
+    /// The lord's barn, which two of his men guard.
+    Barn,
 }
 
 /// Something that he does with his own hands.
@@ -185,7 +206,23 @@ macro_rules! scenes {
     };
 }
 
-const FILES: &[(&str, &str)] = scenes!["work", "market"];
+const FILES: &[(&str, &str)] = scenes![
+    "asking-agnes",
+    "asking-magota",
+    "asking-maud",
+    "asking-richard",
+    "asking-thomas",
+    "asking-walter",
+    "asking",
+    "camp",
+    "chosen",
+    "evening",
+    "home",
+    "market",
+    "seals",
+    "threshing",
+    "work"
+];
 /// Somebody else has a scene of his own for the tests.
 #[cfg(test)]
 const TRY: &[(&str, &str)] = &[("try", include_str!("scenes/try.json"))];
@@ -227,6 +264,7 @@ impl When {
 impl Scene {
     fn strange(&self) -> impl Iterator<Item = &String> {
         let rest = (self.stands.iter().map(|it| &it.rest))
+            .chain(self.opens.iter().map(|it| &it.rest))
             .chain(self.acts.iter().map(|it| &it.rest))
             .chain(self.props.iter().map(|it| &it.rest))
             .chain(self.news.iter().map(|it| &it.rest));
@@ -297,6 +335,12 @@ impl Parish {
         let all = all.flat_map(|it| &it.who);
         all.map(|(who, at)| (who.as_str(), at.map(Vec2::from)))
             .collect()
+    }
+
+    /// The lord's men have been told to let him into the barn.
+    pub(super) fn may_enter_the_barn(&self) -> bool {
+        let mut all = self.scenes().flat_map(|it| &it.opens);
+        all.any(|it| matches!(it.what, Shuts::Barn) && it.when.holds(self))
     }
 
     /// What he could do of it in this place now.
@@ -411,6 +455,7 @@ impl Parish {
                 continue;
             };
             self.sets(&missed.sets);
+            self.exchanges(&missed.gives);
             // Nobody hears that he has missed what he did not know of.
             if it.is_told(self) && !missed.says.is_empty() {
                 says.push(missed.says.as_str());

@@ -50,6 +50,7 @@ impl Village {
         let (who, parish) = (&man.who, &now.parish);
         let calm = (now.bout.as_ref()).is_none_or(|bout| bout.duel.is_calm(i + 1));
         matches!(man.feet, Feet::Neighbour(_))
+            && !self.needed.contains(who)
             && !matches!(man.goes, Goes::Through(_) | Goes::Aside)
             && calm
             && !self.fights(i, now)
@@ -64,17 +65,38 @@ impl Village {
         man.round.is_some() && !man.lame && man.errand.is_none() && man.called.is_none()
     }
 
+    /// Looks up from time to time whom the story needs. Those have their bodies
+    /// before all others, for without one nobody comes to a scene.
+    fn looks_up(&mut self, now: &Now) {
+        const OFTEN: f32 = 0.5;
+        self.asked += now.dt;
+        if self.asked < OFTEN && now.passed < 60. {
+            return;
+        }
+        self.asked = 0.;
+        let stand = now.parish.who_stands().into_iter().map(|(who, _)| who);
+        let speak = now
+            .parish
+            .who_is_due()
+            .flat_map(|talk| talk.cast().chain(&talk.may));
+        self.needed = stand.map(str::to_owned).chain(speak.cloned()).collect();
+    }
+
     /// The bodies go to those who are near. After a leap nobody has seen yet
     /// where they are.
     pub(super) fn share(&mut self, now: &mut Now) -> Result<()> {
+        self.looks_up(now);
         let player = now.view.eye.truncate();
         let mut next: Vec<Option<(f32, usize)>> = vec![None; self.bodies];
         for j in self.bodies..self.all.len() {
             let man = &self.all[j];
-            let Some(body) = man.body.filter(|_| self.idles(man)) else {
+            let needed = self.needed.contains(&man.who);
+            let Some(body) = man.body.filter(|_| needed || self.idles(man)) else {
                 continue;
             };
             let far = self.far(j, player, now).filter(|far| *far < REACH);
+            // As if he stood beside the player.
+            let far = far.map(|far| if needed { far - 2. * REACH } else { far });
             let free = far.filter(|_| !now.parish.hurt.contains_key(&man.who));
             if let Some(far) = free
                 && next[body].is_none_or(|(best, _)| far < best)

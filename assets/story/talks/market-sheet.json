@@ -1,0 +1,69 @@
+{
+ "id": "market-sheet",
+ "arc": "market",
+ "basis": "C",
+ "kind": "story",
+ "called": "A serjeant",
+ "with": "york-gilbert-kirkby",
+ "others": ["stephen"],
+ "may": ["agnes", "william-palmer"],
+ "near": 5,
+ "after": "market-palmer",
+ "days": ["1368-09-16", "1368-09-16"],
+ "comes": 12,
+ "stands": {
+  "york-gilbert-kirkby": [[-225.0, -354.4], [-222.0, -354.0]],
+  "stephen": [[-222.8, -357.0], [-224.4, -354.6]],
+  "agnes": [[-220.6, -354.6], [-224.2, -354.4]],
+  "william-palmer": [[-222.8, -351.6], [-224.4, -354.0]]
+ },
+ "parts": {
+  "start": [
+   {"who": "york-gilbert-kirkby", "say": "Stop that, the two of you! What's this about?", "if": ["palmer=won|lost|left"], "shot": "wide"},
+   {"who": "york-gilbert-kirkby", "say": "I could hear you from the cross. What's this about?", "if": ["palmer!=won|lost|left"], "shot": "wide"},
+   {"who": "william-palmer", "say": "She's my servant until Martinmas, and she ran off from me in the middle of the harvest.", "to": "york-gilbert-kirkby", "about": "agnes"},
+   {"go": "shilling", "if": ["palmer=lost"]},
+   {"go": "hold"}
+  ],
+  "shilling": [
+   {"who": "william-palmer", "say": "I've taken a shilling from this one for my barley. He can have it back if he tells me where she sleeps.", "to": "york-gilbert-kirkby", "about": "william"},
+   {"ask": [
+    {"say": "(Let him keep it.)", "pence": -12, "sets": {"shilling": "gone"}, "then": "hold"},
+    {"say": "In the north row at Wharram.", "sets": {"market": "told"}, "then": "sold"}
+   ]}
+  ],
+  "sold": [
+   {"wait": 1.4, "who": "agnes", "shot": "close"},
+   {"who": "agnes", "say": "I'd have given you a shilling myself, Will, if you'd asked me.", "to": "william", "shot": "close"},
+   {"go": "hold"}
+  ],
+  "hold": [
+   {"who": "york-gilbert-kirkby", "say": "Then she stays here under lock until the justices have heard it. And so does he, if he's been hiding her.", "to": "william-palmer", "about": "william"},
+   {"ask": [
+    {"say": "We came on the same cart, and that's all.", "then": "cart"},
+    {"say": "How long is that going to take?", "then": "long"},
+    {"say": "(Say nothing.)", "then": "sheet"}
+   ]}
+  ],
+  "cart": [
+   {"who": "york-gilbert-kirkby", "say": "You can tell them that yourself on Monday. Until then you pay for your own bread.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "long": [
+   {"who": "york-gilbert-kirkby", "say": "Today's Saturday, so nobody will look at it before Monday. Until then you pay for your own bread.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "sheet": [
+   {"wait": 1.0, "who": "stephen", "shot": "wide"},
+   {"who": "stephen", "say": "Those two are with me, serjeant.", "to": "york-gilbert-kirkby"},
+   {"who": "york-gilbert-kirkby", "say": "And who might you be with?", "to": "stephen"},
+   {"who": "stephen", "say": "It's all in here. You're very welcome to read it, if you've got the time for it now.", "to": "york-gilbert-kirkby", "hand": "open"},
+   {"wait": 2.0, "who": "york-gilbert-kirkby", "shot": "hands", "looks": "down"},
+   {"who": "york-gilbert-kirkby", "say": "I can see from here whose seal that is, thank you. If they're with you, then take them away with you.", "to": "stephen"},
+   {"who": "william-palmer", "say": "And what about my servant?", "to": "york-gilbert-kirkby"},
+   {"who": "york-gilbert-kirkby", "say": "She ran off in the riding and not in this city, so you'll have to go to the justices at Kilham with it.", "to": "william-palmer"},
+   {"who": "stephen", "say": "Come on, Will, before he thinks of somebody who can read.", "to": "william", "shot": "over"},
+   {"who": "stephen", "say": "That was John Carter's cart outside Monk Bar, wasn't it? I'll come with you as far as my turning.", "to": "william"}
+  ]
+ }
+}

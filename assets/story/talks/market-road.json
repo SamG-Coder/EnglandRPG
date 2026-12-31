@@ -1,0 +1,91 @@
+{
+ "id": "market-road",
+ "arc": "market",
+ "basis": "C",
+ "kind": "story",
+ "known": {"by": "market-sheet", "why": "Stephen has gone ahead to the cart."},
+ "with": "stephen",
+ "near": 4,
+ "others": ["john-carter"],
+ "after": "market-sheet",
+ "days": ["1368-09-16", "1368-09-16"],
+ "comes": 8,
+ "stands": {"stephen": [[27.2, 34.2], [29.2, 35.2]], "agnes": [[28.5, 32.7], [28.8, 35.2]]},
+ "parts": {
+  "start": [
+   {"who": "john-carter", "say": "So that's three of them for you to pull home now, lass. You'll wish that you still had the wool.", "to": "stephen", "shot": "wide"},
+   {"who": "stephen", "say": "You've got thin, Will. How did your mother take it, when you came home without Adam?", "to": "william", "shot": "close"},
+   {"ask": [
+    {"say": "I told her that he died in a bed.", "if": ["home=bed"], "then": "bed"},
+    {"say": "I told her that he was sick, and that we marched.", "if": ["home=sick"], "then": "sick"},
+    {"say": "I said that I don't know where he is.", "if": ["home=unknown"], "then": "unknown"},
+    {"say": "She still puts out a bowl for him every evening.", "then": "bowl"},
+    {"say": "Keep your voice down, will you?", "then": "voice"}
+   ]}
+  ],
+  "bed": [
+   {"wait": 0.9, "who": "stephen", "shot": "close"},
+   {"who": "stephen", "say": "Did you? Well, that was kind of you. If she ever asks me, I'll say the same, and then he did die in a bed.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "sick": [
+   {"who": "stephen", "say": "And did you tell her the rest of it, about the ten shillings and how you came by them?", "to": "william"},
+   {"wait": 1.0, "who": "william", "shot": "close"},
+   {"who": "stephen", "say": "No, I'd have left that out too.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "unknown": [
+   {"who": "stephen", "say": "And that's true. He could be dead, or he could have got up the next morning and walked off, and we'd be none the wiser.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "bowl": [
+   {"who": "stephen", "say": "They all do that. My mother asked after the dog for a whole year, and I'd seen it drown.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "voice": [
+   {"wait": 0.8, "who": "stephen", "shot": "close", "looks": "away"},
+   {"who": "stephen", "say": "He's busy with his horse. I only asked after your mother, and there's no harm in that.", "to": "william"},
+   {"go": "sheet"}
+  ],
+  "sheet": [
+   {"ask": [
+    {"say": "What does it say, that sheet of yours?", "then": "says"},
+    {"say": "What are you doing at York?", "then": "york"},
+    {"say": "Thank you for what you did in there.", "then": "thanks"}
+   ]}
+  ],
+  "says": [
+   {"who": "stephen", "say": "It says that the king thinks well of me, only it takes him a good many words to say so.", "to": "william"},
+   {"who": "stephen", "say": "The writer wanted fourpence for the rest of them, so I've never heard how it ends.", "to": "william"},
+   {"go": "dobson"}
+  ],
+  "york": [
+   {"who": "stephen", "say": "I'm looking for a lord who needs twenty archers. I've been here since Tuesday, and nobody wants even one.", "to": "william"},
+   {"go": "dobson"}
+  ],
+  "thanks": [
+   {"who": "stephen", "say": "I couldn't leave you sitting in there until Monday, could I? You'd have done the same, if you'd had a sheet.", "to": "william"},
+   {"go": "dobson"}
+  ],
+  "dobson": [
+   {"who": "stephen", "say": "Does old Dobson ever hear anything from his boy?", "to": "william"},
+   {"wait": 1.6, "who": "john-carter", "shot": "wide", "looks": "down"},
+   {"ask": [{"say": "Not that I know of, but then Robert's at Hull, and that's a long way to send word from.", "then": "hull"}, {"say": "From Robert? Why, do you know him?", "then": "knew"}]}
+  ],
+  "hull": [
+   {"who": "stephen", "say": "At Hull. Yes, that would be a long way.", "to": "william"},
+   {"go": "foot"}
+  ],
+  "knew": [
+   {"who": "stephen", "say": "I met him once or twice, years ago, and he could never stop playing when he was losing.", "to": "william"},
+   {"go": "foot"}
+  ],
+  "foot": [
+   {"who": "john-carter", "say": "I think she's got a stone in that foot.", "to": "william"},
+   {"who": "william", "say": "I can't see one, John.", "to": "john-carter"},
+   {"who": "john-carter", "say": "No, then it must have come out by itself.", "to": "william", "shot": "close"},
+   {"who": "stephen", "say": "Have you got room for me on the sacks, as far as the turning for Duggleby?", "to": "john-carter"},
+   {"who": "john-carter", "say": "If you get up now I have. I want to be over the brow before it's dark, and you've kept us long enough.", "to": "william"}
+  ]
+ }
+}

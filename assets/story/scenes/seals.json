@@ -1,0 +1,50 @@
+{
+ "id": "seals",
+ "arc": "chosen",
+ "basis": "C",
+ "by": "william",
+ "name": "Strangers at the tithe barn",
+ "when": ["1368-10-03", 14.0],
+ "until": "1368-10-03",
+ "where": {"place": "wharram", "at": [-56.6, 123.6]},
+ "after": [],
+ "if": [],
+ "over": ["seals"],
+ "missed": {"sets": {"mark": "away"}, "says": "Two seals hang on the tithe barn, one below the other. They called for the grave, and in the end Walter sealed the lists."},
+ "stands": [
+  {"place": "wharram", "days": ["1368-10-03", "1368-10-03"], "hours": [13, 17.5],
+   "who": {
+    "peter": [[-55.8, 123.6], [-58.0, 122.2]],
+    "giles": [[-56.4, 126.0], [-57.6, 123.6]],
+    "simon": [[-59.6, 124.6], [-56.2, 124.2]],
+    "thomas": [[-55.4, 127.2], [-57.2, 124.6]]
+   }},
+  {"place": "wharram", "days": ["1368-10-03", "1368-10-03"], "hours": [13.5, 17],
+   "who": {
+    "walter": [[-63.2, 121.4], [-57.0, 124.0]],
+    "robert-perysman": [[-64.0, 122.6], [-57.0, 124.0]],
+    "hugh": [[-58.4, 128.6], [-56.0, 125.0]]
+   }}
+ ],
+ "acts": [],
+ "props": [
+  {"object": "seal-king", "place": "wharram", "at": [-53.9, 124.8, 1.5], "turn": 270, "days": ["1368-10-03", "1369-09-22"], "after": ["seals"]},
+  {"object": "seal-church", "place": "wharram", "at": [-53.9, 124.8, 1.25], "turn": 270, "days": ["1368-10-03", "1369-09-22"], "after": ["seals"]},
+  {"object": "seal-king", "place": "wharram", "at": [-53.9, 124.8, 1.5], "turn": 270, "days": ["1368-10-04", "1369-09-22"], "if": ["mark=away"]},
+  {"object": "seal-church", "place": "wharram", "at": [-53.9, 124.8, 1.25], "turn": 270, "days": ["1368-10-04", "1369-09-22"], "if": ["mark=away"]}
+ ],
+ "news": [
+  {"id": "none-hugh", "who": ["hugh"], "if": ["mark=none"], "days": ["1368-10-04", "1368-10-14"],
+   "say": "Sir Thomas says that you were right not to seal it. He could have read it to you, only nobody asked him."},
+  {"id": "king-walter", "who": ["walter"], "if": ["mark=king"], "days": ["1368-10-04", "1368-10-14"],
+   "say": "You've put my seal under the king's list. If they find a sheaf missing, do they come to you or to me?"},
+  {"id": "church-hugh", "who": ["hugh"], "if": ["mark=church"], "days": ["1368-10-04", "1368-10-14"],
+   "say": "The king's clerk had to ride home without the grave's seal. Sir Thomas says that he won't forget that."},
+  {"id": "wage-thomas", "who": ["thomas"], "if": ["sacks=counted"], "after": ["seals"], "days": ["1368-10-04", "1368-10-14"],
+   "say": "Your mother has asked me to dinner on Sundays. I'd told her that my whole year's wage is behind those seals."},
+  {"id": "ask-seals", "who": ["thomas"], "days": ["1368-10-04", "1368-10-14"],
+   "ask": "How long will that barn stay shut?", "say": "Until a judge has spoken. The last time that two of them wanted one church, it took nine years."},
+  {"id": "away-henry", "who": ["henry-rogerson"], "if": ["mark=away"], "days": ["1368-10-04", "1368-10-14"],
+   "say": "They wanted the grave at the barn on Tuesday, and I had to run about and look for you. In the end they took Walter."}
+ ]
+}

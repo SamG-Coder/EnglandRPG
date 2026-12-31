@@ -126,71 +126,59 @@ MARGARET. Walter Colynson. I'd nobody to plough with both of you away, so he did
 
 WILLIAM. You've got one bowl too many out, Mother.
 
-MARGARET. I know how many we are. I've done it every evening since you went. I'm not going to stop because one of you has come home.
+MARGARET. I know how many we are. We've done it every evening since you went. I'm not going to stop because one of you has come home.
 
 ## The sheet
 
-*Saturday 16 September 1368. Pocklington market, between the sheep pens.*
+*Saturday 16 September 1368. The Thursday Market at York, between the stalls with cloth. William has sold his mother's wool. All of this can be played ([`market-palmer`](../../assets/story/talks/market-palmer.json), [`market-sheet`](../../assets/story/talks/market-sheet.json), [`market-road`](../../assets/story/talks/market-road.json)).*
 
-WILLIAM PALMER. That's my girl over there, the one with the basket!
+WILLIAM PALMER. That's her, that's my girl over there with the basket!
 
-AGNES. I've never seen this man before. I'm his cousin, and I'm from Settrington. *She points at William.*
+AGNES. I don't know this man, and I'm here from Settrington with my cousin. *She points at William.*
 
-WILLIAM PALMER. She's from Fimber, and she's hired to me until Martinmas. I've got two acres of barley lying on the ground because she ran off.
+WILLIAM PALMER. She's from Fimber, and she's hired to me until Martinmas. Two acres of my barley are on the ground because she ran off.
 
-`>` *That's right. She's my cousin.*
+`>` *That's right, she's my cousin.*
 
 `>` *Stand in front of her.*
 
-`>` *She sleeps in the north row at Wharram.*
+`>` *No, she isn't. She sleeps in the north row at Wharram.*
 
-*A little later. A hurdle is down. William Palmer holds a cloth to his mouth, and his brother-in-law is looking for a shoe. John Carter has a ewe under each arm. The constable of the market has brought a chain.*
+*There has been shouting, or a fight. A serjeant of the city comes over from the cross.*
 
-CONSTABLE. Which of you started this?
+SERJEANT. Then she stays here under lock until the justices have heard it. And so does he, if he's been hiding her.
 
-JOHN CARTER. Nobody did, he fell over a sheep that was standing behind him.
+*A man in a blue coat has been watching for a while, with an apple in his hand.*
 
-CONSTABLE. Then I'll have to take all of you until somebody remembers a bit more about it, and I've got the whole day. *He counts them.* And she'd better come along as well.
+STEPHEN. Those two are with me, serjeant.
 
-*A man in a blue coat has been leaning on the next pen for a while, eating an apple.*
+SERJEANT. And who might you be with?
 
-STEPHEN. Those three are with me, constable.
+*Stephen looks for somewhere to put the apple and gives it to Agnes. He takes a roll out of his coat and lets it drop open. A seal hangs from it, as big as a small loaf. The serjeant looks at the seal. Then he looks at Stephen's boots.*
 
-CONSTABLE. And who might you be with?
+STEPHEN. It's all in here. You're very welcome to read it, if you've got the time for it now.
 
-*Stephen looks for somewhere to put the apple and gives it to Agnes. He takes a roll out of his coat and lets it drop open. A seal hangs from it, as big as a small loaf. The constable looks at the seal. Then he looks at Stephen's boots.*
+SERJEANT. I can see from here whose seal that is, thank you. If they're with you, then take them away with you.
 
-STEPHEN. You're very welcome to read it, if you've got the time.
+*Later, before Monk Bar, beside John Carter's cart. Agnes has eaten the apple.*
 
-CONSTABLE. I can see what it is from here, and I don't need to touch it.
-
-STEPHEN. I thought you might say that.
-
-*Later, on the road home. Agnes has eaten the apple.*
-
-JOHN CARTER. *To the horses.* So now you've got three of them to pull. The sheep were lighter, and they paid for it.
+JOHN CARTER. *To the horses.* So that's three of them for you to pull home now, lass. You'll wish that you still had the wool.
 
 STEPHEN. You've got thin, Will. How did your mother take it, when you came home without Adam?
 
-`>` *She asks about him every evening.*
+`>` *She still puts out a bowl for him every evening.*
 
 > STEPHEN. They all do that. My mother asked after the dog for a whole year, and I'd seen it drown.
 
-`>` *Keep your voice down, will you?*
-
-> STEPHEN. *He glances at John Carter's back.* I only asked after your mother, and there's no harm in that.
-
 `>` *What does it say, that sheet of yours?*
 
-> STEPHEN. It says that the king thinks well of me. *He rolls it up again.* It takes him a good many words to say so, and the writer at York wanted fourpence for the rest of them. So I've never heard how it ends.
-
-*The turning for Duggleby. Stephen jumps down before the cart has stopped.*
+> STEPHEN. It says that the king thinks well of me, only it takes him a good many words to say so. *He rolls it up again.* The writer wanted fourpence for the rest of them, so I've never heard how it ends.
 
 STEPHEN. Does old Dobson ever hear anything from his boy?
 
-WILLIAM. Not that I know of. He's at Hull, and that's a long way.
+WILLIAM. Not that I know of, but then Robert's at Hull, and that's a long way to send word from.
 
-*John Carter gets down on the other side and lifts a horse's foot. There is nothing in it.*
+*John Carter lifts a horse's foot. There is nothing in it.*
 
 ## The fourth bowl
 
@@ -240,9 +228,9 @@ WALTER. It's heavier than I thought.
 
 STEPHEN. It's got to be, with him on it. He needs corn for his men at Calais, and it says in here that I'm to fetch it.
 
-`>` *You had that with you at Pocklington, and it was for something else there.*
+`>` *You had that with you at York, and it was for something else there.*
 
-> STEPHEN. It's a good sheet, Will, and it's good for a lot of things. It got you out of Pocklington, didn't it? And Tom Sledmere got his horse back with it at Doncaster.
+> STEPHEN. It's a good sheet, Will, and it's good for a lot of things. It got you out of York, didn't it? And Tom Sledmere got his horse back with it at Doncaster.
 
 `>` *Draw.* Nobody has read anything yet, and nobody knows what he is fighting for.
 
@@ -264,11 +252,11 @@ HENRY. And there ought to be money for it as well. I'm only saying so because I'
 
 WILLIAM. Hugh, come over here and read it to us.
 
-STEPHEN. Can he read, then, a lad of that size?
+STEPHEN. Can he read, then? I thought he only carried the water.
 
 HUGH. I can if I go slowly and nobody pushes me.
 
-STEPHEN. We've got to be in Driffield before it's dark. *Then he laughs and holds the sheet down to him, by the top, as he does for everybody.* Go on, then, and find my name for me. It's in the third line, and that's as far as I paid for.
+STEPHEN. We've got to be in Driffield before it's dark. *Then he laughs and holds the sheet out to him, by the top, as he does for everybody.* Go on, then, and find my name for me. It's in the third line, and that's as far as I paid for.
 
 *Hugh takes hold of the bottom. He puts his finger under the first line. It goes along, stops and goes back.*
 

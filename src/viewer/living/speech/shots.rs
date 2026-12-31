@@ -8,7 +8,7 @@
 //! taken, and one with a wall, a post or somebody else in the way is not.
 use super::{Footing, scene::Camera};
 use crate::parish::story::Shot;
-use glam::{Quat, Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3, Vec4};
 
 /// Somebody in the talk, as the lens sees him.
 #[derive(Clone, Copy, Debug)]
@@ -286,6 +286,24 @@ impl Set<'_> {
         })
     }
 
+    /// No post, wall or leaf close to the lens takes up a good part of the
+    /// picture.
+    fn is_open(&self, seen: &Seen, far: f32) -> bool {
+        // So much of the way to the face, and how much of the picture.
+        const NEARLY: f32 = 0.6;
+        const MOST: usize = 5;
+        let [eye, forward, right, up] = seen.camera.vectors(1600, 900).map(Vec4::truncate);
+        let shut = |i: i32, k: i32| {
+            let [x, y] = [i as f32 / 3.5, k as f32 / 2.];
+            let ahead = forward + x * right + y * up;
+            let to = eye + NEARLY * far * ahead;
+            let long = to.distance(eye);
+            self.floor.view_distance(eye, to) < long - 0.05 || !self.floor.in_sight(eye, to)
+        };
+        let all = (-3..=3).flat_map(|i| (0..=2).map(move |k| (i, k - 1)));
+        all.filter(|(i, k)| shut(*i, *k)).count() < MOST
+    }
+
     /// Whether the lens can stand there and sees whom it is to show.
     fn admits(&self, take: &Take, seen: &Seen, strict: bool) -> bool {
         let want = take.want;
@@ -343,6 +361,9 @@ impl Set<'_> {
             2 => face.looks,
             _ => ring::looks(self.all, want, want.of).extend(0.),
         };
+        if strict && !self.is_open(seen, far) {
+            return false;
+        }
         let least = if ring::wants(want, self.all) {
             0.8 * ring::SPEAKS
         } else {

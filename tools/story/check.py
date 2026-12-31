@@ -19,6 +19,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import play
+
 DATA = Path(__file__).resolve().parents[2] / "assets" / "story"
 WALKS = 4000
 #: Miles from the village, and how far a loaded cart gets in a day.
@@ -26,7 +28,7 @@ MILES = {"pocklington": 10, "malton": 6.5, "driffield": 11, "kilham": 13, "bever
 #: The same along the road north, from one place to the next.
 NORTH = {"village": 0, "york": 22, "durham": 90, "tweed": 172, "perth": 262, "mounth": 312, "urquhart": 392, "inverness": 407}
 CART = 14
-MARKETS = {"pocklington": {2, 5}}
+MARKETS = {"pocklington": {2, 5}, "thursday market": {1, 3, 5}}
 #: Real people may be spoken of. They do not act.
 REAL = "Edward Percy Euphemia Heslerton Aton Thoresby Gemelyng Scrope Urswick Lancaster".split()
 WRONG = {
@@ -102,6 +104,18 @@ def settled(terms, flags):
     return all(re.match(r"\w+", term)[0] in flags for term in terms)
 
 
+def decisions(scene):
+    """What he decides in a scene, one after the other."""
+    return [c for c in (scene.get("choice"), *scene.get("choices", ())) if c]
+
+
+def speak_for_her(flags):
+    """How many neighbours speak for his mother at the court. Whoever has his word
+    does, and Walter and Maud fall silent if both have it for the same land."""
+    given = sum(flags.get(f"p{n}") == "made" for n in range(1, 8))
+    return given - 2 * (flags.get("p2") == flags.get("p3") == "made")
+
+
 def answers(arc, flags):
     """What became of each promise he made, as far as that is settled.
 
@@ -139,12 +153,19 @@ def walk(arc, pick):
             known[fact].add(who)
         for news in scene.get("tells", ()) if real else ():
             tell(scene, news)
-        choice = scene.get("choice")
-        if choice and meets(choice.get("if"), flags):
+        # A day that he may miss, as if he had known nothing of it.
+        missed = scene.get("missed")
+        if missed and pick(["there"] * 7 + ["away"], False) == ["away"]:
+            flags.update(missed["sets"])
+            past.append((scene["id"], ["missed"]))
+            continue
+        if scene["id"] == "chosen":
+            flags["voices"] = speak_for_her(flags)
+        for choice in decisions(scene):
+            if not meets(choice.get("if"), flags):
+                continue
             open_to_him = [o for o in choice["options"] if meets(o.get("needs"), flags)]
             taken = pick(open_to_him, choice.get("many", False))
-            if choice.get("many"):
-                flags["given"] = len(taken)
             for option in taken:
                 flags.update(option.get("sets", {}))
                 for news in option.get("tells", ()):
@@ -152,12 +173,15 @@ def walk(arc, pick):
             past.append((scene["id"], [o["id"] for o in taken]))
             fight = scene.get("fight", {})
             fought = "by" not in fight or any(o["id"] in fight["by"] for o in taken)
-            if fight.get("lost") and fought and pick(["won", "lost"], False) == ["lost"]:
-                flags.update(fight["lost"]["sets"])
-                past.append((scene["id"], ["lost"]))
-        if scene["id"] == arc["voices_from"]:
+            if fight.get("lost") and fought:
+                if pick(["won", "lost"], False) == ["lost"]:
+                    flags.update(fight["lost"]["sets"])
+                    past.append((scene["id"], ["lost"]))
+                else:
+                    flags.update(fight.get("won", {}).get("sets", {}))
+        if scene["id"] == arc["beside_from"]:
             lines = [v for v in arc["account"] if settled(v["if"], flags) and meets(v["if"], flags)]
-            flags["voices"] = figures(arc, lines)["voices"]
+            flags["beside"] = figures(arc, lines)["beside"]
         if scene["id"] == arc.get("trust_from", "name"):
             kept = [v for p, vs in answers(arc, flags).items() for v in vs if p != "p7"]
             flags["trust"] = sum(1 if v else -1 for v in kept)
@@ -170,7 +194,7 @@ def walk(arc, pick):
 
 
 def figures(arc, lines):
-    """Fires, voices at the barn and sown oxgangs, as the lines have it."""
+    """Fires, people beside him at the barn and sown oxgangs, as the lines have it."""
     start, sums = arc["village"], Counter()
     for line in lines:
         sums.update(line.get("counts", {}))
@@ -178,7 +202,7 @@ def figures(arc, lines):
     seed = held if sums["open"] else sums["seed"]
     return {
         "fires": start["fires"] + sums["smoke"],
-        "voices": max(start["voices"] + sums["stand"], 0),
+        "beside": max(start["beside"] + sums["stand"], 0),
         "sown": max(min(held, seed, start["hands"] + sums["sown"]), 0),
     }
 
@@ -219,7 +243,7 @@ def check_dates(arc, _people):
         if "After Plough Monday" in text and not after(f"{year}-01-06", 0) < here < number(f"{year}-02-02"):
             yield f"{s['id']}: Plough Monday is not just past"
         for place, days in MARKETS.items():
-            if s["place"] == place and weekday(s["date"]) not in days:
+            if place in s["place"].lower() and weekday(s["date"]) not in days:
                 yield f"{s['id']}: no market at {place} on {s['date']}"
     if {"seal", "souls"} <= by_id.keys() and number(by_id["souls"]["date"]) - number(by_id["seal"]["date"]) != 40:
         yield "souls: sanctuary does not last forty days"
@@ -283,7 +307,9 @@ def check_roads(arc, _people):
         far = max((MILES[p] for p in MILES if p in (a["place"] + " " + b["place"]).lower()), default=0)
         far = max(far, abs(north(a["place"]) - north(b["place"])))
         days = number(b["date"]) - number(a["date"])
-        if both and a["place"] != b["place"] and far > CART * max(days, 0.5):
+        # Whoever sets out before light with a light cart gets further in one day.
+        reach = max(CART * max(days, 0.5), b.get("by", {}).get("miles", 0))
+        if both and a["place"] != b["place"] and far > reach:
             yield f"{b['id']}: {far} miles are too far since {a['id']}"
 
 
@@ -339,7 +365,7 @@ def check_text(arc, _people):
 
 def check_walks(arc, _people, walks=WALKS):
     seen, picked, spread = Counter(), Counter(), Counter()
-    ends = {"fires": Counter(), "voices": Counter(), "sown": Counter()}
+    ends = {"fires": Counter(), "beside": Counter(), "sown": Counter()}
     kept_most = 0
     for seed in range(walks):
         end = walk(arc, chance(seed))
@@ -412,26 +438,31 @@ def comes_of(arc, sets):
 
 def check_choices(arc, _people):
     for s in arc["scenes"]:
-        choice = s.get("choice")
-        if not choice:
-            continue
-        what = {}
-        for o in choice["options"]:
-            if not o.get("sets"):
-                yield f"{s['id']}: '{o['id']}' is forgotten at once"
-            if o.get("sets"):
-                what[o["id"]] = comes_of(arc, o["sets"])
-        for one, all_of_it in what.items():
-            if not all_of_it:
-                yield f"{s['id']}: '{one}' changes nothing"
-        if not choice.get("many"):
-            needs = {o["id"]: set(o.get("needs", ())) for o in choice["options"]}
-            # Options that he never has at the same time may lead to one end.
-            apart = lambda a, b: any(t.replace("!=", "=") in needs[b] for t in needs[a] if "!=" in t)
-            pairs = [(a, b) for a in what for b in what if a < b and what[a] == what[b]]
-            pairs = [(a, b) for a, b in pairs if not apart(a, b) and not apart(b, a)]
-            for a, b in pairs:
-                yield f"{s['id']}: '{a}' and '{b}' come to the same"
+        missed = s.get("missed")
+        if missed and not comes_of(arc, missed["sets"]):
+            yield f"{s['id']}: to stay away changes nothing"
+        for choice in decisions(s):
+            yield from check_choice(arc, s, choice)
+
+
+def check_choice(arc, s, choice):
+    what = {}
+    for o in choice["options"]:
+        if not o.get("sets"):
+            yield f"{s['id']}: '{o['id']}' is forgotten at once"
+        if o.get("sets"):
+            what[o["id"]] = comes_of(arc, o["sets"])
+    for one, all_of_it in what.items():
+        if not all_of_it:
+            yield f"{s['id']}: '{one}' changes nothing"
+    if not choice.get("many"):
+        needs = {o["id"]: set(o.get("needs", ())) for o in choice["options"]}
+        # Options that he never has at the same time may lead to one end.
+        apart = lambda a, b: any(t.replace("!=", "=") in needs[b] for t in needs[a] if "!=" in t)
+        pairs = [(a, b) for a in what for b in what if a < b and what[a] == what[b]]
+        pairs = [(a, b) for a, b in pairs if not apart(a, b) and not apart(b, a)]
+        for a, b in pairs:
+            yield f"{s['id']}: '{a}' and '{b}' come to the same"
 
 
 def check_signs(arc, _people):
@@ -533,14 +564,17 @@ def check_talks(arc, people):
                 yield f"{name}: does not say where it waits for him"
         elif not last or not scene["date"] <= first <= until or last < first or number(last) - number(until) > 7:
             yield f"{name}: {first} to {last} are not the days of {scene['id']}"
-        if talk.get("after") and talk["after"] not in names and talk["after"] not in arc["_talks"]:
+        before = names | set(arc["_talks"]) | {a["id"] for s in arc.get("_scenes", {}).values() for a in s["acts"]}
+        before |= {c["fight"]["id"] for t in arc["_talks"].values() for c in play.choices(t) if "fight" in c}
+        if talk.get("after") and talk["after"] not in before:
             yield f"{name}: comes after a talk that nobody has"
         if talk.get("kind") not in ("story", "favour"):
             yield f"{name}: the compass does not know what it is"
         by = talk.get("known", {}).get("by")
         if by and (by not in arc["_talks"] or arc["_talks"][by].get("by") != talk.get("by")):
             yield f"{name}: he cannot have heard of it in {by}"
-        options = {o["id"]: o for o in scene.get("choice", {}).get("options", ())}
+        options = {o["id"]: o for c in decisions(scene) for o in c["options"]}
+        ours = {f for s in arc["scenes"] for c in decisions(s) for o in c["options"] for f in o.get("sets", ())}
         own = {(f, v) for o in options.values() for f, v in o.get("sets", {}).items()}
         said, asked = set(), False
         for part in talk["parts"].values():
@@ -554,19 +588,32 @@ def check_talks(arc, people):
                             yield f"{name}: '{hit[0]}' is {why}"
                 for choice in turn.get("ask", ()):
                     sets = set(choice.get("sets", {}).items())
-                    asked |= bool(sets)
+                    asked |= bool({f for f, _ in sets} & {f for f, _ in own})
                     said |= sets
                     for flag, value in sets - own:
+                        # What only these scenes know is looked at in play.py.
+                        if arc.get("_scenes") and (flag not in ours or flag in arc["promises"] and value == "refused"):
+                            continue
                         yield f"{name}: the story knows no {flag}={value}"
                     for option in options.values():
                         if sets and sets == set(option["sets"].items()) and choice.get("pence", 0) != option.get("pence", 0):
                             yield f"{name}: '{option['id']}' costs something else in the story"
+        # Several talks may share the decision of one scene.
+        said |= {(f, v) for t in arc["_talks"].values() if t["arc"] == talk["arc"] for c in play.choices(t) for f, v in c.get("sets", {}).items()}
+        said |= {(f, v) for s in arc.get("_scenes", {}).values() if s["arc"] == talk["arc"] for it in (s.get("missed", {}), *s["acts"]) for f, v in it.get("sets", {}).items()}
         if asked and own - said:
             yield f"{name}: nobody can choose {', '.join(sorted('='.join(it) for it in own - said))}"
 
 
+def check_scenes(arc, people):
+    """The scenes that stand in files, played from beginning to end."""
+    walks = 60 if arc.get("_quick") else play.WALKS
+    yield from play.faults(arc, people, arc.get("_talks", {}), arc.get("_scenes", {}), walks)
+
+
 TESTS = [
     check_talks,
+    check_scenes,
     check_dates,
     check_waits,
     check_roads,
@@ -644,6 +691,18 @@ def spoil(arc, people):
     yield edit("too far", lambda a, p: scene(a, "gate").update(date="1369-12-10"))
     yield edit("after a defeat", lambda a, p: scene(a, "seal")["fight"].pop("lost"))
     yield edit("a defeat changes nothing", lambda a, p: scene(a, "market")["fight"]["lost"].update(sets={"nose": "red"}))
+    stage = lambda a, name: a["_scenes"][name]
+    yield edit("nobody ever has 'market-shoes'", lambda a, p: stage(a, "market")["over"].append("market-shoes"))
+    yield edit("nobody reads 'colour'", lambda a, p: stage(a, "market")["props"][0].update(colour="red"))
+    yield edit("there is no thing 'gold'", lambda a, p: stage(a, "market")["missed"].update(gives={"gold": 1}))
+    yield edit("there is no object 'throne'", lambda a, p: stage(a, "market")["props"][0].update(object="throne"))
+    yield edit("nobody ever decides 'weather'", lambda a, p: stage(a, "market")["news"][0].update({"if": ["weather=wet"]}))
+    yield edit("nobody ever has market=sung", lambda a, p: stage(a, "market")["news"][0].update({"if": ["market=sung"]}))
+    yield edit("nobody ever asks for hat=lost", lambda a, p: stage(a, "threshing")["acts"][0].update(sets={"hat": "lost"}))
+    yield edit("stands in two places", lambda a, p: stage(a, "market")["stands"][0]["who"].update(stephen=[[0, 0], [1, 1]]) or stage(a, "market")["stands"][0].update(hours=[6, 12]))
+    yield edit("may have nothing to answer", lambda a, p: a["_talks"]["thresh"]["parts"]["start"][-1].update(ask=[{"say": "Pay.", "pence": -900, "then": "pay"}]))
+    yield edit("neither ends nor is missed", lambda a, p: stage(a, "threshing").pop("missed"))
+    yield edit("a line is longer", lambda a, p: stage(a, "work")["news"][0].update(say="x" * 151))
     yield edit("does not say who", lambda a, p: a["account"][-1].update(text="He still has it."))
     yield edit("in the wrong place", lambda a, p: a["account"][0].update(at="later"))
 
@@ -653,17 +712,24 @@ def register():
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    return {p["id"]: p for p in data["people"] + data.get("outsiders", [])}
+    folk = {p["id"]: p for p in data["people"] + data.get("outsiders", [])}
+    # People of York with whom the story deals. They live in no house of the village.
+    for name in ("york-people.json", "outsiders.json"):
+        book = json.loads((DATA.parent / "life" / name).read_text(encoding="utf-8"))
+        folk = {p["id"]: p for p in book["outsiders"]} | folk
+    return folk
 
 
 def main():
     arc = json.loads((DATA / "arc.json").read_text(encoding="utf-8"))
-    arc["_talks"] = talks()
+    arc["_talks"], arc["_scenes"] = talks(), play.scenes()
     book = json.loads((DATA / "beginnings.json").read_text(encoding="utf-8"))
     arc["_own"] = [s for start in book["beginnings"] for s in start["scenes"]]
     people = register()
     if "--mutate" in sys.argv:
         missed = 0
+        # What these few players never come to is no fault.
+        arc["_quick"] = True
         for words, broken, folk in spoil(arc, people):
             hit = any(words in fault for fault in run(broken, folk, True, 600))
             missed += not hit
@@ -671,7 +737,7 @@ def main():
         return 1 if missed else 0
     faults = run(arc, people)
     scenes = arc["scenes"]
-    choices = [s["choice"] for s in scenes if "choice" in s]
+    choices = [c for s in scenes for c in decisions(s)]
     ways = 1
     for c in choices:
         ways *= 2 ** len(c["options"]) if c.get("many") else len(c["options"])
@@ -688,7 +754,7 @@ def main():
     print(f"{secrets} secrets, each with a sign before it comes out")
     print(f"at most {arc['_kept_most']} of {len(arc['promises'])} promises can be kept")
     print(f"{arc['_lines'][0]} to {arc['_lines'][1]} outcomes in one play, out of {len(arc['account'])}")
-    words = {"fires": "fires in the last scene", "voices": "people beside him at the barn", "sown": "oxgangs sown of 35"}
+    words = {"fires": "fires in the last scene", "beside": "people beside him at the barn", "sown": "oxgangs sown of 35"}
     for name, counts in arc["_ends"].items():
         row = sorted(counts.elements())
         print(f"{row[0]} to {row[-1]} {words[name]}, half of the walks have {row[len(row) // 2]} or more")

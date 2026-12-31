@@ -104,7 +104,8 @@ pub(super) fn waits(parish: &Parish, who: &str) -> Option<&'static Talk> {
         let all = talk
             .cast()
             .map(|it| Some(at(it)?.distance(at(&talk.with)?)));
-        talk.with == who && all.into_iter().all(|far| far.is_some_and(|far| far < NEAR))
+        let most = talk.near.unwrap_or(NEAR);
+        talk.with == who && all.into_iter().all(|far| far.is_some_and(|far| far < most))
     };
     parish.who_is_due().find(near)
 }
@@ -904,6 +905,14 @@ impl Speech {
             return;
         };
         let at = Vec2::from(other.at);
+        let around = opens.talk.near.unwrap_or(NEAR);
+        for who in &opens.talk.may {
+            let there = now.parish.folk.get(who).filter(|it| it.awake());
+            let there = there.is_some_and(|it| Vec2::from(it.at).distance(at) < around);
+            let there = there && !now.parish.is_dead(who);
+            let k = number(who).filter(|k| there && *k < self.walks.len());
+            cast.extend(k.map(|k| (who.clone(), k)));
+        }
         let away = (him - at).normalize_or(-now.view.forward.truncate());
         let far = him.distance(at);
         let most = opens.talk.calls.map_or(FITS[1], |far| far + 0.3);
@@ -924,7 +933,7 @@ impl Speech {
         // The others have to be there already.
         let near = |(who, _): &(String, usize)| {
             let it = now.parish.folk.get(who);
-            it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
+            it.is_some_and(|it| Vec2::from(it.at).distance(at) < around)
         };
         if !opens.seated && !cast.iter().skip(1).all(near) {
             return;
@@ -1003,7 +1012,8 @@ impl Speech {
         let him = now.view.eye.truncate();
         let gone = |(who, _): &(String, usize)| {
             let other = now.parish.folk.get(who);
-            let far = other.is_none_or(|it| Vec2::from(it.at).distance(him) > PARTS);
+            let most = PARTS + it.talk.near.map_or(0., |near| near - NEAR);
+            let far = other.is_none_or(|it| Vec2::from(it.at).distance(him) > most);
             let far = far && !it.seated;
             far || now.parish.is_dead(who) || now.parish.hidden.contains(who)
         };
@@ -1024,6 +1034,8 @@ impl Speech {
         // has to answer somebody.
         let parish = &now.parish;
         let bound = parish.asked.is_some() || parish.is_held() || parish.led.is_some();
+        // What comes of a bout that they have agreed on comes after it.
+        let bound = bound || parish.story.bout.is_some();
         let calm = now.at_peace() && !parish.is_accused() && !bound && now.passage.is_none();
         let free = calm && now.parish.mounted.is_none();
         let mut sent = vec![];
@@ -1032,7 +1044,9 @@ impl Speech {
         for talk in due {
             let gone = |who: &String| {
                 // Whoever drives today has no time for it until he is back.
-                !now.cast.contains(who) || now.parish.is_on_the_road(who)
+                let parish = &now.parish;
+                let drives = parish.is_on_the_road(who) && !parish.waits_with_his_cart(who);
+                !now.cast.contains(who) || drives
             };
             if talk.cast().any(gone) {
                 continue;
@@ -1070,7 +1084,8 @@ impl Speech {
             }
             let all = |who: &String| {
                 let it = now.parish.folk.get(who);
-                it.is_some_and(|it| Vec2::from(it.at).distance(at) < NEAR)
+                let most = talk.near.unwrap_or(NEAR);
+                it.is_some_and(|it| Vec2::from(it.at).distance(at) < most)
             };
             // Whoever speaks from a place has to be there first.
             let place = talk.stands.get(&talk.with).filter(|_| talk.calls.is_some());

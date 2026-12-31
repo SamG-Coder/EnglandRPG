@@ -1,0 +1,69 @@
+{
+ "id": "threshing",
+ "arc": "work",
+ "basis": "R",
+ "by": "william",
+ "name": "A day with Sir Thomas",
+ "when": ["1368-09-13", 7.0],
+ "until": "1368-09-15",
+ "where": {"place": "wharram", "who": "thomas"},
+ "after": [],
+ "if": [],
+ "over": ["sixteen"],
+ "missed": {"sets": {"sacks": "unseen"}, "says": "Sir Thomas has his corn threshed. Alan and Robert did it without you."},
+ "stands": [
+  {"place": "wharram", "days": ["1368-09-13", "1368-09-15"], "hours": [6.5, 18.5], "before": ["sixteen"],
+   "who": {"thomas": [[-55.4, 122.6], [-60, 118]]}},
+  {"place": "wharram", "days": ["1368-09-13", "1368-09-15"], "hours": [6.5, 18.0], "before": ["flail"],
+   "who": {"alan": [[-49.2, 125.8], [-47.2, 125.4]], "robert-perysman": [[-45.4, 125.2], [-47.4, 125.6]]}}
+ ],
+ "opens": [
+  {"what": "barn", "after": ["thresh"], "days": ["1368-09-13", "1368-09-15"]}
+ ],
+ "acts": [
+  {"id": "flail", "place": "wharram", "at": [-47.4, 124], "high": 1.0, "reach": 2.0,
+   "after": ["thresh"], "days": ["1368-09-13", "1368-09-15"], "hours": [6, 15],
+   "line": "Take a flail", "name": "The flails in the tithe barn",
+   "says": "The three of you thresh until the light goes. The chaff gets into everything, and nobody says much.", "passes": 6},
+  {"id": "count-sacks", "place": "wharram", "at": [-47.5, 129.0], "high": 0.8, "reach": 2.0,
+   "after": ["flail"],
+   "line": "Count the sacks", "name": "The sacks on the barn floor",
+   "says": "Four rows, and four in each. That makes sixteen sacks of wheat.", "sets": {"sacks": "counted"}}
+ ],
+ "props": [
+  {"object": "flail", "place": "wharram", "at": [-47.1, 124.3, 0], "turn": 15, "before": ["sixteen"], "days": ["1368-09-13", "1368-09-15"]},
+  {"object": "flail", "place": "wharram", "at": [-46.7, 124.0, 0], "turn": 28, "before": ["sixteen"], "days": ["1368-09-13", "1368-09-15"]},
+  {"object": "sack", "place": "wharram", "at": [-48.60, 129.20, 0], "turn": 9, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-2", "place": "wharram", "at": [-47.90, 129.20, 0], "turn": 35, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-3", "place": "wharram", "at": [-47.20, 129.20, 0], "turn": 61, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-4", "place": "wharram", "at": [-46.50, 129.20, 0], "turn": 87, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack", "place": "wharram", "at": [-48.60, 129.80, 0], "turn": 41, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-2", "place": "wharram", "at": [-47.90, 129.80, 0], "turn": 67, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-3", "place": "wharram", "at": [-47.20, 129.80, 0], "turn": 93, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-4", "place": "wharram", "at": [-46.50, 129.80, 0], "turn": 119, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack", "place": "wharram", "at": [-48.60, 130.40, 0], "turn": 73, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-2", "place": "wharram", "at": [-47.90, 130.40, 0], "turn": 99, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-3", "place": "wharram", "at": [-47.20, 130.40, 0], "turn": 125, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack-4", "place": "wharram", "at": [-46.50, 130.40, 0], "turn": 151, "days": ["1368-09-13", "1369-09-22"]},
+  {"object": "sack", "place": "wharram", "at": [-48.60, 131.00, 0], "turn": 105, "after": ["flail"], "days": ["1368-09-13", "1368-09-15"]},
+  {"object": "sack", "place": "wharram", "at": [-48.60, 131.00, 0], "turn": 105, "days": ["1368-09-16", "1369-09-22"]},
+  {"object": "sack-2", "place": "wharram", "at": [-47.90, 131.00, 0], "turn": 131, "after": ["flail"], "days": ["1368-09-13", "1368-09-15"]},
+  {"object": "sack-2", "place": "wharram", "at": [-47.90, 131.00, 0], "turn": 131, "days": ["1368-09-16", "1369-09-22"]},
+  {"object": "sack-3", "place": "wharram", "at": [-47.20, 131.00, 0], "turn": 157, "after": ["flail"], "days": ["1368-09-13", "1368-09-15"]},
+  {"object": "sack-3", "place": "wharram", "at": [-47.20, 131.00, 0], "turn": 157, "days": ["1368-09-16", "1369-09-22"]},
+  {"object": "sack-4", "place": "wharram", "at": [-46.50, 131.00, 0], "turn": 183, "after": ["flail"], "days": ["1368-09-13", "1368-09-15"]},
+  {"object": "sack-4", "place": "wharram", "at": [-46.50, 131.00, 0], "turn": 183, "days": ["1368-09-16", "1369-09-22"]}
+ ],
+ "news": [
+  {"id": "sacks-emma", "who": ["emma-webster"], "after": ["sixteen"], "days": ["1368-09-14", "1368-10-02"],
+   "say": "Sir Thomas came to my door himself and told me that I'll have the money for my wax. He says that it's thanks to you."},
+  {"id": "sacks-alan", "who": ["alan"], "if": ["sacks=unseen"], "days": ["1368-09-16", "1368-10-02"],
+   "say": "We got all sixteen sacks tied without you. I was still blowing the dust out of my nose at supper."},
+  {"id": "ask-sacks", "who": ["thomas"], "if": ["sacks=counted"], "days": ["1368-09-16", "1368-10-02"],
+   "ask": "Are your sacks still in the barn?", "say": "All sixteen. I cleared a corner for them at home, and the next morning the mice had been in it."},
+  {"id": "mass-thomas", "who": ["thomas"], "if": ["mass=paid"], "days": ["1368-09-18", "1368-09-30"],
+   "say": "I said the mass for your brother this morning. There were only Maud and your mother in the church, but it was said."},
+  {"id": "sacks-philip", "who": ["philip-spynk"], "after": ["flail"], "days": ["1368-09-14", "1368-09-29"],
+   "say": "You're the only one of the three who had nothing in his shoes. I've told Sir Thomas so."}
+ ]
+}

@@ -136,6 +136,8 @@ def miles(place):
 
 def in_two_places(found):
     rows = DB.execute("select p.person, e.* from present p join events e on e.id=p.event order by p.person, e.date").fetchall()
+    # A scene that says by what means they come from so far on the same day.
+    drives = {s["id"]: s["by"]["miles"] for s in lines.read(lines.STORY / "arc.json")["scenes"] if "by" in s}
     last = {}
     for row in rows:
         before = last.get(row["person"])
@@ -143,7 +145,7 @@ def in_two_places(found):
         if not before or before["date"] != row["date"] or before["place"] == row["place"] or before["id"].split(".")[-1] == row["id"].split(".")[-1]:
             continue
         far = [miles(r["place"]) for r in (before, row)]
-        if None in far and set(far) != {None} or None not in far and abs(far[0] - far[1]) > 20:
+        if None in far and set(far) != {None} or None not in far and abs(far[0] - far[1]) > max(20, drives.get(row["id"], 0)):
             found.add("two places on one day", f"scene.{row['id']}.what" if "." not in row["id"] else f"begin.{row['id']}.what", f"{row['person']} is at {before['place']} and at {row['place']} on {row['date']}")
     for row in DB.execute("select * from moments where day is not null and street=0").fetchall():
         for who in json.loads(row["who"]):
@@ -294,7 +296,7 @@ def moments(found):
 
 # Whether it fits the time.
 
-SUM = re.compile(rf"\b(?:(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
+SUM = re.compile(rf"\b(?:(?P<shillings>one|two|three|four|five|six|seven|eight) and (?P<over>two|four|six|eight|ten)pence|(?P<n>{NUMBER[1:-1]}|a|an) (?P<unit>farthings?|half ?penn(?:y|ies)|penn(?:y|ies)|pence|shillings?|marks?|pounds?)|(?P<joined>half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|twenty)(?P<p>pence|penny))\b", re.I)
 
 
 #: Words that stand beside many sums and say nothing about what is paid for.
@@ -302,6 +304,8 @@ GENERAL = set("man men day days year company food house village lord people work
 
 
 def farthings(m):
+    if m["shillings"]:
+        return 48 * NUMBERS[m["shillings"].lower()] + 4 * NUMBERS[m["over"].lower()]
     if m["joined"]:
         n = 0.5 if m["joined"].lower() == "half" else NUMBERS[m["joined"].lower()]
         return n * 4
@@ -457,7 +461,7 @@ PLANTED = [
     ("the light", "update events set what='On the longest day of the year he counts.' where id='count'; update lines set text='On the longest day of the year he counts.' where id='scene.count.what'"),
     ("where he has been", "insert into lines values('planted.16','I was never further than Malton in my life.','said','john-carter','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90016)"),
     ("“one” for “you”", "insert into lines values('planted.17','Take a light, so that one sees who you are.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90017)"),
-    ("stiff", "insert into lines values('planted.18','I am here. I will not go. It is not mine. He does not say so. We are late. They are gone now. There is nothing.','said','cecily','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90018)"),
+    ("stiff", "insert into lines values('planted.18','I am here. I will not go. It is not mine. He does not say so. We are late. They are gone now. There is nothing.','said','denise','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90018)"),
     ("a turn that comes back", "insert into lines values('planted.19a','As constable I ask you to go home.','said','henry-rogerson','william','work','xa','x','1368-09-05','1368-09-05','[]',1,'words.json',90190); insert into lines values('planted.19b','As constable I ask you for a light.','said','henry-rogerson','william','work','xb','x','1368-09-05','1368-09-05','[]',1,'words.json',90191); insert into lines values('planted.19c','As constable I ask you what you want.','said','henry-rogerson','william','work','xc','x','1368-09-05','1368-09-05','[]',1,'words.json',90192); insert into lines values('planted.19d','As constable I ask you to be quiet.','said','henry-rogerson','william','work','xd','x','1368-09-05','1368-09-05','[]',1,'words.json',90193)"),
     ("nobody has read the source", "insert into claims values('n','law','Nobody has looked this up.','E',null,null,'England',null,null); insert into sources values('n','A book','','')"),
     ("too young", "insert into claims values('p','hours','Nobody said tomato in 1368.','E',null,null,'England',null,null); insert into too_young values('tomato','p'); insert into lines values('planted.14','Give me a tomato.','said','alan','william','work','x','x','1368-09-05','1368-09-05','[]',1,'',90014)"),

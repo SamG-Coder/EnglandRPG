@@ -1021,6 +1021,9 @@ impl Living {
         for (who, place) in brings.into_iter().flatten() {
             self.systems.folk.bring(&who, place);
         }
+        for (who, place) in self.systems.scenes.brings() {
+            self.systems.folk.bring_if_free(&who, place);
+        }
         for who in self.systems.horses.sends_away() {
             self.systems.folk.sends_away(who);
         }

@@ -1,0 +1,37 @@
+{
+ "id": "camp-stephen",
+ "arc": "camp",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "He has come back along the line and stops beside them."},
+ "with": "stephen",
+ "others": ["john-dune"],
+ "place": "camp",
+ "after": "lift-adam",
+ "days": ["1367-07-30", "1367-07-30"],
+ "comes": 9,
+ "stands": {"stephen": [[2.4, 28.6], [0.2, 27.4]], "john-dune": [[3.4, 29.6], [0.2, 27.6]], "adam": [[-0.6, 27.6], [1.0, 27.8]]},
+ "parts": {
+  "start": [
+   {"who": "stephen", "say": "Have you found a cart for him, Will?", "to": "william", "shot": "both"},
+   {"ask": [{"say": "I've been all the way down the line, and there isn't one.", "then": "none"}, {"say": "I'll carry him.", "then": "carry"}, {"say": "Then I'm staying here with him.", "then": "stay"}]}
+  ],
+  "none": [
+   {"who": "stephen", "say": "I've been down it as well. They've got men lying on top of each other as it is.", "to": "william"},
+   {"go": "king"}
+  ],
+  "carry": [
+   {"who": "stephen", "say": "You've carried him up one street, and look at you. It's three weeks to the mountains.", "to": "william"},
+   {"go": "king"}
+  ],
+  "stay": [
+   {"who": "stephen", "say": "And who's going to feed you, when we've gone? They've got nothing left here for themselves, and they know who took it.", "to": "william"},
+   {"go": "king"}
+  ],
+  "king": [
+   {"who": "john-dune", "say": "They're leaving the king of Majorca behind in the town as well. He's too sick to sit on a horse, only he's got a bed.", "to": "william"},
+   {"wait": 1.6, "who": "stephen", "shot": "close", "looks": "down"},
+   {"who": "stephen", "say": "If you leave Adam's money on him, Will, it'll be gone by noon. I'd sooner that you had it than the next man who comes by.", "to": "william", "shot": "close"}
+  ]
+ }
+}

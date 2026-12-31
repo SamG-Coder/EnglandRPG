@@ -1,0 +1,35 @@
+{
+ "id": "market-wool",
+ "arc": "work",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "She has said at breakfast that she wants to talk about the wool."},
+ "with": "margaret",
+ "days": ["1368-09-11", "1368-09-16"],
+ "comes": 6,
+ "parts": {
+  "start": [
+   {"who": "margaret", "say": "Will, I've had a stone of wool up in the loft since June. It's eight fleeces, washed and rolled.", "shot": "both"},
+   {"who": "margaret", "say": "I'd sell it to Merser at Malton, but he still hasn't paid Juliana for hers.", "hand": "open"},
+   {"who": "margaret", "say": "John Carter drives to York on Saturday. Take it there for me, and I'll have something to show the lord at Michaelmas."},
+   {"ask": [{"say": "What should I ask for it?", "sets": {"buyer": "known"}, "then": "price"}, {"say": "Why don't you go there yourself?", "then": "self"}, {"say": "All right, give me the sack.", "gives": {"wool": 1}, "sets": {"wool": "taken"}, "then": "take"}]}
+  ],
+  "price": [
+   {"who": "margaret", "say": "Thomas Hudson had three and eightpence a stone at midsummer, from a clothier in the Thursday Market. The man's called Raskelf."},
+   {"who": "margaret", "say": "Thomas says that he always begins with three shillings, and after that it's up to you."},
+   {"go": "sack"}
+  ],
+  "self": [
+   {"who": "margaret", "say": "I've got the oven on Saturday. And when it's a woman who's selling, they offer her fourpence less and see what she does."},
+   {"go": "sack"}
+  ],
+  "sack": [
+   {"ask": [{"say": "Then give me the sack, and I'll take it.", "gives": {"wool": 1}, "sets": {"wool": "taken"}, "then": "take"}, {"say": "Let me think about it.", "leaves": true}]}
+  ],
+  "take": [
+   {"who": "margaret", "say": "Keep it off the wet straw. And bring me money for it, because when I sent Adam with it he came back with a cheese."},
+   {"wait": 1.0, "who": "margaret", "shot": "close", "looks": "away"},
+   {"who": "margaret", "say": "It was quite a good cheese, though."}
+  ]
+ }
+}
