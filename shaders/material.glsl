@@ -344,8 +344,12 @@ Surface materialAt(Hit h,Vertex a,Vertex b,Vertex c,vec3 d,bool eyeRay,out bool 
     // He has been in the pond, and it runs down in what he wears. Above the
     // line to which he was in it he is dry, and he dries from there.
     if(fixedSun==0u && frame.soaked.y>0. && (objects[h.objectID].flags.w>>11u&7u)==1u) {
-        float up=h.b.x*motionRest(corner(h.tri,0)).z+h.b.y*motionRest(corner(h.tri,1)).z
-                +h.b.z*motionRest(corner(h.tri,2)).z;
+        // What stands on his head as a whole, such as a helmet, has its place in
+        // the corners. No rest is kept for it.
+        float up=h.b.x*a.p.z+h.b.y*b.p.z+h.b.z*c.p.z;
+        if(isThread(h.tri) || (objects[h.objectID].flags.w&0x80000000u)!=0u)
+            up=h.b.x*motionRest(corner(h.tri,0)).z+h.b.y*motionRest(corner(h.tri,1)).z
+              +h.b.z*motionRest(corner(h.tri,2)).z;
         float below=1.-smoothstep(frame.soaked.x-.05,frame.soaked.x+.03,up);
         float soak=below*smoothstep(0.,.45,frame.soaked.y*1.45-.45*up/max(frame.soaked.x,.1));
         if(fabric!=0u) {
