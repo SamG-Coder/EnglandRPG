@@ -1005,7 +1005,14 @@ pub fn run(play: Play) -> Result<()> {
     env::set_current_dir(&play.folder).context("the folder of the game")?;
     #[cfg(windows)]
     screen::never_ghost();
-    let settings = Preferences::load().ok().flatten();
+    let (settings, grief) = match Preferences::load() {
+        Ok(settings) => (settings, None),
+        Err(reason) => {
+            eprintln!("Ignoring unreadable settings. {reason:#}");
+            let told = "Your settings could not be read, so these are new ones";
+            (None, Some(told.to_owned()))
+        }
+    };
     let settings =
         settings.unwrap_or_else(|| Preferences::new(1920, 1080, true, Default::default()));
     let pace = fs::read(folder.join("loading.json")).ok();
@@ -1013,6 +1020,7 @@ pub fn run(play: Play) -> Result<()> {
     let mut app = App {
         pages: Pages {
             begins: play.begins.clone(),
+            grief,
             ..Pages::new(play.demos.clone(), Saved::all(&folder), settings)
         },
         pad: pad::Pad::new(),

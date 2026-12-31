@@ -51,7 +51,7 @@ pub(super) struct Pause {
     said: Preferences,
     /// What this start has made of it, with this card, these libraries and
     /// the words on the line.
-    given: crate::nvidia::Nvidia,
+    given: Preferences,
     /// What Streamline could not go on with.
     lost: Option<lost::Lost>,
     edit: Preferences,
@@ -89,7 +89,7 @@ impl Pause {
             self.active.nvidia.presentation = o
                 .nvidia
                 .presentation(crate::nvidia::Presentation::recommended(caps))?;
-            self.given.presentation = self.active.nvidia.presentation;
+            self.given.nvidia.presentation = self.active.nvidia.presentation;
         }
         self.resolve_presentation(caps, false)?;
         ensure!(
@@ -105,9 +105,9 @@ impl Pause {
     ) -> Result<()> {
         let old = self.active.nvidia.presentation;
         let active = old.resolve(caps, explicit)?;
-        if self.given.presentation == old {
+        if self.given.nvidia.presentation == old {
             // It was the card that changed this, and not he.
-            self.given.presentation = active;
+            self.given.nvidia.presentation = active;
         }
         self.active.nvidia.presentation = active;
         self.edit.nvidia.presentation = active;
@@ -140,8 +140,8 @@ impl Pause {
         let Some(had) = lost.tries(active, now, room) else {
             return false;
         };
-        if self.given.presentation == active {
-            self.given.presentation = had;
+        if self.given.nvidia.presentation == active {
+            self.given.nvidia.presentation = had;
         }
         self.active.nvidia.presentation = had;
         self.edit.nvidia.presentation = had;
@@ -208,7 +208,7 @@ impl Pause {
         Self {
             active,
             said,
-            given: active.nvidia,
+            given: active,
             lost: None,
             edit: active,
             page: None,
@@ -278,21 +278,38 @@ impl Pause {
         self.page = Some(page);
         self.feedback = Feedback::None;
     }
-    /// What goes into his profile. Frame Generation, Reflex and Neural
-    /// Rendering keep the words that stand there until he changes them, even
-    /// if this start could not do what they say or was told otherwise.
+    /// What goes into his profile. Everything keeps the words that stand there
+    /// until he changes it, even if this start could not do what they say or
+    /// was told otherwise by its command line.
     fn kept(&self) -> Preferences {
+        fn unless_changed<T: PartialEq>(kept: &mut T, given: T, said: T) {
+            if *kept == given {
+                *kept = said;
+            }
+        }
         let (said, given) = (&self.said, &self.given);
         let mut kept = self.active;
         kept.automatic = said.automatic;
-        if kept.nvidia.presentation == given.presentation {
-            kept.nvidia.presentation = said.nvidia.presentation;
+        if [kept.width, kept.height] == [given.width, given.height] {
+            [kept.width, kept.height] = [said.width, said.height];
+        }
+        unless_changed(&mut kept.fullscreen, given.fullscreen, said.fullscreen);
+        unless_changed(&mut kept.upscaler, given.upscaler, said.upscaler);
+        let (own, given, said) = (&mut kept.nvidia, given.nvidia, said.nvidia);
+        if own.presentation == given.presentation {
+            own.presentation = said.presentation;
         } else {
             kept.automatic.presentation = false;
         }
-        let neural = &mut kept.nvidia.reconstruction.neural.enabled;
-        if *neural == given.reconstruction.neural.enabled {
-            *neural = said.nvidia.reconstruction.neural.enabled;
+        let own = &mut own.reconstruction;
+        let (given, said) = (given.reconstruction, said.reconstruction);
+        unless_changed(&mut own.quality, given.quality, said.quality);
+        unless_changed(&mut own.model, given.model, said.model);
+        unless_changed(&mut own.ray, given.ray, said.ray);
+        let enabled = own.neural.enabled;
+        unless_changed(&mut own.neural, given.neural, said.neural);
+        if enabled == given.neural.enabled {
+            own.neural.enabled = said.neural.enabled;
         } else {
             kept.automatic.neural = false;
         }
@@ -309,7 +326,7 @@ impl Pause {
             self.feedback = Feedback::SaveFailed;
             eprintln!("Settings are active for this session only. {e:#}");
         } else {
-            (self.said, self.given) = (kept, self.active.nvidia);
+            (self.said, self.given) = (kept, self.active);
             self.feedback = if self.can_save {
                 Feedback::Saved
             } else {
