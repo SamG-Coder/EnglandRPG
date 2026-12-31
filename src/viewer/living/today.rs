@@ -201,18 +201,17 @@ mod tests {
             };
             it.parish.favours.taken.insert(id.into(), new);
         }
-        let stock = page(&it);
-        let rows: Vec<_> = stock.rows.into_iter().flatten().collect();
+        let all = it.today().entries;
         for name in [
             "Bring Maud 2 faggots",
             "Sweep the yard",
             "Speak with Walter",
         ] {
-            let row = rows.iter().find(|row| row.name.starts_with(name));
-            let row = row.unwrap_or_else(|| panic!("{name}: {rows:?}"));
-            assert!(
-                row.place == "promised" && row.picture != crate::menu::book::Picture::default()
-            );
+            let own = |it: &&Entry| it.matter == Matter::Promise && it.what == name;
+            let entry = all.iter().find(own);
+            let entry = entry.unwrap_or_else(|| panic!("{name}: {all:?}"));
+            assert!(crate::menu::book::Sign::of(&entry.picture).is_some());
+            assert!(!entry.notes[0].is_empty());
         }
     }
 
