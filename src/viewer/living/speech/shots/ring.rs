@@ -161,7 +161,7 @@ impl Set<'_> {
         places.sort_by(|a, b| b.0.total_cmp(&a.0));
         places.into_iter().find_map(|(_, take)| {
             let seen = take.seen(all)?;
-            self.admits(&take, &seen, true).then_some((take, seen))
+            (self.admits(&take, &seen, true) && self.is_open(&take, &seen)).then_some((take, seen))
         })
     }
 
@@ -179,7 +179,7 @@ impl Set<'_> {
         };
         let take = take(all, want, seen.camera.eye, last.fov);
         let seen = take.seen(all)?;
-        self.admits(&take, &seen, true).then_some((take, seen))
+        (self.admits(&take, &seen, true) && self.is_open(&take, &seen)).then_some((take, seen))
     }
 }
 

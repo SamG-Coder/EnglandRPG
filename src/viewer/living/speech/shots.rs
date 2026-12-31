@@ -288,7 +288,8 @@ impl Set<'_> {
 
     /// No post, wall or leaf close to the lens takes up a good part of the
     /// picture.
-    fn is_open(&self, seen: &Seen, far: f32) -> bool {
+    fn is_open(&self, take: &Take, seen: &Seen) -> bool {
+        let far = self.all[take.want.of].eyes.distance(seen.camera.eye);
         // So much of the way to the face, and how much of the picture.
         const NEARLY: f32 = 0.6;
         const MOST: usize = 5;
@@ -361,9 +362,6 @@ impl Set<'_> {
             2 => face.looks,
             _ => ring::looks(self.all, want, want.of).extend(0.),
         };
-        if strict && !self.is_open(seen, far) {
-            return false;
-        }
         let least = if ring::wants(want, self.all) {
             0.8 * ring::SPEAKS
         } else {
@@ -438,7 +436,8 @@ impl Set<'_> {
                     if !self.admits(&take, &seen, strict) {
                         continue;
                     }
-                    if last.is_some_and(|last| leaps(last, (&take, &seen), self.all)) {
+                    let leaps = last.is_some_and(|last| leaps(last, (&take, &seen), self.all));
+                    if leaps || !self.is_open(&take, &seen) {
                         // Better than nothing, but another one comes first.
                         found = found.or(Some((take, seen)));
                         continue;

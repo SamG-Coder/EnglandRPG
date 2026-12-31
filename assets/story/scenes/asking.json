@@ -14,7 +14,7 @@
  "stands": [],
  "acts": [],
  "props": [
-  {"object": "tally-hung", "place": "wharram", "at": [-12.3, 14.3, 1.95], "turn": 4, "if": ["p4=made"]}
+  {"object": "tally-hung", "place": "wharram", "at": [-12.685, 14.25, 2.31], "turn": 4, "if": ["p4=made"]}
  ],
  "news": [
   {"id": "stick-margaret", "who": ["margaret"], "if": ["p4=made"], "days": ["1368-09-19", "1368-10-02"],
