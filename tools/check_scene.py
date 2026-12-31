@@ -13,11 +13,15 @@ import numpy as np
 SOME = 1_000_000
 
 
-def wrong(v):
-    """Which rows of a scene's corners the program would not take."""
-    surface, share = v[:, 14], v[:, 15]
-    mapped = surface >= 0.
-    glass = (surface == -2.) | (mapped & (share > 1.))
+def wrong(v, maps=None, fill=False):
+    """Which rows of a scene's corners the program would not take.
+
+    maps are the addresses of its maps, which are not looked at without them,
+    and fill says whether the scene has a light that fills the shadows.
+    """
+    surface, share, light = v[:, 14], v[:, 15], v[:, 11]
+    mapped, clear = surface >= 0., surface == -2.
+    glass = clear | (mapped & (share > 1.))
     most = np.where(glass, 1e4, np.where(mapped, np.where(share > 0., 2.5, 2.), 1.))
     with np.errstate(invalid='ignore'):
         good = np.isfinite(v).all(1) & ((v[:, 4:7]**2).sum(1) > .5)
@@ -25,6 +29,12 @@ def wrong(v):
         good &= (v[:, 7] >= 0.) & (v[:, 7] <= 1.) & (v[:, 3] >= 0.) & (v[:, 3] <= 1.)
         good &= np.where(glass, (share >= 1.) & (share <= 3.),
                          ((share >= 0.) & (share <= 1.)) | (mapped & (share >= -2.) & (share <= -1.)))
+        good &= (light == 0.) | (light == 1.) | (fill & (light == 2.))
+        good &= ~glass | (light == 0.)
+        # Water says there how fast it runs, and how deep.
+        good &= ~clear | ((v[:, 3] == 0.) & (v[:, 7] == 0.))
+        if maps is not None:
+            good &= (surface == -1.) | clear | np.isin(surface, maps)
     return ~good
 
 
@@ -71,7 +81,12 @@ def main():
     n = scene['vertices']
     file = path.with_suffix('.bin')
     v = np.memmap(file, '<f4', 'r', shape=(n, 16))
-    bad = np.concatenate([a+np.where(wrong(np.asarray(v[a:a+SOME])))[0] for a in range(0, n, SOME)])
+    listed, maps = path.with_suffix('.surfaces.json'), None
+    if listed.exists():
+        listed = json.loads(listed.read_text(encoding='utf8'))['maps']
+        maps = np.array([it['address'] for it in listed.values()], 'f4')
+    fill = scene.get('fill') is not None
+    bad = np.concatenate([a+np.where(wrong(np.asarray(v[a:a+SOME]), maps, fill))[0] for a in range(0, n, SOME)])
     print('corners', n, 'refused', len(bad))
     over, has = False, amounts(path, scene)
     for name, most in {**limits(), 'PARTS': pieces()}.items():

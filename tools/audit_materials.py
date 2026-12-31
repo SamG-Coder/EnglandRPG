@@ -138,9 +138,9 @@ def valid_vertices(v, maps):
               np.isin(np.unique(off[mapped]), used).all(), "unknown or fractional texture address")
         glass = (off == -2) | (mapped & (w > 1.))
         ok = ((w >= 0.) & (w <= 1.)) | (mapped & (w >= -2.) & (w <= -1.))
-        # Only mapped water uses the specular slot for the bed depth.
-        interface = ((w >= 1.) & (w <= 3.) & (q[:, 3] == 0.) & (light == 0.) &
-                     (mapped | (q[:, 7] == 0.)))
+        # Only mapped water says there how fast it runs, and how deep.
+        interface = ((w >= 1.) & (w <= 3.) & (light == 0.) &
+                     (mapped | ((q[:, 3] == 0.) & (q[:, 7] == 0.))))
         check(np.where(glass, interface, ok).all(), "invalid transmission or terrain mix")
         check(((light == 0.) | (light == 1.) | (light == 2.)).all() and
               np.all((q[:, (3, 7)] >= 0.) & (q[:, (3, 7)] <= 1.)), "invalid emitter or BRDF weight")
