@@ -251,10 +251,7 @@ impl Village {
     /// The nearest point where he is not in anybody's way.
     fn spot_aside(&self, i: usize, way: &[Vec2], now: &mut Now) -> Option<Vec2> {
         let (at, ..) = self.stand(i, now)?;
-        let others = self.people(now).into_iter();
-        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
-            .map(|(_, at)| at)
-            .collect();
+        let others = self.others(i, now);
         // Nobody is in his own way.
         self.others.take_room(now.floor, false);
         let floor = &*now.floor;
@@ -359,10 +356,7 @@ impl Village {
             return;
         };
         let (walks, stuck) = (course.is_some(), course.map_or(0., Course::stuck));
-        let others = self.people(now).into_iter();
-        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
-            .map(|(_, at)| at)
-            .collect();
+        let others = self.others(i, now);
         let (dt, wait) = (now.dt, self.all[i].wait);
         let Some(gate) = &mut now.gate else {
             return;

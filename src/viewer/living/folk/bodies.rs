@@ -120,10 +120,7 @@ impl Village {
             return Ok(false);
         };
         self.others.take_room(now.floor, false);
-        let others = self.people(now).into_iter();
-        let taken: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
-            .map(|(_, at)| at)
-            .collect();
+        let taken = self.others(i, now);
         let at = room(now.floor, at, &taken);
         if let Some(at) = at {
             self.others.put(n, [at, front], now.floor)?;

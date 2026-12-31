@@ -154,7 +154,7 @@ struct Hit {
 }
 
 /// The same from both sides, or more from one.
-fn sides(side: f32) -> Vec2 {
+pub(super) fn sides(side: f32) -> Vec2 {
     let side = 0.6 * side.clamp(-1., 1.);
     Vec2::new((1. - side).sqrt(), (1. + side).sqrt())
 }

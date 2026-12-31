@@ -3,8 +3,9 @@
 //! he earns goes into it, and what comes back comes on a day and is paid for
 //! (`assets/life/stock.json`).
 use super::{
-    At, Basis, Date, Debt, Kind, Kinds, Lying, Moment, Parish, Place, Plant, Rounds, Sort, Thing,
-    debt::{HE, Terms},
+    At, Basis, Date, Debt, HIM, Kind, Kinds, Lying, Moment, Parish, Place, Plant, Rounds, Sort,
+    Thing,
+    debt::Terms,
     money::Purse,
     things::{heap, one_of},
     wood::FAGGOT,
@@ -933,7 +934,7 @@ impl Parish {
 
     /// What lies in his chest at home.
     pub fn stored(&self) -> &[Thing] {
-        self.chests.get(HE).map_or(&[], |chest| &chest.things)
+        self.chests.get(HIM).map_or(&[], |chest| &chest.things)
     }
 
     /// Armour that was made to fit him belongs to the lord. What nobody has in
@@ -941,7 +942,7 @@ impl Parish {
     pub fn lend(&mut self, kinds: &Kinds, items: &[String]) {
         for kind in kinds.worn_as(items).filter(|it| it.sort == Sort::Armour) {
             if self.things().all(|thing| thing.kind != kind.id) {
-                let chest = self.chests.entry(HE.into()).or_default();
+                let chest = self.chests.entry(HIM.into()).or_default();
                 chest.things.push(Thing {
                     whose: Some(LORDS_MAN.into()),
                     ..Thing::new(&kind.id)
@@ -955,7 +956,7 @@ impl Parish {
         let Some(thing) = self.man.give(at) else {
             return false;
         };
-        let chest = self.chests.entry(HE.into()).or_default();
+        let chest = self.chests.entry(HIM.into()).or_default();
         heap(&mut chest.things, thing);
         true
     }
@@ -963,7 +964,7 @@ impl Parish {
     /// He takes one thing out and puts it into the pack. It still belongs to
     /// whom it belonged to.
     pub fn fetch(&mut self, i: usize) -> bool {
-        let chest = self.chests.get_mut(HE);
+        let chest = self.chests.get_mut(HIM);
         let Some(thing) = chest.and_then(|chest| one_of(&mut chest.things, i)) else {
             return false;
         };

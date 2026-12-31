@@ -769,7 +769,7 @@ impl Living {
         let works = self.systems.labour.haste() * self.systems.wood.haste();
         let works = works * self.systems.toil.haste();
         let haste = works * self.systems.watching.haste(&self.parish);
-        let pace = self.systems.hours.pace(&self.parish) * haste;
+        let pace = PACE * haste;
         let dawn = self.parish.now.next(MORNING);
         let (mut left, mut asleep) = (dt, false);
         self.passed = pace * f64::from(dt);

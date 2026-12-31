@@ -789,10 +789,7 @@ impl Village {
                 || ![course.ahead(0.), there[0]].into_iter().any(seen);
             if hidden {
                 self.others.take_room(now.floor, false);
-                let taken = self.people(now).into_iter();
-                let taken: Vec<Vec2> = (taken.filter(|(who, _)| *who != Some(i)))
-                    .map(|(_, at)| at)
-                    .collect();
+                let taken = self.others(i, now);
                 if self.set_down(i, there, &taken, now, frames)? {
                     course = late;
                 }
@@ -809,6 +806,13 @@ impl Village {
         iter::once((None, now.view.eye.truncate()))
             .chain(bodies)
             .collect()
+    }
+
+    /// Where all of them are but for this one.
+    fn others(&self, i: usize, now: &Now) -> Vec<Vec2> {
+        let all = self.people(now).into_iter();
+        let all = all.filter(|(who, _)| *who != Some(i));
+        all.map(|(_, at)| at).collect()
     }
 
     /// Whom somebody speaks to, and where that one is.
@@ -893,10 +897,7 @@ impl Village {
         }
         let known = now.parish.folk.get(&self.all[i].who);
         let faces = known.map_or(self.all[i].side, |it| it.faces.into());
-        let others = self.people(now).into_iter();
-        let others: Vec<Vec2> = (others.filter(|(who, _)| *who != Some(i)))
-            .map(|(_, at)| at)
-            .collect();
+        let others = self.others(i, now);
         self.set_down(i, [was, faces], &others, now, frames)?;
         if matches!(self.all[i].goes, Goes::Through(_)) {
             manners::let_go(now, None);

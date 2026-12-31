@@ -1,4 +1,5 @@
 //! Who has a body. A cast is a file beside the fitted men that names them.
+use super::HIM;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use std::{
@@ -59,8 +60,8 @@ impl Cast {
             .for_each(|b| b.body = folder.join(&b.body));
         for (i, role) in it.men.iter_mut().enumerate() {
             ensure!(
-                (i == 0) == (role.who == "william"),
-                "william is the first of a cast, and only once"
+                (i == 0) == (role.who == HIM),
+                "{HIM} is the first of a cast, and only once"
             );
             role.body = folder.join(&role.body);
         }
