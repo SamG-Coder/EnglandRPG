@@ -270,6 +270,15 @@ impl System for Law {
 impl Law {
     pub fn settle(&mut self, walks: Vec<Arc<Walk>>) {
         self.escort.settle(walks);
+    /// Nothing of it has happened yet.
+    pub fn anew(&mut self) {
+        self.escort.anew();
+        *self = Self {
+            escort: std::mem::take(&mut self.escort),
+            ..Self::default()
+        };
+    }
+
     }
 
     /// Where he goes with whoever has taken him.

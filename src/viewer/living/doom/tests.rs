@@ -255,7 +255,9 @@ fn whoever_loses_his_head_goes_back_to_the_last_morning() {
     assert!(!living.is_dead() && !living.keeps_him() && living.dark() == 0.);
     assert!(living.parish.judged.is_empty() && living.parish.doom.is_none());
     assert!((living.parish.now.hour() - MORNING).abs() < 0.1);
-    assert!(!it.bout.duel.down() && it.living.systems.doom.thing.is_none());
+    let doom = &it.living.systems.doom;
+    assert!(!it.bout.duel.down() && doom.thing.is_none());
+    assert!(doom.pieces.iter().all(Vec::is_empty), "a cord hangs there");
     // The next one takes its place when he is up, and none on which they have
     // him already.
     it.living.go_on_to(4.99);

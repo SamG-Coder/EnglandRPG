@@ -349,7 +349,10 @@ impl Horses {
         (self.lead, self.ride) = (None, None);
         self.hauls.iter_mut().for_each(Hauler::forget);
         self.droves.iter_mut().for_each(Drover::forget);
-        self.all.iter_mut().for_each(|horse| horse.stands = None);
+        for horse in &mut self.all {
+            (horse.stands, horse.last) = (None, None);
+        }
+        self.wayside = Wayside::default();
     }
 
     /// Those that go with whoever takes him along: before a cart, or on the

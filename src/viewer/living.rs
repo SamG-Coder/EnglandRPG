@@ -1404,7 +1404,8 @@ impl Living {
         (self.before, self.cue, self.passage, self.moved) = Default::default();
         (self.passed, self.dawned, self.wakes) = (0., false, FIRST);
         // Nobody has cried out about any of it.
-        self.systems.law = Default::default();
+        self.systems.law.anew();
+        self.systems.herbs.forget();
         self.systems.horses.forget();
         self.systems.watching.anew();
         self.systems.swim.forget();

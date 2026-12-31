@@ -871,7 +871,8 @@ impl System for Doom {
         }
         self.thing = None;
         let Some(doom) = now.parish.doom.as_ref().filter(|it| !it.over) else {
-            self.scene = None;
+            // Nothing is left of the cord round his hands either.
+            (self.scene, self.pieces) = (None, Default::default());
             let away = now
                 .view
                 .eye

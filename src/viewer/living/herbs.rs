@@ -398,6 +398,12 @@ impl Herbs {
         self.aside
     }
 
+    /// It is another day, and what he has picked since may stand there again.
+    pub fn forget(&mut self) {
+        (self.near, self.from) = (vec![], None);
+        self.bare.clear();
+    }
+
     /// The nearest places, as many as there are models for. Nobody sees those
     /// change that are far away.
     fn looks(&mut self, now: &Now) {
