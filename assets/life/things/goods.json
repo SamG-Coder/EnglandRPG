@@ -9,5 +9,10 @@
   { "id": "ash-box", "name": "Turned bread box", "sort": "goods", "price": [6, 8], "kilograms": 0.65, "basis": "C after the covered bowl, docs/story/work.md" },
   { "id": "leather-pouch", "name": "Leather herb pouch", "sort": "goods", "price": [12, 20], "kilograms": 0.14, "basis": "C after pouches in a later London inventory, docs/story/work.md" },
   { "id": "bit", "name": "Bridle bit", "sort": "goods", "price": [12, 20], "kilograms": 0.35, "basis": "C after a later London inventory, docs/story/work.md" },
-  { "id": "stirrups", "name": "Pair of stirrups", "sort": "goods", "price": [8, 16], "kilograms": 0.7, "basis": "C after a later London inventory, docs/story/work.md" }
+  { "id": "stirrups", "name": "Pair of stirrups", "sort": "goods", "price": [8, 16], "kilograms": 0.7, "basis": "C after a later London inventory, docs/story/work.md" },
+  { "id": "wool", "name": "Fleece", "sort": "goods", "price": [12, 20], "kilograms": 0.65, "lies": "fleece", "basis": "R a fleece of one to one and a half pounds, at four shillings or less the stone of fourteen pounds, docs/history/story-things.md. Hold for the price of 1368" },
+  { "id": "tally", "name": "Half of a tally", "sort": "goods", "price": [0, 0], "kilograms": 0.02, "basis": "E split tallies of hazel, docs/history/story-things.md. Nobody buys one" },
+  { "id": "tally-bundle", "name": "Bundle of tallies", "sort": "goods", "price": [0, 0], "kilograms": 0.5, "basis": "R one for each house that owes rent, docs/history/story-things.md. Nobody buys it" },
+  { "id": "purse", "name": "Leather purse", "sort": "goods", "price": [6, 12], "kilograms": 0.05, "basis": "C half of the pouch of the same list, docs/history/story-things.md" },
+  { "id": "water-bottle", "name": "Leather bottle", "sort": "goods", "price": [12, 20], "kilograms": 0.3, "basis": "E a leather costrel from London, late 14th century, docs/history/story-things.md. C for the price" }
 ]

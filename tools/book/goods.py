@@ -512,6 +512,108 @@ def pouch(d, colour='leather', herbs=True, **_):
     d.hatch([(.34, .34), (.12, .07)], [(.22, .32), (.07, .12)], 7)
 
 
+def fleece(d, **_):
+    """Rolled up and tied in the middle, with its locks lying over each other."""
+    side = [(.0, .69), (.12, .76), (.30, .74), (.43, .60), (.45, .42), (.38, .25), (.22, .17), (.07, .18), (0, .23)]
+    whole = [*side, *mirrored(side)[::-1][1:-1]]
+    d.area('white', whole, .8)
+    d.tint('ochre', whole, .26)
+    for m in (-1, 1):
+        d.line(*[(m*x, y) for x, y in side])
+        for x, y, turn in ((.10, .63, .5), (.20, .66, .2), (.32, .60, -.3), (.13, .50, .9), (.24, .52, .4), (.37, .47, -.2), (.10, .36, 1.1), (.21, .38, .6),
+                           (.33, .35, .1), (.15, .26, .8), (.27, .25, .5)):
+            a = np.linspace(-.6, 2.6, 6)
+            r = .052*(1.-.22*np.linspace(0, 1, 6))
+            curl = [(m*(x+q*np.cos(t+turn)), y+.8*q*np.sin(t+turn)) for t, q in zip(a, r)]
+            d.line(*curl, wide=.8, dark=.75)
+            if d.fine:
+                d.line(*[(px, py-.018) for px, py in curl[1:4]], wide=.55, dark=.5)
+    rope = [(-.028, .70), (-.036, .46), (-.026, .22), (.026, .22), (.036, .46), (.028, .70)]
+    d.shape('ochre', rope, .55)
+    for y in np.arange(.26, .69, .055):
+        d.line((-.030, y), (.030, y+.035), wide=.8)
+    d.line((.02, .245), (.07, .15), (.05, .08), wide=1.1)
+    d.line((-.02, .245), (-.08, .17), (-.10, .10), wide=1.1)
+
+
+def tally_stick(d, foot, head, cuts, half=.034, seed=0):
+    """A flat split stick with cuts along its left edge."""
+    foot, head = np.array(foot, 'f8'), np.array(head, 'f8')
+    way = (head-foot)/np.linalg.norm(head-foot)
+    side = np.array((-way[1], way[0]))
+    long = np.linalg.norm(head-foot)
+    left = [foot+side*half]
+    for at, wide in cuts:
+        left += [foot+way*(at-wide)*long+side*half, foot+way*at*long+side*half*.30, foot+way*(at+wide)*long+side*half]
+    left += [head+side*half]
+    edge = [tuple(p) for p in [*left, head-side*half, foot-side*half]]
+    d.area('ochre', edge, .72, False)
+    d.tint('umber', edge, .14, False)
+    d.line(*edge, edge[0], round_=False)
+    for k in ((-.35, .06, .94), (-.05, .45, .97), (-.7, .10, .60)) if d.fine else ((-.4, .08, .92),):
+        a, b = foot+way*long*k[1]-side*half*-k[0], foot+way*long*k[2]-side*half*-k[0]
+        d.line(tuple(a), tuple(b), wide=.6, dark=.55)
+
+
+def tally(d, **_):
+    """The two halves of one stick, with the cuts for shillings and pence across both."""
+    for y, shift, cut in ((.60, 0., .20), (.36, .0, .0)):
+        at = lambda u, v: (-.45+u*.90+.0*v, y+v+.12*(u-.5))
+        top = [at(0, .075), at(1, .075)]
+        q = [at(0, .075), at(1., .075), at(1., -.075), at(cut, -.075), at(cut, -.01) if cut else at(0, -.075), at(0, -.01) if cut else at(0, .0)]
+        d.shape('ochre', q, 1., False)
+        for u, w in ((.42, .020), (.50, .020), (.58, .020), (.70, .006), (.75, .006), (.80, .006), (.85, .006)):
+            s = 1 if y > .5 else 1
+            if w > .01:
+                d.shape('umber', [at(u-w, s*.075), at(u, s*.012), at(u+w, s*.075)], 1.5, False, body=False, wide=.9)
+            else:
+                d.line(at(u, s*.075), at(u, s*.02), wide=1.3)
+        d.hatch([at(.05, -.05), at(.95, -.05)], [at(.12, -.045), at(1., -.045)], 5, dark=.45)
+    d.ring(-.385, .562, .016, 'umber', 1.4, wide=.8)
+    d.line((-.385, .562), (-.46, .47), (-.42, .40), (-.40, .325), wide=.9)
+
+
+def tally_bundle(d, **_):
+    rng = np.random.default_rng(7)
+    for k, x in enumerate((-.20, .19, -.12, .11, -.03, .04)):
+        cuts = [(float(a), .016) for a in np.cumsum(rng.uniform(.045, .06, 3))+.60]+[(float(a), .007) for a in np.cumsum(rng.uniform(.028, .035, 4))+.10]
+        tally_stick(d, (x*.86, .10+.03*(k % 3)), (x*1.25, .86+.035*(k % 2)), sorted(cuts), .040)
+    for y in (.47, .505):
+        d.line((-.235, y), (-.08, y-.022), (.08, y-.022), (.235, y+.004), wide=1.8)
+    d.line((.03, .465), (.12, .40), (.10, .32), wide=1.2)
+    d.line((.03, .465), (-.05, .39), (-.02, .30), wide=1.2)
+    d.dot(.03, .468, 2.4 if d.fine else 1.8)
+
+
+def purse(d, **_):
+    pouch(d, 'leather', herbs=False)
+    for x, y in ((-.36, .06), (-.24, .025), (.33, .03)):
+        d.shape('grey', [(x+.055*np.cos(a), y+.03+.041*np.sin(a)) for a in np.linspace(0, 2*np.pi, 13)[:-1]], 1.1, wide=.9)
+        d.line((x-.03, y+.03), (x+.03, y+.03), wide=.7)
+
+
+def bottle(d, **_):
+    """A leather bottle with a wooden stopper and its strap."""
+    d.line((-.27, .52), (-.43, .60), (-.44, .30), (-.28, .13), wide=2.4)
+    d.line((.27, .52), (.42, .58), (.44, .30), (.28, .13), wide=2.4)
+    side = [(.075, .84), (.08, .73), (.17, .64), (.27, .52), (.30, .32), (.27, .10), (.20, .05), (0, .035)]
+    whole = [*side, *mirrored(side)[::-1][1:]]
+    cloth(d, 'leather', whole)
+    d.line(*side)
+    d.line(*mirrored(side))
+    d.shape('ochre', [(-.085, .84), (-.085, .92), (-.05, .945), (.05, .945), (.085, .92), (.085, .84)], .65)
+    d.line((-.085, .775), (0, .762), (.085, .775), wide=1.2)
+    d.line((-.085, .75), (0, .738), (.085, .75), wide=1.2)
+    for m in (-1, 1):
+        inner = [(m*.14, .60), (m*.225, .50), (m*.25, .32), (m*.225, .13)]
+        for a, b in zip(inner[:-1], inner[1:]):
+            for t in np.linspace(.1, .9, 5 if d.fine else 3):
+                p = np.array(a)*(1-t)+np.array(b)*t
+                d.line((p[0], p[1]-.012), (p[0], p[1]+.012), wide=.8)
+        d.shape('umber', [(m*.27, .50), (m*.32, .50), (m*.32, .42), (m*.285, .42)], .8, False, wide=.8, body=False)
+    d.hatch([(.22, .44), (.20, .10)], [(.08, .42), (.08, .09)], 8)
+
+
 def bit(d, **_):
     """Two bars that meet in the middle, a ring at each side, and a cheek of leather."""
     for m in (-1, 1):
@@ -891,7 +993,8 @@ PICTURES = {
     'torch': torch, 'stump': stump, 'lantern': lantern,
     'loaf': loaf, 'white-loaf': of(loaf, white=True), 'cheese': cheese, 'ale-cup': ale_cup, 'bacon': bacon, 'salt-beef': salt_beef,
     'whetstone': whetstone, 'sickle': sickle, 'hatchet': hatchet, 'tallow-candle': candle, 'clay-pot': clay_pot, 'clay-jar': of(clay_pot, big=True),
-    'ash-bowl': bowl, 'ash-box': box, 'leather-pouch': pouch, 'bit': bit, 'stirrups': stirrups, 'faggot': faggot,
+    'ash-bowl': bowl, 'ash-box': box, 'leather-pouch': pouch, 'bit': bit, 'stirrups': stirrups, 'wool': fleece, 'tally': tally,
+    'tally-bundle': tally_bundle, 'purse': purse, 'water-bottle': bottle, 'faggot': faggot,
     'castile': castile, 'durham': durham, 'forfeit': forfeit, 'long': long_sword, 'scabbard': scabbard,
     'yarrow': herb(flat_heads), 'yarrow-dry': herb(flat_heads, True), 'strange-yarrow': herb(flat_heads, False, True), 'strange-yarrow-dry': herb(flat_heads, True, True),
     'waybread': lambda d: rosette(d, False), 'waybread-dry': lambda d: rosette(d, True),
