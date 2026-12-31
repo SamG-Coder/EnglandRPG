@@ -228,14 +228,14 @@ class Sheaf:
         return -.10*low/np.maximum(z(.10)-low, .02)
 
 
-def stalks(b, mesh, rng, k, crop, deep, high, seen=True, sides=3, stout=1.):
+def stalks(b, mesh, rng, k, crop, deep, high, seen=True, sides=3, stout=1., knots=True):
     """k stalks on the outside of a sheaf or within it, from the cut end to where the ear
     begins. Returns their ends, the way they go there, and the way outwards."""
     # Where a stalk has its knot one sees it, and above it the foot of a leaf is wrapped round it.
     knot = np.where(rng.random(k) < .5, rng.uniform(.12, .40, k), rng.uniform(.60, .84, k))[:, None]
-    base = np.array([0., .20, .43, .57, .76, 1.]) if seen else np.array([0., .45, .70, 1.])
+    base = np.array([0., .20, .43, .57, .76, 1.] if seen and knots else [0., .24, .50, .74, 1.] if seen else [0., .45, .70, 1.])
     t = np.repeat(base[None], k, 0)
-    if seen:
+    if seen and knots:
         t = np.sort(np.concatenate([t, knot-.0045, knot, knot+.0045], 1), 1)
     share = t
     a, d = rng.uniform(0., TAU, (k, 1)), deep[0]+(deep[1]-deep[0])*rng.random((k, 1))
@@ -256,7 +256,7 @@ def stalks(b, mesh, rng, k, crop, deep, high, seen=True, sides=3, stout=1.):
     wrap = (share > knot)*(share < knot+rng.uniform(.06, .20, (k, 1)))*(rng.random((k, 1)) < .7)
     rgb = rgb+(rgb*[.86, .95, 1.22]*1.05-rgb)*wrap[..., None]
     r = stout*rng.uniform(.00170, .00255, (k, 1))*np.interp(share, [0., .6, 1.], [1.06, .96, .66])*(1.+.22*wrap)
-    if seen:
+    if seen and knots:
         on = abs(share-knot) < 1e-9
         rgb[on], r = KNOT*rng.uniform(.8, 1.8, (int(on.sum()), 1)), np.where(on, r*1.32, r)
     tubes(mesh, p, r, rgb, sides, end=0 if seen else None)
@@ -280,15 +280,15 @@ def headed(mesh, rng, crop, p, d, out, rgb, fine=True, big=1.):
     ears(mesh, rng, q[:, -1], way, rgb*rng.uniform(.88, 1.08, (k, 1)), long*big, **ears_)
 
 
-def core(b, mesh, rng, crop, low=.022, high=.90, deep=.86, columns=112):
+def core(b, mesh, rng, crop, low=.022, high=.90, deep=.86, columns=112, shut=.70):
     """What lies within, where one looks between the stalks: pressed straw in the dark."""
     t = np.array([low, .10, .22, .36, .46, .54, .66, high-.12, high-.04, high])
     a = np.arange(columns)*TAU/columns
-    rib = np.where(np.arange(columns) % 2, 1., .955)*(1.+rng.normal(0., .012, columns))
-    d = deep*rib[None]*np.interp(t, [low, .70, .80, high], [1., 1., .93, .70])[:, None]
+    rib = np.where(np.arange(columns) % 2, 1., .950)*(1.+rng.normal(0., .012, columns))
+    d = deep*rib[None]*np.interp(t, [low, .62, min(high-.05, .80), high], [1., 1., .5*(.93+shut), shut])[:, None]
     t = np.maximum(t[:, None], b.foot(a, d[0])[None]+low+.004*np.arange(len(t))[:, None])
     p, out = b.at(t, np.repeat(a[None], len(t), 0), d)
-    own = tones(rng, columns, PALE if crop == 'barley' else STRAW, .3)*.34
+    own = tones(rng, columns, PALE if crop == 'barley' else STRAW, .3)*.34*np.where(np.arange(columns) % 2, 1.30, .62)[:, None]
     i, j = (v.ravel() for v in np.meshgrid(np.arange(len(t)-1), np.arange(columns), indexing='ij'))
     k, u = i*columns+j, i*columns+(j+1) % columns
     f = np.concatenate([np.stack([k, u, u+columns], 1), np.stack([k, u+columns, k+columns], 1)])
@@ -390,16 +390,16 @@ def sheaf(rng, crop='wheat', lean=.16, stems=430, within=90, butts=1500, dry=46)
         line = draped(long) if lean == 'over' else flat(long) if lean == 'lies' else upright(lean, long)
     stands = not isinstance(lean, str)
     b = Sheaf(rng, line, long, rng.uniform(.96, 1.06)*(1.10 if lean == 'held' else 1.), stands, .60 if lean == 'lies' else 1.)
-    core(b, mesh, rng, crop, high=.90 if stems > 400 else .80, columns=112 if stems > 400 else 64)
-    stout = 1. if stems > 250 else 1.22
-    p, d, out = stalks(b, mesh, rng, stems, crop, (.85, 1.03), .965, stout=stout)
+    core(b, mesh, rng, crop, high=.80 if lean == 'lies' else .90, columns=112 if stems > 400 else 84, shut=.15 if lean == 'held' else .70, deep=.92 if lean == 'held' else .86)
+    light = lean == 'held'
+    p, d, out = stalks(b, mesh, rng, stems, crop, (.85, 1.03), .965, stout=1.2 if light else 1., knots=not light)
     # The ears that one sees are on these stalks, and others fill the space between them.
-    k = int(.32*stems)
+    k = int((.27 if light else .32)*stems)
     own = HUSK if crop != 'barley' else PALE
-    headed(mesh, rng, crop, p[:k], d[:k], out[:k], tones(rng, k, own, .10))
+    headed(mesh, rng, crop, p[:k], d[:k], out[:k], tones(rng, k, own, .10), not light)
     p, d, out = stalks(b, mesh, rng, within, crop, (.10, .80), .985, seen=False)
     headed(mesh, rng, crop, p, unit(d+.10*out), out, tones(rng, within, own, .10)*.9, fine=False)
-    bound(b, mesh, rng, crop, n=44 if stems > 250 else 30)
+    bound(b, mesh, rng, crop, n=30 if light else 44)
     loose(b, mesh, rng, crop, dry, dry//3)
     if not stands:
         # one looks at its cut end
@@ -460,7 +460,7 @@ def lain(k):
 def held():
     """The one that somebody carries, with fewer and thicker stalks."""
     from wares import righted
-    return righted(sheaf(dice(6), 'wheat', 'held', 165, 18, 130, 14))
+    return righted(sheaf(dice(6), 'wheat', 'held', 315, 40, 105, 14))
 
 
 def stook(rng, crop):
