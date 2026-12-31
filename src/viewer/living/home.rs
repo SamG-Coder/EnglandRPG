@@ -6,7 +6,7 @@ use crate::{
     parish::{Thing, chest, table},
 };
 use legend::kept;
-use pack::{heap, kilograms, note, place, them};
+use pack::{heap, kilograms, note, picture, place, them};
 
 /// How near to the chest he has to be, in metres.
 const REACH: f32 = 1.3;
@@ -63,6 +63,8 @@ impl Living {
                     wait.unwrap_or_else(|| kept(does)),
                     "",
                 ],
+                picture: picture(thing, kind),
+                ..PackRow::default()
             })
         };
         if shelf == Shelf::Inside {

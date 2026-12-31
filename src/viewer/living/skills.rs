@@ -2,7 +2,7 @@
 //! (`parish::skill`).
 use super::*;
 use crate::{
-    menu::{PACK_ROWS, PackRow, PackView, Shelf},
+    menu::{PACK_ROWS, PackRow, PackView, Picture, Shelf},
     parish::{About, Skill, wood},
 };
 use legend::kept;
@@ -40,6 +40,9 @@ impl Living {
                     Skill::Wood => [&it.does, kept(strokes(&self.parish)), &it.grows],
                     _ => [&it.does, &it.grows, ""],
                 },
+                level: level(it.id) as u8,
+                picture: Picture::named(&format!("{:?}", it.id).to_lowercase()),
+                ..PackRow::default()
             })
             .collect()
     }
@@ -103,6 +106,10 @@ mod tests {
         assert_eq!(does, "A rod takes you three or four strokes.");
         it.parish.practise(Skill::Wood, 2000.);
         assert_ne!(row(page(&it, 0)).0.notes[1], does);
+        // There is a cut on the stick for every level that he can reach.
+        it.parish.practise(Skill::Wood, 1e6);
+        let most = crate::menu::book::LEVELS;
+        assert_eq!(usize::from(row(page(&it, 0)).0.level), most);
         // No other shelf has such lines.
         let clothes = it.stock(PackView::START, None);
         assert!(clothes.ways.iter().all(Option::is_none));

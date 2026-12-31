@@ -4,7 +4,7 @@
 //! `parish::calling`.
 use super::*;
 use crate::{
-    menu::PackRow,
+    menu::{PackRow, Picture},
     parish::{Calling, Moment, Never, PEOPLE, Task, Wage, money::written},
 };
 use legend::kept;
@@ -90,6 +90,9 @@ impl Living {
                     place: if done >= task.times { "done" } else { "" },
                     amount: kept(format!("{done} of {}", task.times)),
                     notes: [&task.how, "", ""],
+                    picture: Picture::named(&task.id),
+                    done: done >= task.times,
+                    ..PackRow::default()
                 }
             }
         };
@@ -141,6 +144,9 @@ impl Living {
                 kept(first),
                 kept(second),
             ],
+            picture: Picture::named(&calling.id),
+            coins: Some(pay),
+            ..PackRow::default()
         }
     }
 

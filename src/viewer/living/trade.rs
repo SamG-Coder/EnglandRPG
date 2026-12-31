@@ -3,7 +3,7 @@
 //! The page shows his price before anything changes hands.
 use super::*;
 use crate::{
-    menu::{PackRow, Shelf},
+    menu::{PackRow, Picture, Shelf},
     parish::{
         At, Calling, DOUGH, Horse, House, Job, Kind, Line, Moment, No, REAPERS, Shut, Visit, Wage,
         Why, money::written, traders, words::Words,
@@ -369,11 +369,14 @@ fn row<T>(it: &Line<T>, both: Both, buys: bool, place: &'static str) -> PackRow 
         place,
         amount: kept(price),
         notes: [state, why.unwrap_or_default(), does].map(kept),
+        picture: pack::picture(it.thing, kind),
+        coins: it.price,
+        ..PackRow::default()
     }
 }
 
 impl Living {
-    /// The rows of somebody's page, and his name in capitals.
+    /// The rows of somebody's page, and his name.
     pub(super) fn deals(&self, shelf: Shelf) -> (&'static str, Vec<PackRow>) {
         let Self { parish, kinds, .. } = self;
         let Some(With { visit, .. }) = &self.systems.trade.with else {
@@ -407,7 +410,7 @@ impl Living {
                     .collect()
             }
         };
-        (kept(who.name.to_uppercase()), rows)
+        (who.name.as_str(), rows)
     }
 
     /// The work of a day in this house, and the trade that one learns there.
@@ -443,6 +446,9 @@ impl Living {
                 second,
             ]
             .map(kept),
+            picture: Picture::named(&job.id),
+            coins: Some(self.parish.pay_for(job)),
+            ..PackRow::default()
         }
     }
 
@@ -474,6 +480,9 @@ impl Living {
             place: place(it.at, &self.parish.man),
             amount: kept(it.price.map(written).unwrap_or_default()),
             notes: [state(it.thing, it.kind).into(), time, does].map(kept),
+            picture: pack::picture(it.thing, it.kind),
+            coins: it.price,
+            ..PackRow::default()
         }
     }
 
@@ -571,7 +580,7 @@ impl Living {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::{
         menu::width,
@@ -590,17 +599,20 @@ mod tests {
         let (year, month) = (1368, 9);
         it.parish.now = Moment::at(Date { year, month, day }, hour);
         it.parish.man.sword = None;
-        let house = traders().find(|house| house.who == who).unwrap();
-        it.systems.trade.with = Some(With {
-            frame: 1,
-            visit: Visit::new(house),
-        });
+        visits(&mut it, who);
         it
+    }
+
+    /// He stands before somebody who trades.
+    pub fn visits(it: &mut Living, who: &str) {
+        let house = traders().find(|house| house.who == who).unwrap();
+        let visit = Visit::new(house);
+        it.systems.trade.with = Some(With { frame: 1, visit });
     }
 
     fn find(it: &Living, shelf: Shelf, name: &str) -> (usize, PackRow) {
         let (who, rows) = it.deals(shelf);
-        assert_eq!(who, "NICHOLAS SMYTH");
+        assert_eq!(who, "Nicholas Smyth");
         let row = rows.iter().position(|row| row.name == name);
         let row = row.unwrap_or_else(|| panic!("no {name}"));
         (row, rows[row])
@@ -694,7 +706,7 @@ mod tests {
         let house = it.systems.trade.sellers[1].house;
         let visit = Visit::new(house);
         it.systems.trade.with = Some(With { frame: 2, visit });
-        assert_eq!(it.deals(Shelf::Buy), ("RICHARD DOBSON", vec![]));
+        assert_eq!(it.deals(Shelf::Buy), ("Richard Dobson", vec![]));
         let date = |day| Date {
             year: 1368,
             month: 9,
@@ -860,7 +872,7 @@ mod tests {
     fn the_carter_says_how_he_came_by_the_long_sword() {
         let page = |day: i64| {
             let (who, rows) = before("john-carter", day, 9.).deals(Shelf::Buy);
-            assert_eq!(who, "JOHN CARTER");
+            assert_eq!(who, "John Carter");
             rows.into_iter().find(|row| row.name == "The long sword")
         };
         assert!(page(12).is_none());
