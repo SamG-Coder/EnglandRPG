@@ -19,7 +19,7 @@ In the [living village](../../production/systems.md) the player can thresh in th
 | Curry comb | Blade 143 mm wide | 4,952 | 1 |
 | [Armful of hay](../../../tools/blender/hay.py) | About 0.71 × 0.43 × 0.39 m without the loose ends | 24,696 | 3 |
 | Wisp of straw | 0.22 m long, 75 mm thick | 18,136 | 1 |
-| [Sack of corn](../../../tools/blender/sack.py) | 0.86 m high, 0.42 m thick | 25,144 | 3 |
+| [Sack of corn](../../../tools/blender/sack.py), four kinds | 0.69 to 0.89 m high, 0.41 to 0.50 m thick | 25,144 each | 4 of each |
 
 Whatever is held has its length along Z. The heading of each script says where the origin lies and which way teeth and tines look. A sheaf that lies on the floor has its axis 0.19 m above it, one in a second layer 0.50 m. For a bundle of straw it is 0.17 m.
 

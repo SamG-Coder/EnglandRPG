@@ -1,6 +1,6 @@
 # Harvest, ricks and household tools
 
-[Evidence key and period](setting.md) · [Land, lanes and buildings](place.md) · [Trades, hire and horses](trades.md) · [Sheaves, a flail and the tools of a stable](../engineering/holding/farm-tools.md)
+[Evidence key and period](setting.md) · [Land, lanes and buildings](place.md) · [Trades, hire and horses](trades.md) · [What the story needs](story-things.md) · [Sheaves, a flail and the tools of a stable](../engineering/holding/farm-tools.md)
 
 What the sheaves, the standing corn, the rick on the green and the tools in people's hands rest on. **E** is evidence, **R** a reconstruction from it, **C** our own invention. The numbers in brackets name the sources at the end, read on 31 December 2026.
 
