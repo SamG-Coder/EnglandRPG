@@ -80,12 +80,14 @@ impl Sparks {
         (x ^ x >> 16) as f32 / u32::MAX as f32
     }
 
-    fn toss(&mut self, from: Vec3, speed: Vec3, wild: f32) {
+    /// Says whether there was room for one more.
+    fn toss(&mut self, from: Vec3, speed: Vec3, wild: f32) -> bool {
         let [a, b, c, d, e, f] = std::array::from_fn(|_| self.draw());
         let (sin, cos) = (std::f32::consts::TAU * a).sin_cos();
         let out = Vec3::new(cos, sin, 0.) * b.sqrt();
         let up = RISE[0] + (RISE[1] - RISE[0]) * c;
-        if self.all.len() < MOST {
+        let room = self.all.len() < MOST;
+        if room {
             self.all.push(Crumb {
                 from: from + 0.025 * out,
                 speed: speed + wild * (out * 2.6 + Vec3::Z * 2.2 * d),
@@ -96,6 +98,7 @@ impl Sparks {
                 scale: false,
             });
         }
+        room
     }
 
     /// Sparks leave a flame that burns this well, whose root went from one
@@ -122,8 +125,9 @@ impl Sparks {
             // It left somewhere on the way, not only where the picture is.
             let ago = self.draw();
             let height = 0.02 + 0.13 * self.draw();
-            self.toss(root.lerp(was, ago) + Vec3::Z * height, speed, 0.);
-            if let Some(last) = self.all.last_mut() {
+            if self.toss(root.lerp(was, ago) + Vec3::Z * height, speed, 0.)
+                && let Some(last) = self.all.last_mut()
+            {
                 last.age = ago * dt;
             }
         }

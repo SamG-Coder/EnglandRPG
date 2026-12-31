@@ -134,6 +134,9 @@ impl Village {
             return Ok(());
         };
         let (stuck, left) = (course.stuck(), course.left());
+        if self.all[i].way.is_none() && now.gate.is_none() && stuck < STANDS {
+            return Ok(());
+        }
         let ahead: Vec<Vec2> = (0..=12).map(|k| course.ahead(0.25 * k as f32)).collect();
         // Another way has been found.
         let place = self.by_way_of(i, self.all[i].aim(), at);
