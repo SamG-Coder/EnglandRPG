@@ -142,7 +142,7 @@ impl Bar {
     fn gap(&self, p: Vec3) -> (f32, Vec3) {
         let [a, b] = self.ends;
         let along = b - a;
-        let t = (p - a).dot(along) / along.length_squared();
+        let t = (p - a).dot(along) / along.length_squared().max(1e-12);
         let out = p - a - along * t.clamp(0., 1.);
         (out.length() - self.thick, out.normalize_or(Vec3::Z))
     }

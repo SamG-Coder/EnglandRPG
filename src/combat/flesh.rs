@@ -941,10 +941,12 @@ impl Wood {
     /// Its top as rows of round timber, and one more row for its side.
     fn bars(&self) -> Vec<loose::Bar> {
         const THICK: f32 = 0.045;
+        // A row on the very edge would have no length.
+        const ROWS: [f32; 4] = [0., 0.33, 0.67, 0.93];
         let across = self.ahead.perp();
         let reach = self.half - THICK;
         let row = |k: i32, down: f32| {
-            let y = reach * k as f32 / 3.;
+            let y = reach * ROWS[k.unsigned_abs() as usize] * k.signum() as f32;
             let x = (reach * reach - y * y).max(0.).sqrt();
             let middle = self.at + (self.ahead * y).extend(self.high - THICK - down);
             let side = (across * x).extend(0.);
@@ -1080,5 +1082,29 @@ mod tests {
             kept,
             [(CHEST, 1.), (arm, 1.), (forearm + 1, 1.), (CHEST, 2.)]
         );
+    }
+
+    #[test]
+    fn the_block_is_solid_up_to_its_rim() {
+        let wood = Wood {
+            at: Vec3::new(3., 1., 0.2),
+            ahead: glam::Vec2::Y,
+            half: 0.23,
+            high: 0.5,
+            hollow: [0.; 3],
+        };
+        let bars = wood.bars();
+        assert_eq!(bars.len(), 9);
+        let mut far = 0f32;
+        for bar in &bars {
+            let [a, b] = bar.ends;
+            assert!(a.distance(b) > 0.1, "a row without a length");
+            for end in bar.ends {
+                let out = (end - wood.at).truncate().length() + bar.thick;
+                far = far.max(out);
+                assert!(out <= wood.half + 1e-4, "{out} m from the middle");
+            }
+        }
+        assert!(far > wood.half - 1e-3);
     }
 }
