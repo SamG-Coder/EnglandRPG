@@ -1732,8 +1732,9 @@ impl Renderer {
         } else if display {
             rain::expose(&self.q, p, &frame, &f.encoded);
         }
-        if let Some(sr) = self.dlss.as_ref().filter(|_| display) {
-            let soft = frame.lens.y > 0. && frame.lens.w == 0.;
+        let sr = self.dlss.as_ref().filter(|_| display);
+        let soft = sr.is_some() && frame.lens.y > 0. && frame.lens.w == 0.;
+        if let Some(sr) = sr {
             sr.display(&self.q, descriptor, soft);
             self.q.stamp();
             self.q.probe("display");
@@ -1800,7 +1801,8 @@ impl Renderer {
         self.place.old_wind = self.place.loaded.wind;
         self.place.loaded.clone_from(&self.place.pose);
         self.place.loaded.camera = self.camera;
-        self.samples += spp;
+        // A soft picture lies where the light of a still one adds up.
+        self.samples = if soft { 0 } else { self.samples + spp };
         Ok(times)
     }
 
