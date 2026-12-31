@@ -1147,7 +1147,8 @@ impl Living {
             && let Some(id) = self.parish.story.begins.take()
             && let Some(next) = self.parish.begins_again(&self.kinds, &id)
         {
-            self.ways.goes_on_at(&id, next);
+            let ends = self.cue.take().map_or("", |(line, _)| line);
+            self.ways.goes_on_at(&id, ends, next);
         }
         if self.passage.is_none() && self.cue.is_none() {
             self.cue = self.trouble.take().map(|line| (line, SAID));

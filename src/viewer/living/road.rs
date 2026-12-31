@@ -38,8 +38,10 @@ pub(super) struct Trip {
     /// The state with which he wakes up.
     wakes: Option<Box<Parish>>,
     age: f32,
-    /// So many seconds more he has something to read.
+    /// So many seconds more he has something to read, and what he reads first
+    /// of it for how long.
     reads: f32,
+    first: (&'static str, f32),
     line: &'static str,
     /// Everything has been found that the other place needs, and what he
     /// leaves is saved.
@@ -87,8 +89,14 @@ impl Ways {
 
     pub fn line(&self) -> Option<(&'static str, f32)> {
         let trip = self.trip.as_ref().filter(|it| !it.line.is_empty())?;
-        let alpha = ((trip.age - FADE) / 0.3).clamp(0., 1.);
-        (alpha > 0.).then_some((trip.line, alpha))
+        let (first, lasts) = trip.first;
+        let age = trip.age - FADE;
+        let (line, alpha) = if age < lasts {
+            (first, (age / 0.3).min((lasts - age) / 0.3))
+        } else {
+            (trip.line, (age - lasts) / 0.3)
+        };
+        (alpha > 0.).then_some((line, alpha.min(1.)))
     }
 
     /// The state with which he wakes up in another place.
@@ -146,12 +154,15 @@ impl Ways {
         });
     }
 
-    /// The same at another beginning, and first he reads what lies between.
-    pub fn goes_on_at(&mut self, id: &str, parish: Parish) {
+    /// The same at another beginning. He reads how this one ends before, and
+    /// then what lies between.
+    pub fn goes_on_at(&mut self, id: &str, ends: &'static str, parish: Parish) {
         self.wake(parish);
         let line = parish::between(id);
         if let Some(trip) = self.trip.as_mut().filter(|_| !line.is_empty()) {
-            (trip.line, trip.age, trip.reads) = (line, 0., LATER);
+            let long = if ends.is_empty() { 0. } else { lasts(ends) };
+            (trip.line, trip.age) = (line, 0.);
+            (trip.first, trip.reads) = ((ends, long), long + LATER);
         }
     }
 }
