@@ -236,6 +236,20 @@ fn whoever_falls_asleep_on_the_pass_wakes_up_behind_her_at_the_hut() {
 }
 
 #[test]
+fn he_is_with_her_wherever_the_clock_has_them() {
+    let mut it = beside(Place::Tay, 8.);
+    assert!(it.press(K::KeyX));
+    it.run(60., 40.);
+    it.living.rides_on(200.).unwrap();
+    it.run(60., 5.);
+    let saddle = pony(&it, HIS).point("seat").unwrap().truncate();
+    assert!(saddle.distance(it.at(0)) < 0.5);
+    assert!(it.living.parish.sits_with("mounth"));
+    assert!(it.living.parish.haul("mounth").unwrap().gone > 201.);
+    follows(&it);
+}
+
+#[test]
 fn nobody_takes_her_ponies_who_has_not_paid() {
     let mut it = beside(Place::Tay, 8.);
     let offers = |it: &Stage| it.living.hint().to_owned();

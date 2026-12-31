@@ -876,7 +876,10 @@ impl Horses {
         }
         let place = [horse.at(), ahead(horse.strider.bearing())];
         now.parish.leaves(horse.own, place, None, true);
-        now.parish.stood = Some([now.view.eye, now.view.forward].map(Into::into));
+        if ride.eye.is_some() {
+            // Until then his eyes are not where she has him.
+            now.parish.stood = Some([now.view.eye, now.view.forward].map(Into::into));
+        }
         if !ride.told && ride.from.truncate().distance(horse.at()) > TAKEN {
             ride.told = true;
             now.parish.leads_off(horse.own, ride.from);
