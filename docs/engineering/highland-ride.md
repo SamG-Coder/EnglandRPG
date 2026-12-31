@@ -105,7 +105,7 @@ The cast of a leg needs the player, a second man who can fight, the guide, and e
 
 ## How it is tested
 
-The tests in [`carrier/tests.rs`](../../src/viewer/living/horses/carrier/tests.rs) ride without a picture: at 30, 60 and 144 pictures a second both of them sit side by side and arrive at the same place, whoever gets down can climb up again, everything that is shown keeps its shape, nobody is kept by an event, and the ponies come through the stones of the pass on both ways. The tests in [`board/tests.rs`](../../src/people/board/tests.rs) hold knees and wrists to what is comfortable.
+No unit test rides along. Whether a ride is right is looked at in the game, with a list of steps and pictures.
 
 In a review list `{"arrives": "border"}` waits until the journey has come to that place.
 
