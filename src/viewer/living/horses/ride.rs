@@ -475,12 +475,15 @@ impl Horses {
             // Her head stays where it is, wherever he looks meanwhile.
             (reins.way, reins.front, reins.limit) = (None, Vec2::ZERO, Some(0.));
         }
+        let mut carried = None;
         for haul in &mut self.hauls {
             let going = (dt, reins.limit, eye);
-            let carried = haul.carries(parish, going, &mut self.all, &self.folk, floor);
-            if carried.is_some() {
-                return carried;
-            }
+            // The others go on too while one of them has him.
+            let own = haul.carries(parish, going, &mut self.all, &self.folk, floor);
+            carried = carried.or(own);
+        }
+        if carried.is_some() {
+            return carried;
         }
         if let Some(ponies) = &mut self.ponies {
             ponies.agrees(parish, &mut self.all, floor);
@@ -827,12 +830,12 @@ impl Horses {
         };
         let horse = &mut self.all[ride.who];
         horse.stands = None;
-        now.parish.mounted = Some(horse.own.id.clone());
-        now.parish.rope = Some(horse.own.id.clone());
-        self.reins()
         // Whoever saves it in this moment finds out where she is too.
         let place = [horse.at(), ahead(horse.strider.bearing())];
         now.parish.leaves(horse.own, place, None, true);
+        now.parish.mounted = Some(horse.own.id.clone());
+        now.parish.rope = Some(horse.own.id.clone());
+        self.reins()
     }
 
     /// The reins are in his hands, or lie on her neck.
