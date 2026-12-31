@@ -99,20 +99,10 @@ fn addressed(address: u64, more: [u32; 2]) -> UVec4 {
 
 fn read_field<T: Pod>(g: &Arc<Gpu>, q: &mut Queue, field: &Buffer) -> Result<Vec<T>> {
     let dest = Buffer::new(g, field.size, Usage::TRANSFER_DST, true)?;
-    let cmd = q.begin()?;
-    q.barrier(
-        Stage::COMPUTE_SHADER,
-        Stage::TRANSFER,
-        Access::SHADER_WRITE,
-        Access::TRANSFER_READ,
-    );
-    field.copy_to(cmd, &dest);
-    q.barrier(
-        Stage::TRANSFER,
-        Stage::HOST,
-        Access::TRANSFER_WRITE,
-        Access::HOST_READ,
-    );
+    q.begin()?;
+    q.bring_back(|cmd| {
+        field.copy_to(cmd, &dest);
+    });
     q.stamp();
     q.finish(None)?;
     dest.read()
@@ -1895,26 +1885,14 @@ impl Renderer {
             );
         }
         p.run(cmd, Pass::Counters, [x, y, 1]);
-        self.q.barrier(
-            compute,
-            Stage::TRANSFER,
-            Access::SHADER_WRITE,
-            Access::TRANSFER_READ,
-        );
-        unsafe {
+        self.q.bring_back(|cmd| unsafe {
             d.cmd_copy_buffer(
                 cmd,
                 f.encoded.raw,
                 staging.raw,
                 &[vk::BufferCopy::default().size(staging.size)],
             )
-        };
-        self.q.barrier(
-            Stage::TRANSFER,
-            Stage::HOST,
-            Access::TRANSFER_WRITE,
-            Access::HOST_READ,
-        );
+        });
         self.q.finish(None)?;
         let mut counts = [0_u64; 4];
         for tile in staging.read::<[u32; 4]>()? {
@@ -1934,22 +1912,10 @@ impl Renderer {
         let (places, runs) = self.place.world.corners(of).context("nobody is here")?;
         let size = runs.iter().map(|run| run.size).sum();
         let read = Buffer::new(&self.g, size, Usage::TRANSFER_DST, true)?;
-        let cmd = self.q.begin()?;
-        self.q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::TRANSFER,
-            Access::SHADER_WRITE,
-            Access::TRANSFER_READ,
-        );
-        unsafe {
+        self.q.begin()?;
+        self.q.bring_back(|cmd| unsafe {
             (self.g.dev).cmd_copy_buffer(cmd, places.raw, read.raw, &runs);
-        }
-        self.q.barrier(
-            Stage::TRANSFER,
-            Stage::HOST,
-            Access::TRANSFER_WRITE,
-            Access::HOST_READ,
-        );
+        });
         self.q.finish(None)?;
         let all = read.read::<Vec4>()?;
         Ok(all.into_iter().map(Vec4::truncate).collect())
@@ -2004,22 +1970,12 @@ impl Renderer {
             )
         };
         let (image, hits, guide) = (read()?, read()?, read()?);
-        let cmd = self.q.begin()?;
-        self.q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::TRANSFER,
-            Access::SHADER_WRITE,
-            Access::TRANSFER_READ,
-        );
-        own.image.copy_to(cmd, &image);
-        f.hits.copy_to(cmd, &hits);
-        f.guide.copy_to(cmd, &guide);
-        self.q.barrier(
-            Stage::TRANSFER,
-            Stage::HOST,
-            Access::TRANSFER_WRITE,
-            Access::HOST_READ,
-        );
+        self.q.begin()?;
+        self.q.bring_back(|cmd| {
+            own.image.copy_to(cmd, &image);
+            f.hits.copy_to(cmd, &hits);
+            f.guide.copy_to(cmd, &guide);
+        });
         self.q.finish(None)?;
         let frame = image.read::<f32>()?;
         ensure!(
@@ -2104,22 +2060,12 @@ impl Renderer {
         let rgb = readback(16)?;
         let rays = readback(16)?;
         let png = Buffer::new(&self.g, f.encoded.size, Usage::TRANSFER_DST, true)?;
-        let cmd = self.q.begin()?;
-        self.q.barrier(
-            Stage::COMPUTE_SHADER,
-            Stage::TRANSFER,
-            Access::SHADER_WRITE,
-            Access::TRANSFER_READ,
-        );
-        f.mean.copy_to(cmd, &rgb);
-        f.rays.copy_to(cmd, &rays);
-        f.encoded.copy_to(cmd, &png);
-        self.q.barrier(
-            Stage::TRANSFER,
-            Stage::HOST,
-            Access::TRANSFER_WRITE,
-            Access::HOST_READ,
-        );
+        self.q.begin()?;
+        self.q.bring_back(|cmd| {
+            f.mean.copy_to(cmd, &rgb);
+            f.rays.copy_to(cmd, &rays);
+            f.encoded.copy_to(cmd, &png);
+        });
         self.q.stamp();
         let ms = self.q.finish(None)?[0];
         let mut counts = [0u64; 4];

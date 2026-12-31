@@ -654,6 +654,96 @@ pub struct World {
     pub updates: [u32; 2],
 }
 
+/// What the shaders look up behind the maps themselves.
+struct Tables {
+    words: Vec<u32>,
+    prefix_offsets: Vec<u32>,
+    prefix_bytes: usize,
+    /// Where the smaller copies of the ground begin, 0 without them and below
+    /// it if the ground is an image.
+    ground_source: f32,
+    ground_bytes: usize,
+    smaller: surface_table::Smaller,
+}
+
+impl Tables {
+    fn new(s: &Source, options: &UploadOptions) -> Result<Self> {
+        let map_bias = options.map_bias;
+        let (prefix_offsets, mut words) = mask::prefixes(s, options.coverage)?;
+        let prefix_bytes = size_of_val(words.as_slice());
+        let ground_source = if map_bias != 0 {
+            ensure!(
+                options.filtered_maps
+                    && map_bias.is_multiple_of(16)
+                    && (map_bias as usize) < s.maps.len(),
+                "invalid ground image prefix"
+            );
+            -1.
+        } else if options.filtered_maps
+            && s.paired_ground()
+            && crate::scene::ground_mips::fits(s.maps.len(), words.len())
+        {
+            let at = crate::scene::ground_mips::append(&s.maps, 0, &mut words)?;
+            crate::scene::map_address(at)?
+        } else {
+            0.
+        };
+        let ground_bytes = size_of_val(words.as_slice()) - prefix_bytes;
+        let smaller = if options.filtered_maps {
+            let made = surface_table::append(s, &mut words, map_bias as usize)?;
+            crate::load_mark("filtered surface maps");
+            made
+        } else {
+            surface_table::Smaller::default()
+        };
+        Ok(Self {
+            words,
+            prefix_offsets,
+            prefix_bytes,
+            ground_source,
+            ground_bytes,
+            smaller,
+        })
+    }
+}
+
+/// Which rays meet a part where it stands.
+fn seen(part: &Part, outdoors: bool) -> u32 {
+    match part.kind {
+        // Outdoor metadata retains a reference area and orientation. Its two
+        // triangles must not occlude the directional sky.
+        Kind::Emitter if outdoors => 0,
+        Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Object | Kind::Droplet => LOOSE,
+        Kind::Static => RAYS,
+        _ => RAYS & !FIXED,
+    }
+}
+
+/// The structure over all instances, which is built anew for each picture.
+fn whole(g: &Arc<Gpu>, instances: &Buffer, count: u32, scratch: &mut u64) -> Result<Structure> {
+    let ins = vk::AccelerationStructureGeometryInstancesDataKHR::default().data(
+        vk::DeviceOrHostAddressConstKHR {
+            device_address: instances.address(),
+        },
+    );
+    let geo = vk::AccelerationStructureGeometryKHR::default()
+        .geometry_type(vk::GeometryTypeKHR::INSTANCES)
+        .geometry(vk::AccelerationStructureGeometryDataKHR { instances: ins });
+    Structure::new(
+        g,
+        Level::TOP_LEVEL,
+        vec![Geometry {
+            raw: geo,
+            mask: None,
+            threads: None,
+            body: false,
+            count,
+        }],
+        Flags::PREFER_FAST_TRACE | Flags::ALLOW_UPDATE,
+        scratch,
+    )
+}
+
 impl World {
     pub fn stem_slots(&self) -> impl ExactSizeIterator<Item = usize> + '_ {
         self.stems.iter().map(meadow::Stem::slot)
@@ -846,34 +936,15 @@ impl World {
         let masks = shown
             .map(|p| mask::prepare(&s, p, options.micromap))
             .collect::<Result<Vec<_>>>()?;
-        let (prefix_offsets, mut tables) = mask::prefixes(&s, options.coverage)?;
-        let prefix_bytes = size_of_val(tables.as_slice());
+        let Tables {
+            words: mut tables,
+            prefix_offsets,
+            prefix_bytes,
+            ground_source,
+            ground_bytes,
+            smaller,
+        } = Tables::new(&s, &options)?;
         let map_bias = options.map_bias;
-        let ground_source = if map_bias != 0 {
-            ensure!(
-                options.filtered_maps
-                    && map_bias.is_multiple_of(16)
-                    && (map_bias as usize) < s.maps.len(),
-                "invalid ground image prefix"
-            );
-            -1.
-        } else if options.filtered_maps
-            && s.paired_ground()
-            && crate::scene::ground_mips::fits(s.maps.len(), tables.len())
-        {
-            let at = crate::scene::ground_mips::append(&s.maps, 0, &mut tables)?;
-            crate::scene::map_address(at)?
-        } else {
-            0.
-        };
-        let ground_bytes = size_of_val(tables.as_slice()) - prefix_bytes;
-        let smaller = if options.filtered_maps {
-            let made = surface_table::append(&s, &mut tables, map_bias as usize)?;
-            crate::load_mark("filtered surface maps");
-            made
-        } else {
-            surface_table::Smaller::default()
-        };
         let surface_tail = smaller.address;
         // Keep CPU, vertex-cache and table addresses in the original space.
         // All GPU reads subtract the same specialization constant.
@@ -1013,25 +1084,11 @@ impl World {
                         count: part.count,
                     },
                 });
-                // Outdoor metadata retains a reference area and orientation.
-                // Its two triangles must not occlude the directional sky.
-                let visible = if s.site.is_some() && part.kind == Kind::Emitter {
-                    0
-                } else if matches!(
-                    part.kind,
-                    Kind::Head | Kind::Skinned | Kind::Equipment | Kind::Object | Kind::Droplet
-                ) {
-                    LOOSE
-                } else if part.kind == Kind::Static {
-                    RAYS
-                } else {
-                    RAYS & !FIXED
-                };
                 poses.push(Instance {
                     rows: rows(part.placement),
                     // Reserve the last custom index for full-width offsets
                     // stored with the instance transform (visibility.glsl).
-                    triangle_and_mask: part.first.min(FIRST) | visible,
+                    triangle_and_mask: part.first.min(FIRST) | seen(part, s.site.is_some()),
                     sbt_and_flags: 0,
                     blas: 0,
                 });
@@ -1113,27 +1170,7 @@ impl World {
             instances.address().is_multiple_of(16),
             "misaligned TLAS instances"
         );
-        let ins = vk::AccelerationStructureGeometryInstancesDataKHR::default().data(
-            vk::DeviceOrHostAddressConstKHR {
-                device_address: instances.address(),
-            },
-        );
-        let geo = vk::AccelerationStructureGeometryKHR::default()
-            .geometry_type(vk::GeometryTypeKHR::INSTANCES)
-            .geometry(vk::AccelerationStructureGeometryDataKHR { instances: ins });
-        let top = Structure::new(
-            g,
-            Level::TOP_LEVEL,
-            vec![Geometry {
-                raw: geo,
-                mask: None,
-                threads: None,
-                body: false,
-                count: poses.len() as u32,
-            }],
-            Flags::PREFER_FAST_TRACE | Flags::ALLOW_UPDATE,
-            &mut top_bytes,
-        )?;
+        let top = whole(g, &instances, poses.len() as u32, &mut top_bytes)?;
         let mut moving = Moving::new(g, slots, idle, top_bytes)?;
         moving.away = aside.away;
         let crowd = match (&bodies, &hair) {

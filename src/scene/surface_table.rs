@@ -15,9 +15,8 @@ use std::{collections::BTreeSet, mem::size_of_val, ops::Range};
 
 const SLOTS: usize = 1024;
 const STRIDE: usize = 16;
-const LIMIT: usize = 128 * 1024 * 1024;
 const PEOPLE: usize = super::FIGHTERS + super::resident::NEIGHBOURS;
-pub(super) const MAX_WORDS: usize = LIMIT + PEOPLE * super::resident::MATERIAL_WORDS;
+pub(super) const MAX_WORDS: usize = super::MAP_WORDS + PEOPLE * super::resident::MATERIAL_WORDS;
 // Level offsets are always below 2^31. The high bit describes the stored
 // planes to surfaceLevel() in ground.glsl. Original V01 words stay intact.
 const PAIR: u32 = 1 << 31;
@@ -70,7 +69,7 @@ pub(crate) fn append(s: &Scene, tables: &mut Vec<u32>, omitted: usize) -> Result
     let limit = if (s.parts.iter()).any(|p| p.layer.is_some_and(|l| l != Layer::Water)) {
         MAX_WORDS
     } else {
-        LIMIT
+        super::MAP_WORDS
     };
     // A room can start with a material at word zero, and combined scenes
     // may place TreeGen records before or after the other opaque surfaces.

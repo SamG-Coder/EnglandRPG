@@ -46,6 +46,8 @@ pub(crate) const AT_FIRST: Rooms = {
 /// mirrorKey() in shaders/frame.glsl can tell 7167 of them apart. A crowd of a
 /// hundred has about 3500, and a city 1400.
 const PARTS: usize = 7000;
+/// Words of all the maps that belong to a place.
+pub(crate) const MAP_WORDS: usize = 128 * 1024 * 1024;
 /// The leaves of the south house, the third croft and the north house. They
 /// move in the living village only.
 pub const LEAVES: [&str; 3] = [
@@ -282,10 +284,7 @@ impl Capacity {
         for words in tree.records {
             self.map_words = next_map(self.map_words) + words;
         }
-        ensure!(
-            self.map_words <= 128 * 1024 * 1024,
-            "excessive site textures"
-        );
+        ensure!(self.map_words <= MAP_WORDS, "excessive site textures");
         Ok(())
     }
 
@@ -1169,7 +1168,7 @@ mod tests {
                 ..base
             },
             Capacity {
-                map_words: 128 * 1024 * 1024 - 79,
+                map_words: MAP_WORDS - 79,
                 ..base
             },
         ] {

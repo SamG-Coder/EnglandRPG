@@ -1831,6 +1831,24 @@ impl Queue {
             .map(|t| (t[1].wrapping_sub(t[0]) & mask) as f64 * self.g.timestamp_ns / 1.0e6)
             .collect())
     }
+    /// Copy what the shaders of this batch have written to where the processor
+    /// can read it once the batch is done.
+    pub fn bring_back(&self, copy: impl FnOnce(vk::CommandBuffer)) {
+        self.barrier(
+            vk::PipelineStageFlags::COMPUTE_SHADER,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::AccessFlags::SHADER_WRITE,
+            vk::AccessFlags::TRANSFER_READ,
+        );
+        copy(self.cmd);
+        self.barrier(
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::HOST,
+            vk::AccessFlags::TRANSFER_WRITE,
+            vk::AccessFlags::HOST_READ,
+        );
+    }
+
     pub fn barrier(
         &self,
         src: vk::PipelineStageFlags,

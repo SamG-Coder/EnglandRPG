@@ -582,7 +582,7 @@ impl Site {
                 })
             };
             ensure!(
-                scene.maps.len() <= 128 * 1024 * 1024,
+                scene.maps.len() <= crate::scene::MAP_WORDS,
                 "excessive site textures"
             );
             for v in &mut source.vertices {
