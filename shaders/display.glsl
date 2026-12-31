@@ -39,10 +39,14 @@ vec3 dazzled(vec3 c) {
     float over=2.5*dot(c,vec3(.2126,.7152,.0722));
     return c*mix(1.,pow(1.+over*over,-.3),opened);
 }
-vec3 toDisplay(vec3 hdr) {
-    vec3 c=max(vec3(0.),hdr*frame.view.x);
-    if(byHour())c=dazzled(nightSight(c));
+// The curve and the encoding of the screen.
+vec3 onScreen(vec3 c) {
     if(frame.view.y==2.) c=filmic(c);
     else if(frame.view.y==1.) c=c/(1.+c);
     return mix(1.055*pow(c,vec3(1./2.4))-.055,c*12.92,lessThanEqual(c,vec3(.0031308)));
+}
+vec3 toDisplay(vec3 hdr) {
+    vec3 c=max(vec3(0.),hdr*frame.view.x);
+    if(byHour())c=dazzled(nightSight(c));
+    return onScreen(c);
 }
