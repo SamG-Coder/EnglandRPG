@@ -249,7 +249,7 @@ impl System for Scenes {
         let passes = sleeps.unwrap_or(3600. * it.passes);
         if passes <= 0. {
             if !it.says.is_empty() {
-                now.say(it.says.clone());
+                now.reads(&it.says);
             }
         } else {
             now.let_pass_with(&it.says, passes, sleeps.is_some());

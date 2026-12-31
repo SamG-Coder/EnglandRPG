@@ -23,6 +23,9 @@ pub struct Beginning {
     /// The beginning before which this one is played.
     #[serde(default)]
     then: Option<String>,
+    /// What stands in the dark between the two, such as how much later it is.
+    #[serde(default)]
+    between: String,
 }
 
 /// What he has when it begins, and where he is.
@@ -62,6 +65,13 @@ fn before() -> &'static [Beginning] {
         book.before
     });
     &ALL
+}
+
+/// What stands in the dark before this one begins after another.
+pub fn between(id: &str) -> &'static str {
+    let mut all = before().iter();
+    let it = all.find(|it| it.then.as_deref() == Some(id));
+    it.map_or("", |it| it.between.as_str())
 }
 
 impl Beginning {

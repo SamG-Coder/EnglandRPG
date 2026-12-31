@@ -7,6 +7,8 @@ use crate::parish::{Edge, Lock, Road, Travels};
 /// Seconds for which the line about the road can be read before the other
 /// place is read, in which the picture stands still.
 const READS: f32 = 0.6;
+/// So many more for what lies between two beginnings.
+const LATER: f32 = 4.;
 
 #[derive(Default)]
 pub(super) struct Ways {
@@ -36,6 +38,8 @@ pub(super) struct Trip {
     /// The state with which he wakes up.
     wakes: Option<Box<Parish>>,
     age: f32,
+    /// So many seconds more he has something to read.
+    reads: f32,
     line: &'static str,
     /// Everything has been found that the other place needs, and what he
     /// leaves is saved.
@@ -45,7 +49,7 @@ pub(super) struct Trip {
 impl Trip {
     /// The last picture that he sees of this place has been shown.
     fn is_over(&self) -> bool {
-        self.ready && self.age >= FADE + READS
+        self.ready && self.age >= FADE + READS + self.reads
     }
 }
 
@@ -140,6 +144,15 @@ impl Ways {
             age: FADE + READS,
             ..Trip::default()
         });
+    }
+
+    /// The same at another beginning, and first he reads what lies between.
+    pub fn goes_on_at(&mut self, id: &str, parish: Parish) {
+        self.wake(parish);
+        let line = parish::between(id);
+        if let Some(trip) = self.trip.as_mut().filter(|_| !line.is_empty()) {
+            (trip.line, trip.age, trip.reads) = (line, 0., LATER);
+        }
     }
 }
 

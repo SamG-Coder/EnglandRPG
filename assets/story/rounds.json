@@ -1085,7 +1085,7 @@
     "lodges": "camp"
    },
    {
-    "who": "camp-clerk",
+    "who": "road-clerk",
     "work": "camp-clerk",
     "rest": "camp-clerk",
     "lodges": "camp"

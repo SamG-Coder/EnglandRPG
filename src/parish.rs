@@ -49,7 +49,7 @@ pub mod words;
 mod work;
 mod yard;
 pub use beat::{Beat, Met};
-pub use begin::{Beginning, beginnings};
+pub use begin::{Beginning, beginnings, between};
 pub use bounty::Cell;
 pub use calling::{Calling, Never, Service, Task};
 pub use cast::{Cast, Role};

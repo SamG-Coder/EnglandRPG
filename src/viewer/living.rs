@@ -181,6 +181,11 @@ impl Now<'_> {
         *self.cue = Some((legend::kept(text.into()), SAID));
     }
 
+    /// The same for as long as it takes to read it.
+    pub fn reads(&mut self, line: &str) {
+        *self.cue = Some((legend::kept(line.to_owned()), lasts(line)));
+    }
+
     /// Somebody says this and turns to him until the line is over. Returns its
     /// seconds.
     pub fn tell(&mut self, who: &str, line: &str) -> f32 {
@@ -211,8 +216,8 @@ impl Now<'_> {
             self.let_pass(seconds, asleep);
             return;
         }
+        self.reads(line);
         let reads = lasts(line);
-        *self.cue = Some((legend::kept(line.to_owned()), reads));
         self.let_pass(seconds, asleep);
         if let Some(it) = self.passage.as_mut().filter(|it| it.age == 0.) {
             it.reads = (reads - JUMP).max(0.);
@@ -1142,7 +1147,7 @@ impl Living {
             && let Some(id) = self.parish.story.begins.take()
             && let Some(next) = self.parish.begins_again(&self.kinds, &id)
         {
-            self.ways.wake(next);
+            self.ways.goes_on_at(&id, next);
         }
         if self.passage.is_none() && self.cue.is_none() {
             self.cue = self.trouble.take().map(|line| (line, SAID));
