@@ -472,7 +472,7 @@ mod tests {
         let mut models = scene::objects::list().unwrap();
         models.retain(|m| keep(&m.name));
         let room = "fixtures/room/room.json".as_ref();
-        let scene = scene::Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let scene = scene::Scene::load_for_view(room, None, &[], &[], &models).unwrap();
         assert!(!scene.objects.is_empty());
         scene
     }

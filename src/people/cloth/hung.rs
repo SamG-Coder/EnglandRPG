@@ -1126,11 +1126,6 @@ impl Hung {
         self.over = Some(Over::new(&self.grid, &mail.nodes));
     }
 
-    #[cfg(test)]
-    pub fn free(&self) -> usize {
-        self.grid.slot.len() - self.fixed.len()
-    }
-
     /// Place and height above it, the place it rests on and its fitted place,
     /// for every node.
     #[cfg(test)]

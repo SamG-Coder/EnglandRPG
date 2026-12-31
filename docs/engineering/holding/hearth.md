@@ -16,7 +16,7 @@ The model approximates weak smoke scattering along the primary ray. It omits smo
 
 ## Section roles
 
-The [Blender exporter](../../../tools/blender/bench.py) writes a string `role` on every entry in `parts`. Object names remain available for display. The [loader](../../../src/scene/section.rs) resolves the role before motion and MeshMerge. A role change requires a fresh mesh stream because the scene header identifies its pages.
+The [Blender exporter](../../../tools/blender/bench.py) writes a string `role` on every entry in `parts`. Object names remain available for display. The [loader](../../../src/scene/section.rs) resolves the role before motion.
 
 | Section role | Blender object properties | Response |
 |---|---|---|
@@ -32,7 +32,7 @@ An omitted role preserves older V01 files. For those sections only, the loader r
 
 ## Checks
 
-The following CPU checks cover migration, invalid metadata, opacity, the shader flag layout and the MeshMerge round trip.
+The following CPU checks cover migration, invalid metadata, opacity and the shader flag layout.
 
 ```powershell
 cargo test --locked --offline -- section::tests thermal_roles heat_flags section_roles_survive_streaming

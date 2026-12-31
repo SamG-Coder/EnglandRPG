@@ -199,7 +199,7 @@ mod tests {
     fn something_carries_his_sword_and_a_new_scabbard_is_seen_at_once() {
         let models = crate::scene::objects::list().unwrap();
         let room = "fixtures/room/room.json".as_ref();
-        let scene = Scene::load_for_view(room, None, None, &[], &[], &models).unwrap();
+        let scene = Scene::load_for_view(room, None, &[], &[], &models).unwrap();
         let mut objects = Objects::new(&scene);
         let mut pose = scene.pose(Time::default()).unwrap();
         pose.actors = vec![crate::people::tests::level(0.).sample(0.)];

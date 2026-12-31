@@ -1,6 +1,6 @@
 # Visibility, memory and motion
 
-The aim is to keep the same surfaces available to every ray at any viewing distance. The placement layer instances full TreeGen prototypes. MeshMerge groups compatible mesh ranges for I/O. An optional GPU cache controls where a ray reads **immutable vertex attributes**. These choices are independent.
+The aim is to keep the same surfaces available to every ray at any viewing distance. The placement layer instances full TreeGen prototypes. An optional GPU cache controls where a ray reads **immutable vertex attributes**. These choices are independent.
 
 ## What stays resident
 
@@ -128,8 +128,7 @@ Use a prepared village and the same planting file across all runs. Generate the 
 ~~~powershell
 $exe = './out/EnglandRPG.exe'
 $scene = 'out/holding/village.json'
-& $exe $scene --mesh-merge out/pages-test
-$run = @($scene, '--mesh-stream', 'out/pages-test', '--plantings', 'out/forest/forest15000.json',
+$run = @($scene, '--plantings', 'out/forest/forest15000.json',
          '--route', 'out/forest/proof.json', '--dlss', 'quality', '--temporal', '--validate',
          '--width', '1600', '--height', '900', '--warmup', '24', '--depth', '8',
          '--nee', '2', '--bounce-nee', '1', '--exposure', '0.95', '--filmic',

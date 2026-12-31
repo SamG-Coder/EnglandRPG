@@ -51,7 +51,7 @@ fn driven_frames(scene: &Scene, path: PathBuf) -> Result<Vec<Frame>> {
 fn posed_surface_history() -> Result<()> {
     let path = PathBuf::from(std::env::var("PEOPLE_WALK")?);
     let village = &crate::scene::prepared_village();
-    let scene = Scene::load_for_view(village, None, None, &[&path], &[], &[])?;
+    let scene = Scene::load_for_view(village, None, &[&path], &[], &[])?;
     let actor = scene.actors.first().context("expected animated resident")?;
     let g = Gpu::new(None, true, "")?;
     let mut queue = Queue::new(&g)?;
@@ -194,29 +194,6 @@ fn posed_surface_history() -> Result<()> {
     Ok(())
 }
 
-impl super::Skinner {
-    pub(in crate::accel) fn item_times(&mut self, q: &mut Queue) -> Result<Vec<serde_json::Value>> {
-        let (cloth, _) = self.cloth.as_mut().context("a solve is running")?;
-        let mut cloth = cloth.item_times().into_iter();
-        let mut items = vec![];
-        let groups = [&self.body, &self.hair, &self.garments];
-        let groups = groups.into_iter().flatten();
-        for (kernel, part) in groups.flat_map(|g| g.parts.iter().map(|p| (&g.kernel, p))) {
-            let gpu = crate::accel::item_cost::compute_cost(q, |cmd| {
-                kernel.dispatch(cmd, 0, part, part.count);
-            })?;
-            let cpu = if part.cloth == u32::MAX {
-                None
-            } else {
-                Some(cloth.next().context("missing panel")?)
-            };
-            items.push(serde_json::json!({"vertices":part.count,"dispatch_ms":gpu,"cloth":cpu}));
-        }
-        assert!(cloth.next().is_none());
-        Ok(items)
-    }
-}
-
 #[test]
 fn wounds_of_one_man_add_no_joints_to_a_crowd() {
     let joints = [Rigid::ID; JOINTS];
@@ -270,7 +247,7 @@ fn bare_skin_and_its_hair_are_on_the_card_where_the_bench_has_them() -> Result<(
     let man = PathBuf::from(std::env::var("PEOPLE_WALK")?);
     let room = std::path::Path::new("fixtures/arms/showroom.json");
     let things = crate::scene::objects::list()?;
-    let mut scene = Scene::load_for_view(room, None, None, &[&man], &[], &things[..1])?;
+    let mut scene = Scene::load_for_view(room, None, &[&man], &[], &things[..1])?;
     let tail = scene.hair.clone().context("a man without hair")?;
     let g = Gpu::new(None, true, "")?;
     let mut q = Queue::new(&g)?;

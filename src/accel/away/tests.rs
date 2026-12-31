@@ -31,7 +31,7 @@ fn everybody_has_whole_pages_of_his_own() {
 fn whoever_comes_back_is_what_he_would_have_been() -> Result<()> {
     let man = PathBuf::from(std::env::var("PEOPLE_WALK")?);
     let room = Path::new("fixtures/arms/showroom.json");
-    let scene = Scene::load_for_view(room, None, None, &[&man, &man], &[], &[])?;
+    let scene = Scene::load_for_view(room, None, &[&man, &man], &[], &[])?;
     let g = Gpu::new(None, true, "")?;
     assert!(g.has_pages(), "this card has no such buffers");
     let mut q = Queue::new(&g)?;

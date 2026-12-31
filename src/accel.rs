@@ -13,8 +13,6 @@ pub(crate) mod crowd;
 mod deform;
 mod dress;
 mod hair;
-#[cfg(test)]
-mod item_cost;
 mod kernel;
 mod mask;
 mod meadow;

@@ -9,7 +9,6 @@ shots.json with zero-based frame picks, positions and a shadow witness.
 Both commands write omitted.json, the paired control for --plantings.
 Replay the same base scene and proof.json once with --plantings
 out/forest/forest15000.json and once with --plantings out/forest/omitted.json.
-An optional --mesh-stream directory must serve the same scene in both runs.
 The standalone --omit-only command needs just the original full draw.
 alternate.json contains two optional closer framings for shots four and
 five, with static keys 63 and 127. None of the original keys move.

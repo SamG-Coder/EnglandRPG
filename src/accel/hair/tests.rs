@@ -51,7 +51,7 @@ fn a_ring_keeps_its_colour_and_roughness() {
 fn threads_run_through_the_middle_of_their_tubes() -> Result<()> {
     let man = PathBuf::from(std::env::var("PEOPLE_WALK")?);
     let room = Path::new("fixtures/arms/showroom.json");
-    let scene = Scene::load_for_view(room, None, None, &[&man], &[], &[])?;
+    let scene = Scene::load_for_view(room, None, &[&man], &[], &[])?;
     let tail = scene.hair.clone().context("a man without hair")?;
     let g = Gpu::new(None, true, "")?;
     ensure!(g.swept, "this card has no round threads");
