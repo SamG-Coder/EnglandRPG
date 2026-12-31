@@ -4,13 +4,14 @@ In the [living village](../../production/systems.md) the player can thresh in th
 
 | Thing | Size | Triangles | At once |
 |---|---|---:|---:|
-| [Sheaf of wheat](../../../tools/blender/threshing.py) | 1.15 m long, 0.27 m thick at the band | 29,766 | 16 |
-| Corn spread on the floor: fresh, half beaten, threshed | 1.50 × 1.35 m | 48,894, 37,684, 31,832 | one of them |
+| [Sheaf of wheat](../../../tools/way/in_hand.py) | 1.25 m long with its ears, 0.25 m thick at the band | 21,098 | 16 |
+| [Corn spread on the floor](../../../tools/blender/threshing.py): fresh, half beaten, threshed | 1.50 × 1.35 m | 48,894, 37,684, 31,832 | one of them |
 | Heap of grain in three sizes | 0.35, 0.55 and 0.80 m across | 11,674, 21,090, 35,452 | one of them |
 | Bundle of threshed straw | 1.05 m long, 0.32 m thick | 29,519 | 6 |
 | [Flail](../../../tools/blender/farm_tools.py): staff and beater | 1.41 m to the joint, then 0.80 m | 5,716 and 3,556 | 2 |
 | Staff of a man of the watch | 1.85 m | 3,512 | 1 |
 | [Pail](../../../tools/blender/pail.py): pail, handle and water | 0.27 m high, 0.29 m wide at the rim | 9,168, 1,020 and 528 | 3 |
+| [Full pail](../../../tools/blender/pail_carried.py) with its handle upright | the same, the hand 0.425 m above the ground on a bar along X | 10,716 | 8 |
 | [Hay fork](../../../tools/blender/stable_tools.py) | 1.70 m | 5,360 | 1 |
 | Dung fork | 1.45 m | 15,206 | 1 |
 | Hay rake | 1.75 m, the head 0.60 m wide | 6,212 | 1 |
@@ -42,17 +43,53 @@ Whatever is held has its length along Z. The heading of each script says where t
 
 [One chart](../../../tools/blender/corn.py) of 1024 × 512 texels serves everything of straw and hay. It holds sixteen single stalks, pressed stalks and ears for the dark between them, husks, grains, cut ends and dry blades. The game keeps a chart only once, however many models use it.
 
-A sheaf has 420 stalks on its outside, each with its own bend. The 92 ears in front are built husk by husk, and about a third of them have a beard. Simpler ears fill the space behind. The parts of the spread have the same handfuls. Beating flattens them, breaks the stalks at their knots, empties the ears and leaves chaff and grain between the straw.
+The ears in front are built husk by husk, and about a third of them have a beard. The parts of the spread have the same handfuls. Beating flattens them, breaks the stalks at their knots, empties the ears and leaves chaff and grain between the straw.
 
 A heap is a slope with painted grain, and single grains are sunk into it so far that only their backs stand out. Before that they lay on top. Each had a dark side and a shadow of its own, and in the sun the heap looked as if it was full of black specks.
 
 The armful of hay is a lumpy shape with bunches of stems in its hollows. Loose stems, blades and the heads of grasses lie over it and stand out at the edge.
+
+## Sheaves, stooks and standing corn
+
+[harvest.py](../../../tools/way/harvest.py) makes everything of corn that stands in the fields, and [outland.py](../../../tools/way/outland.py) says where it goes. The sheaf in people's hands comes from the same maker, with fewer and thicker stalks. The colours lie in the corners of these meshes, so they need no map.
+
+| Thing | Forms | Triangles each | Copies |
+|---|---:|---:|---:|
+| Sheaf on its feet | 4 of wheat, 2 of barley | 50,900 to 54,900 | 2,937 |
+| Sheaf over the others | 1 of wheat, 1 of barley | 69,100 and 70,700 | 570 |
+| Lying sheaf, for the rick and the heap | 2 | 44,900 and 47,300 | 261 |
+| Straw on the ground | 3 | 3,600 | 346 |
+| Square of standing corn, 1.15 m | 4 of wheat, 1 of barley | 21,000 to 64,000 | 267 |
+| Poppy and corncockle | 3 of each | 1,400 to 2,100 | 87 |
+| Brushwood, filling and ladder of the rick | 1 of each | 17,300, 17,800 and 1,200 | 1 |
+
+- A sheaf has 430 stalks on its outside, each a tube with a knot. The foot of a leaning one is cut level with the ground. It leans towards +y, so a stook needs nothing but turns.
+- Each stook is put together from its sheaves, and no two are alike. The sheaves differ in size by a tenth and are turned a little against each other.
+- The corn stands on squares that go on in each other when they are turned. The breeze moves whatever has one of the names in [meadow.rs](../../../src/accel/meadow.rs). The corn goes by one of them, "Fields | Dale slope", with numbers from 40 on.
+- Nobody walks into the corn or through the rick. Both have walls.
 
 ## Wood, iron and cloth
 
 [A second chart](../../../tools/blender/farm_wood.py) of 512 × 1024 texels holds ash, hazel bark, split rods, birch twigs, leather, horn, iron, cord and dried dirt. It serves the flail, the staff, the pail and the tools of the stable. Wear is put on each shape by itself: where hands hold it, the wood is warmer and smoother, and further away it is grey. The dirt on the dung fork is a second skin over wood and iron.
 
 The sack has a chart of its own, 512 × 512 texels of plain weave. Folds run from the cord over its shoulders. The seam at its side has single stitches, and the mouth is turned in and hemmed.
+
+## Tools of the house, the dairy and the garden
+
+[house_tools.py](../../../tools/blender/house_tools.py) makes ten more. They share the chart of wood, and two small ones of 128 × 128 texels hold wool and bright iron. [Harvest, ricks and household tools](../../history/tools.md) says what each of them rests on.
+
+| Thing | Parts | Origin | Triangles |
+|---|---|---|---:|
+| Distaff | stick, wool | butt end, the wool towards +Z | 1,504 and 17,194 |
+| Spindle | spindle, what is spun, one metre of thread | the notch. The first two hang below, the thread goes up and can be scaled along Z | 2,336, 10,354 and 3,420 |
+| Peel | one | butt end, the side with the loaves to +X | 11,008 |
+| Spade | wood, iron | cross-bar, the front to +X | 6,856 and 2,432 |
+| Churn | churn with lid, dasher | middle of the bottom. The dasher goes up by 0.30 m | 12,624 and 2,512 |
+| Basket | one | middle of the bottom | 28,820 |
+| Basket with a lid | basket, lid | middle of the bottom. The lid turns about Y at x −0.176, z 0.270 | 30,212 and 15,288 |
+| Yoke | beam, two cords with hooks | the nape of the neck, the face to +Y. The cords hang from x ±0.432, z 0.004 and carry at z −0.588 | 6,480 and twice 6,216 |
+| Bill hook | wood, iron | middle of the hand, the edge to +X | 1,144 and 2,462 |
+| Mallet | one | middle of the hand, the head along X | 3,800 |
 
 ## Checks and review views
 
@@ -79,6 +116,5 @@ By lantern light nothing but the nearest straw is bright. The sheaves, the sprea
 
 ## What is rough
 
-- Ears deep in a sheaf are single faces and look like leaves from closer than half a metre.
 - The water in the pail is still and dark. One does not see the bottom through it, and it does not move when the pail does.
 - What the things cost on the graphics card has not been measured.

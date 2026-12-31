@@ -84,5 +84,15 @@
   { "name": "cart-rein", "file": "fixtures/life/cart-rein.bin", "copies": 48 },
   { "name": "ferry", "file": "fixtures/life/ferry.bin", "copies": 1 },
   { "name": "ferry-oar", "file": "fixtures/life/ferry-oar.bin", "copies": 2 },
-  { "name": "pail-carried", "file": "fixtures/life/pail-carried.bin", "copies": 8 }
+  { "name": "pail-carried", "file": "fixtures/life/pail-carried.bin", "copies": 8 },
+  { "name": "distaff", "file": "fixtures/life/distaff.bin", "copies": 4 },
+  { "name": "spindle", "file": "fixtures/life/spindle.bin", "copies": 4 },
+  { "name": "peel", "file": "fixtures/life/peel.bin", "copies": 1 },
+  { "name": "spade", "file": "fixtures/life/spade.bin", "copies": 2 },
+  { "name": "churn", "file": "fixtures/life/churn.bin", "copies": 1 },
+  { "name": "basket", "file": "fixtures/life/basket.bin", "copies": 4 },
+  { "name": "basket-lid", "file": "fixtures/life/basket-lid.bin", "copies": 2 },
+  { "name": "yoke", "file": "fixtures/life/yoke.bin", "copies": 2 },
+  { "name": "bill-hook", "file": "fixtures/life/bill-hook.bin", "copies": 2 },
+  { "name": "mallet", "file": "fixtures/life/mallet.bin", "copies": 2 }
 ]
