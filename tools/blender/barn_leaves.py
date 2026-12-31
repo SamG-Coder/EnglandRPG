@@ -28,7 +28,11 @@ BOXES = {
     1: ((-53.40, 124.85), (-51.45, 125.50)), 2: ((-53.40, 121.40), (-51.15, 122.25)),
     3: ((-43.65, 122.75), (-41.50, 123.35)), 4: ((-43.65, 125.70), (-41.80, 126.50)),
 }
-PARTS = "North Manor barn | Hung leaves", "North Manor barn | Straps and bearings"
+PARTS = "North Manor barn | Hung leaves", "North Manor barn | Straps and bearings", "North Manor barn | Frame pins"
+#: The pins of the battens reach so far, and beyond that they hold the frame.
+PINS = {1: ((-53.30, 124.85), (-51.70, 125.50)), 2: ((-53.00, 121.40), (-51.35, 122.25)), 3: ((-43.00, 122.75), (-41.50, 123.35)), 4: ((-43.32, 125.70), (-41.90, 126.50))}
+#: What goes further into the wall than this is the spike that carries a hinge. It stays there, and nobody sees it.
+SPIKE = 0.055
 FLOOR = 4.10  # metres above the zero of the village
 GAP = 0.012  # between two leaves that are shut
 
@@ -83,11 +87,11 @@ def fold(value, wide):
     return wide * np.minimum(t, 2 - t)
 
 
-def leaf(village, box, means):
+def leaf(village, own_box, pins, means):
     """Its corners as an object has them, in the place where it hangs."""
-    (x0, y0), (x1, y1) = box
     found = []
     for name in PARTS:
+        (x0, y0), (x1, y1) = pins if name == PARTS[2] else own_box
         vertices, faces = village.part(name)
         label = pieces(vertices, faces)
         for piece in np.unique(label):
@@ -95,7 +99,7 @@ def leaf(village, box, means):
             use, own = np.unique(own, return_inverse=True)
             v = vertices[use].astype(float)
             mid = 0.5 * (v[:, :2].min(axis=0) + v[:, :2].max(axis=0))
-            if not (x0 < mid[0] < x1 and y0 < mid[1] < y1):
+            if not (x0 < mid[0] < x1 and y0 < mid[1] < y1) or name == PARTS[2] and np.ptp(v[:, 0]) > 0.3:
                 continue
             own = own.reshape(-1, 3)
             for address in np.unique(v[:, 14]):
@@ -122,7 +126,7 @@ def main():
     chart = hewn.atlas(712)
     look = linear(chart[0][:, :, :3])
     means = {"timber": look[24:792].mean(axis=(0, 1)), "endgrain": look[850:960, 40:180].mean(axis=(0, 1)), "iron": look[812:965, 244:860].mean(axis=(0, 1))}
-    leaves = {k: leaf(village, box, means) for k, box in BOXES.items()}
+    leaves = {k: leaf(village, box, PINS[k], means) for k, box in BOXES.items()}
     pairs = {}
     for k, found in leaves.items():
         # The pins of the hinges say where it turns: they are the iron nearest to the wall.
@@ -142,6 +146,8 @@ def main():
         for v, faces, _ in found:
             v = v.copy()
             v[:, :3] -= [*hinge, FLOOR]
+            if (v[:, 0] * (1.0 if k < 3 else -1.0)).max() > SPIKE:
+                continue
             shells.append(hewn.packed(v, faces))
         objects.write(folder / f"barn-leaf-{k}.bin", [("wood", chart, shells)])
         print(f"barn-leaf-{k}: hinge {hinge[0]:.3f} {hinge[1]:.3f}, {long:.3f} m long, the other hinge {np.linalg.norm(across):.3f} m away, shut at {turn:.1f} degrees")

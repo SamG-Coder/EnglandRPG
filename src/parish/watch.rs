@@ -22,6 +22,14 @@ const DOORS: [Vec2; 5] = [
     Vec2::new(-43.46, 124.43),
     Vec2::new(-44.48, 133.73),
 ];
+/// The leaves of its two south doors and the axes of their hinges, where they
+/// stand open. A scene of the story can shut them. (`tools/blender/barn_leaves.py`)
+pub const LEAVES: [(&str, Vec2); 4] = [
+    ("barn-leaf-1", Vec2::new(-51.662, 125.096)),
+    ("barn-leaf-2", Vec2::new(-51.319, 121.989)),
+    ("barn-leaf-3", Vec2::new(-43.079, 123.020)),
+    ("barn-leaf-4", Vec2::new(-43.397, 125.904)),
+];
 /// So near to the middle of a door he wants to go in, and so near to the walls
 /// he has no business after dark. C
 const DOORWAY: f32 = 2.2;

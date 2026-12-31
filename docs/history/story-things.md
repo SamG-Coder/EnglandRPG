@@ -40,7 +40,10 @@ Six scripts in [`tools/blender`](../../tools/blender) write them, and [`objects.
 | [raw_wool.py](../../tools/blender/raw_wool.py) | `fleece`, `wool-sack` | 86,408 and 42,244 | 4 and 2 |
 | [court.py](../../tools/blender/court.py) | `folding-stool`, `court-table` | 17,464 and 80,368 | 2 and 1 |
 | [camp_kit.py](../../tools/blender/camp_kit.py) | `purse`, `water-bottle`, `shoe`, `practice-blade` | 17,724, 21,140, 18,640 and 6,968 | 2, 2, 1, 2 |
+| [barn_leaves.py](../../tools/blender/barn_leaves.py) | `barn-leaf-1` to `barn-leaf-4` | 33,852 and 30,916 | 1 of each |
 | [sack.py](../../tools/blender/sack.py) | `sack`, `sack-2`, `sack-3`, `sack-4` | 25,144 each | 4 of each |
+
+The leaves of the tithe barn are those that the village had, taken out of it so that a day of the story can shut them. The land file of the village names the old ones under `gone`, and they go out of sight. Until a scene shuts them they stand open.
 
 Two charts are new: one of 1024 × 512 texels for parchment, writing and wax, and one of 512 × 256 for the turned ash. All the rest lies on the charts of the farm tools, the sacks and the spun wool, which the game keeps only once.
 

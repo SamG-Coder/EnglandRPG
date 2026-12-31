@@ -81,7 +81,7 @@ pub use story::With;
 pub use things::{Kind, Kinds, Slot, Sort, Thing};
 pub use time::{DAY, Date, Heavens, MORNING, Moment};
 pub use trade::{Chest, House, Line, No, Visit, Why, chest, table, traders};
-pub use watch::{GUARDS, LORD, Post, from_barn};
+pub use watch::{GUARDS, LEAVES, LORD, Post, from_barn};
 pub use wet::FIRE;
 pub use witness::{CALL, SHOUT, TALK, Witness};
 pub use work::{DOUGH, Job, REAPERS, Shut, Wage};

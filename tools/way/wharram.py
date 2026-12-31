@@ -47,7 +47,8 @@ UNSAID = -400.                   # where its ground has nothing to say
 # The leaves of the south doors of the tithe barn, which a day in the story shuts. They
 # are things of their own (tools/blender/barn_leaves.py), so those of the village go.
 LEAVES = [[[-53.4, 124.8, 4.0], [-51.4, 125.55, 7.3]], [[-53.4, 121.35, 4.0], [-51.1, 122.3, 7.3]], [[-43.7, 122.7, 4.0], [-41.4, 123.4, 7.3]], [[-43.7, 125.65, 4.0], [-41.8, 126.55, 7.3]]]
-GONE = {f'North Manor barn | {part}': LEAVES for part in ('Hung leaves', 'Straps and bearings')}
+PINS = [[[-53.3, 124.85, 4.3], [-51.7, 125.5, 6.8]], [[-53.0, 121.4, 4.3], [-51.35, 122.25, 6.8]], [[-43.0, 122.75, 4.3], [-41.5, 123.35, 6.6]], [[-43.32, 125.7, 4.3], [-41.9, 126.5, 6.6]]]
+GONE = {'North Manor barn | Hung leaves': LEAVES, 'North Manor barn | Straps and bearings': LEAVES, 'North Manor barn | Frame pins': PINS}
 
 # The line where his land ends. It keeps some metres inside the survey that he can walk
 # on, so that beyond it there is ground as well. In the west it meets the hedges of the

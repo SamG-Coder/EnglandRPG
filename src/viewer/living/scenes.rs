@@ -139,6 +139,15 @@ impl Scenes {
             )
         };
         self.lies = now.parish.props().map(lies).collect();
+        // Until somebody shuts it the barn stands open.
+        if now.parish.place == parish::Place::Wharram {
+            for (leaf, hinge) in parish::LEAVES {
+                if !self.lies.iter().any(|(object, _)| *object == leaf) {
+                    let at = hinge.extend(now.floor.ground_height(hinge));
+                    self.lies.push((leaf, Mat4::from_translation(at)));
+                }
+            }
+        }
     }
 
     /// The other one comes at him once they have done talking, and it is over
