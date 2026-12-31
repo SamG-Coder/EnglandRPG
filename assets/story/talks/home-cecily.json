@@ -30,7 +30,7 @@
   ],
   "sick": [
    {"who": "cecily", "say": "You said that he couldn't find his other shoe. Did you help him look for it?"},
-   {"ask": [{"say": "I did, but it wasn't in the straw.", "then": "looked"}, {"say": "There wasn't time, Cis.", "then": "time"}]}
+   {"ask": [{"say": "I did, but it wasn't in the straw.", "then": "looked"}, {"say": "No. There wasn't time.", "then": "time"}]}
   ],
   "looked": [
    {"who": "cecily", "say": "Somebody will have given him another one. People do that for Adam, because he just stands there and looks at them until they do."},
@@ -55,7 +55,7 @@
    {"go": "malton"}
   ],
   "malton": [
-   {"who": "cecily", "say": "There's a house at Malton where they want a girl from Martinmas, and they've asked for me. I was going to say yes, but I don't know if I can leave her now."},
+   {"who": "cecily", "say": "There's a house at Malton where they want a girl from Martinmas. I was going to say yes, but I don't know if I can leave her now."},
    {"ask": [{"say": "Go, if you want to, because I'm here now.", "sets": {"cis": "go"}, "then": "go"}, {"say": "Stay until the court's over, will you?", "sets": {"cis": "stay"}, "then": "stay"}]}
   ],
   "go": [
