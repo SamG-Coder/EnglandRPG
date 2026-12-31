@@ -83,7 +83,7 @@ def main(path):
     days = [dict(id=f'camp-{name}', basis=f'C, {why}', legs=[dict([('from', hour), ('to', to)]) for hour, to in legs]) for name, (why, legs) in {**DAYS, **STORY, 'clerk': CLERK[2]}.items()]
     rounds = [dict(who=f'camp-{k}', work=f'camp-{does}', rest=f'camp-{does}', lodges='camp') for k, (_, _, _, does) in enumerate(MEN, 1)]
     rounds += [dict(who=who, work=f'camp-{who}', rest=f'camp-{who}', lodges='camp') for who in STORY]
-    rounds.append(dict(who='camp-clerk', work='camp-clerk', rest='camp-clerk', lodges='camp'))
+    rounds.append(dict(who='road-clerk', work='camp-clerk', rest='camp-clerk', lodges='camp'))
     book = json.loads(ROUNDS.read_text(encoding='utf-8'))
     book['camp'] = dict(places=places, days=days, rounds=rounds)
     ROUNDS.write_text(json.dumps(book, indent=1, ensure_ascii=False)+'\n', encoding='utf-8', newline='\n')
@@ -91,14 +91,14 @@ def main(path):
     people = json.loads(PEOPLE.read_text(encoding='utf-8'))
     said = ' Ten archers of the camp near Valladolid in 1367 are here as well (tools/camp/people.py).'
     people['about'] = people['about'].replace(said, '')+said
-    old = [q for q in people['outsiders'] if not q['id'].startswith('camp-')]
+    old = [q for q in people['outsiders'] if not q['id'].startswith('camp-') and q['id'] != 'road-clerk']
     fields = list(next(q for q in old if q['id'] == KEPT))
     for k, (name, age, home, does) in enumerate(MEN, 1):
         row = dict(id=f'camp-{k}', name=name, called=name, sex='m', age=age, **{'from': f'{home}, on the Yorkshire Wolds'}, house=None, work=['shoots with the bow for sixpence a day, when he is paid'],
                    offices=[], reads=False, kin={}, wants='to go home', knows='What the clerk has in his box.', speaks='little', basis=f'C, invented. {DAYS[does][0].capitalize()}. R for a name of that kind')
         old.append({q: row[q] for q in fields if q in row})
     name, age, (does, _) = CLERK
-    row.update(id='camp-clerk', name=name, called='the clerk', age=age, **{'from': 'Westminster'}, work=["pays the king's archers"], reads=True, wants='to be done before it is dark',
+    row.update(id='road-clerk', name=name, called='the clerk', age=age, **{'from': 'Westminster'}, work=["pays the king's archers"], reads=True, wants='to be done before it is dark',
                knows='What is in his box, and for how many it was meant.', basis=f'C, invented. {does[0].upper()+does[1:]}.')
     old.append({q: row[q] for q in fields if q in row})
     people['outsiders'] = old
