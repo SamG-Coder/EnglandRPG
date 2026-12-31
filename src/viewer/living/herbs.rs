@@ -497,7 +497,7 @@ impl Herbs {
     /// One picture of what he does.
     fn goes(&mut self, now: &mut Now, frame: &Frame) {
         let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         if now.fights() || !bare || dark || now.parish.is_held() {
             self.job = None;
         }

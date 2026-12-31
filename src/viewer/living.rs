@@ -202,8 +202,20 @@ impl Now<'_> {
     /// Things can change there without anybody who does it, because he is far
     /// away or everything is dark before his eyes.
     fn unseen(&self, at: Vec3) -> bool {
-        let dark = self.passage.is_some_and(|it| it.dark() >= 1.);
-        dark || at.distance(self.view.eye) > AWAY
+        self.is_dark() || at.distance(self.view.eye) > AWAY
+    }
+
+    /// Time goes by at once, and he sees nothing of it.
+    fn is_dark(&self) -> bool {
+        self.passage.is_some_and(|it| it.dark() >= 1.)
+    }
+
+    /// He cannot go on with his work: he fights, has a sword in his hand, or is
+    /// led away or held, or it is dark before his eyes.
+    fn is_called_off(&self) -> bool {
+        let bare = (self.bout.as_ref()).is_none_or(|bout| bout.duel.bare());
+        let taken = self.parish.led.is_some() || self.parish.is_held();
+        self.fights() || !bare || taken || self.is_dark()
     }
 
     /// He has no sword in his hand, no load and nobody against him.

@@ -329,8 +329,7 @@ impl Labour {
         let Some(at) = &mut self.at else {
             return;
         };
-        let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        if now.fights() || !bare {
+        if now.is_called_off() {
             self.at = None;
             return;
         }
@@ -486,7 +485,7 @@ impl System for Labour {
         }
         let pulls = now.bout.as_ref().is_some_and(|bout| bout.pulls());
 
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         let mut all = vec![];
         self.ahead += if dark { 0. } else { now.dt * RATE };
         let whole = (self.ahead + 1e-3).floor();

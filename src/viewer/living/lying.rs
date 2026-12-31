@@ -119,7 +119,7 @@ impl Things {
         }
         self.set_out = Some(now.parish.now);
         let begins = last.is_none() && !now.parish.has_set_out();
-        let dark = begins || now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = begins || now.is_dark();
         let eye = now.view.eye;
         now.parish
             .sets_out(|at| dark || at.distance(eye) > SIGHT + REACH);
@@ -131,7 +131,7 @@ impl Things {
             return;
         };
         let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         let which = job.which(&now.parish.lying);
         let lost = !job.has_it() && which.is_none();
         let ends = now.fights() || !bare || dark || now.parish.is_held() || lost;

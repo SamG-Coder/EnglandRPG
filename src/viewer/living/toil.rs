@@ -274,8 +274,7 @@ impl System for Toil {
         let (Some(walk), Some(at)) = (self.walk.clone(), &mut self.at) else {
             return Ok(());
         };
-        let bare = now.bout.as_ref().is_none_or(|bout| bout.duel.bare());
-        if now.fights() || !bare {
+        if now.is_called_off() {
             self.at = None;
             return Ok(());
         }

@@ -646,7 +646,7 @@ impl Hauler {
         if !matches!(self.he, Up::Away) {
             return;
         }
-        let dark = now.passage.is_some_and(|it| it.dark() >= 1.);
+        let dark = now.is_dark();
         let hidden = |at: Vec2| {
             let at = at.extend(now.floor.ground_height(at));
             let behind = || !now.floor.in_sight(now.lens.eye, at + 1.5 * Vec3::Z);

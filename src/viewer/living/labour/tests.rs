@@ -239,6 +239,28 @@ fn whoever_asks_him_at_his_work_gets_his_answer_before_the_work() {
     assert!(blows(&it), "{}", it.living.hint());
 }
 
+/// They lead him away from the bellows, and his hands do not stay there.
+#[test]
+fn whoever_is_led_away_lets_go_of_his_work() {
+    let mut it = stage(FIRST, Vec2::new(-15.8, 27.5), 7.5);
+    let calling = Calling::of("smith").unwrap();
+    assert_eq!(it.living.parish.serve(calling), Some(true));
+    while (it.living.parish.next_task()).is_some_and(|task| task.id == "coal") {
+        it.living.parish.did_task("coal");
+    }
+    take(&mut it, Vec2::new(-15.6, 28.), Post::Bellows);
+    it.draw(1. / 60.);
+    assert!(it.living.systems.labour.at.is_some());
+    it.living.parish.led = Some(crate::parish::Led {
+        until: it.living.parish.now.next(5.),
+        at: [[-15., 27.]; 2],
+        line: String::new(),
+        then: None,
+    });
+    it.draw(1. / 60.);
+    assert!(it.living.systems.labour.at.is_none() && it.living.systems.labour.way().is_none());
+}
+
 #[test]
 fn the_two_of_them_make_a_shoe_and_he_is_paid_for_the_day() {
     for cast in [FIRST, LAST] {
