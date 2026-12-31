@@ -1,5 +1,5 @@
-"""A sheaf of wheat, the same corn spread to be threshed, the heap that is swept
-together and a bundle of threshed straw, for the living village.
+"""Corn spread to be threshed, the heap that is swept together and a bundle of
+threshed straw, for the living village. tools/way/in_hand.py makes the sheaf.
 
     blender.exe tools/blender/threshing.py [NAME ...] fixtures/life
 
@@ -25,10 +25,6 @@ import corn
 import objects
 from corn import STALKS, TAU, ease, unit
 
-# The sheaf: how thick it is from the cut end to the ears.
-SHEAF_Z = (-0.52, -0.34, -0.14, -0.03, 0.03, 0.14, 0.32, 0.46, 0.56)
-SHEAF_R = (0.190, 0.165, 0.140, 0.130, 0.130, 0.143, 0.181, 0.203, 0.196)
-SHEAF_STEMS, SHEAF_EARS, INNER_EARS, FAR_EARS, SHEAF_BUTTS = 420, 92, 92, 310, 80
 # The bundle of straw.
 STRAW_Z = (-0.50, -0.34, -0.14, -0.03, 0.03, 0.14, 0.32, 0.46, 0.53)
 STRAW_R = (0.185, 0.172, 0.156, 0.148, 0.148, 0.157, 0.176, 0.186, 0.176)
@@ -217,73 +213,6 @@ def band(rng, bundle, thick, high, strands, tint):
 
 def beard_of(rng, count, share, low=0.045, high=0.085):
     return np.where(rng.random(count) < share, rng.uniform(low, high, count), 0.0)
-
-
-def sheaf():
-    rng = np.random.default_rng(2)
-    b = Bundle(rng, SHEAF_Z, SHEAF_R, 0.12)
-    parts = [b.core(-0.505, 0.400, 0.93, 11, 0.72)]
-    # Between the ears one looks down on others in the dark.
-    parts.append(b.core(0.385, 0.425, None, 4, 0.42, corn.HEADS, corn.HEAD_PITCH, 16, ([0, 0.5, 1], [0.93, 0.70, 0.0])))
-    n = FAR_EARS
-    angle, deep = rng.uniform(0, TAU, n), 0.99 * np.sqrt(rng.random(n))
-    low = b.at(0.385 + 0.050 * (1 - deep**2) + rng.normal(0, 0.014, n), angle, deep)
-    lean = unit(low * [1, 1, 0] + [0, 0, 0.36] + rng.normal(0, 0.05, (n, 3)))
-    parts.append(
-        corn.far_ears(
-            rng, low, lean, unit(low * [1, 1, 0] + rng.normal(0, 0.10, (n, 3))), rng.uniform(0.070, 0.098, n), 0.95
-        )
-    )
-    parts.append(cut_end(rng, b, -0.505, 0.95, 0.85))
-    # The outside. The first of them carry the ears that are seen best.
-    tints = tone(rng, SHEAF_STEMS)
-    stems, p, out, size = bound(
-        rng, b, SHEAF_STEMS, -0.518, 0.455, (0, 0.42, 0.62, 1), (0.93, 1.02), (0.0017, 0.0025), tints, SHEAF_EARS
-    )
-    parts.append(stems)
-    n = SHEAF_EARS
-    ahead = unit(p[:n, -1] - p[:n, -2])
-    droop = unit(ahead + out[:n, -1] * rng.uniform(0.02, 0.50, (n, 1)))
-    face = unit(rng.normal(0, 1, (n, 3)) + 0.8 * out[:n, -1])
-    curve = out[:n, -1] * rng.uniform(0, 0.020, (n, 1)) + rng.normal(0, 0.005, (n, 3))
-    parts += corn.ears(
-        rng, p[:n, -1], droop, face, rng.uniform(0.070, 0.098, n), 16, 3, beard_of(rng, n, 0.30), 0.98, curve=curve
-    )
-    # Ears of the stalks further inside, which fill the end.
-    n = INNER_EARS
-    angle, deep = rng.uniform(0, TAU, n), 0.94 * rng.random(n) ** 0.42
-    z = 0.480 + 0.050 * (1 - deep**2) + rng.normal(0, 0.022, n)
-    top = b.at(z, angle, deep)
-    lean = unit(np.stack([top[:, 0], top[:, 1], np.full(n, 0.45)], axis=1) + rng.normal(0, 0.09, (n, 3)))
-    foot = np.linspace(-0.120, 0, 2)[None, :, None] * lean[:, None] + top[:, None]
-    parts.append(
-        corn.tubes(
-            foot, 0.0016, unit(rng.normal(0, 1, (n, 3)))[:, None], rng.integers(STALKS, size=n), 0.9, sides=3,
-            tint=tone(rng, n)
-        )
-    )
-    parts += corn.ears(
-        rng, top, lean, unit(rng.normal(0, 1, (n, 3))), rng.uniform(0.068, 0.092, n), 12, 2, beard_of(rng, n, 0.25),
-        0.94, rings=2
-    )
-    # Single stalks stand out of the cut end.
-    n = SHEAF_BUTTS
-    angle, deep = rng.uniform(0, TAU, n), 0.99 * np.sqrt(rng.random(n))
-    foot = b.at(np.full(n, -0.49), angle, deep)
-    lean = unit(foot * [0.35, 0.35, 0] + [0, 0, -0.5] + rng.normal(0, 0.03, (n, 3)))
-    end = foot + lean * rng.uniform(0.018, 0.046, n)[:, None]
-    path = np.stack([foot, end], axis=1)
-    r, which = rng.uniform(0.0017, 0.0025, n), rng.integers(STALKS, size=n)
-    side = unit(np.cross(lean, rng.normal(0, 1, (n, 3))))
-    tints = tone(rng, n, 0.8, 1.12)
-    parts.append(corn.tubes(path, r[:, None], side[:, None], which, 0.0, tint=tints))
-    parts.append(corn.caps(end, lean, side, 1.0 * r, which))
-    # And the ends of the outer ones, cut by the sickle.
-    ahead = p[:, 0] - p[:, 1]
-    parts.append(corn.caps(p[:, 0], ahead, out[:, 0], size[:, 0], rng.integers(4, size=len(p))))
-    parts += band(rng, b, 0.017, 0.024, 7, 1.02)
-    parts.append(loose_leaves(rng, b, 34, (-0.40, 0.30), 1.0))
-    return parts
 
 
 def loose_leaves(rng, b, count, span, tint):
@@ -676,7 +605,6 @@ def make(folder, name, parts, chart):
 
 
 MODELS = {
-    "sheaf": lambda: [sheaf()],
     "spread": lambda: [fresh(), beaten(), threshed()],
     "corn-heap": lambda: [heap(wide, high, 50 + i) for i, (wide, high) in enumerate(HEAPS)],
     "straw-bundle": lambda: [straw_bundle()],
