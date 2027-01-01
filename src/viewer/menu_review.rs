@@ -323,7 +323,7 @@ impl Live {
             self.test_click(o, Volume(Bus::Rain, -5))?;
             self.test_click(o, Volume(Bus::Steps, -5))?;
             self.page_shot(o, Page::Audio, dir, "audio")?;
-            let levels = self.pause.audio_levels().context("missing audio page")?;
+            let levels = self.pause.audio_levels();
             ensure!(
                 levels.rain == 95
                     && levels.steps == 95
@@ -346,8 +346,7 @@ impl Live {
             }
             self.test_click(o, RestoreAudio)?;
             ensure!(
-                self.pause.audio_levels().context("missing audio page")?
-                    == crate::sound::Levels::FULL,
+                self.pause.audio_levels() == crate::sound::Levels::FULL,
                 "wrong volume reset"
             );
             self.test_click(o, Back)?;

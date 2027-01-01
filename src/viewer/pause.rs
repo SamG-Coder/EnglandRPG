@@ -147,12 +147,17 @@ impl Pause {
         self.edit.nvidia.presentation = had;
         true
     }
-    pub(super) fn audio_levels(&self) -> Option<crate::sound::Levels> {
+    pub(super) fn audio_levels(&self) -> crate::sound::Levels {
         match self.page {
-            None => Some(self.active.audio),
-            Some(Page::Audio) => Some(self.edit.audio),
-            _ => None,
+            Some(Page::Audio) => self.edit.audio,
+            _ => self.active.audio,
         }
+    }
+
+    /// Whether the world is silent behind a page. Where he sets how loud it is
+    /// he has to hear it.
+    pub(super) fn hides_the_world(&self) -> bool {
+        self.page.is_some_and(|page| page != Page::Audio)
     }
 
     /// What he saved holds. The start overrules only what it names.
@@ -439,9 +444,6 @@ impl Live {
 
     pub(super) fn show_page(&mut self, page: Page) {
         self.pad.reset();
-        if let Some(audio) = &mut self.audio {
-            audio.suspend();
-        }
         self.pause.recapture = self.input.captured;
         self.mouse_look(false);
         self.input.cancel_motion();
@@ -543,7 +545,8 @@ impl Live {
             }
             let over = self
                 .pause_panel()
-                .is_some_and(|panel| panel.hover.is_some());
+                .and_then(|panel| panel.hover)
+                .is_some_and(|action| !matches!(action, Action::Look(_)));
             self.window.set_cursor(if over {
                 CursorIcon::Pointer
             } else if self.over_him() {
@@ -795,6 +798,12 @@ impl Live {
             Use(row) => self.use_thing(row),
             Mark(row, follows) => self.mark_quest(row, follows),
             Scroll(rows) => self.scroll_pack(rows),
+            Look(_) => {}
+            Turn => {
+                if let Some(Page::Map(chart)) = p.page {
+                    p.set_page(Page::Map(chart.turned()));
+                }
+            }
             RestartFight => match self.begin_again() {
                 Ok(()) => self.resume(true),
                 Err(reason) => {

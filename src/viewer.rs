@@ -838,12 +838,19 @@ impl Live {
     }
     fn present_frame(&mut self) -> Result<()> {
         if let Some(audio) = &mut self.audio {
-            if let Some(mut levels) = self.pause.audio_levels().filter(|_| self.input.focused) {
+            if self.input.focused {
+                let mut levels = self.pause.audio_levels();
                 // The night is quiet too, though not silent.
                 let dark = self.work.as_ref().map_or(0., |work| work.week.dark());
                 let dark = self.living.as_ref().map_or(dark, |living| living.quiet());
                 levels.master = (f32::from(levels.master) * (1. - 0.86 * dark)).round() as u8;
-                audio.update(self.renderer.sound_field()?, levels);
+                let field = self.renderer.sound_field()?;
+                if self.pause.hides_the_world() {
+                    let seconds = self.clock.elapsed().as_secs_f32().min(0.25);
+                    audio.behind_a_page(field, levels, seconds);
+                } else {
+                    audio.update(field, levels);
+                }
             } else {
                 audio.suspend();
             }

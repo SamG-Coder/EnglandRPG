@@ -421,10 +421,13 @@ impl Parish {
         }
     }
 
-    /// All of it for a map, each thing in its own place, with its seal.
-    pub fn all_there(&self) -> Vec<(Seal, Place, Vec2)> {
+    /// All of it for a map, each thing in its own place, with its seal and its name.
+    pub fn all_there(&self) -> Vec<(Seal, Place, Vec2, String)> {
         let letters = self.letters();
-        let there = |goal: Goal| Some((self.seal(&goal, &letters), goal.place, self.lies(&goal)?));
+        let there = |goal: Goal| {
+            let (seal, at) = (self.seal(&goal, &letters), self.lies(&goal)?);
+            Some((seal, goal.place, at, goal.name))
+        };
         let all = self.led_to(self.goals());
         all.into_iter().filter_map(there).collect()
     }

@@ -49,6 +49,18 @@ fn views() -> impl Iterator<Item = (u8, PackView)> {
 }
 
 #[test]
+fn the_book_answers_the_pointer() -> anyhow::Result<()> {
+    for shelf in [Shelf::PACK, Shelf::TRADE, Shelf::CHEST].concat() {
+        let top = PackView { shelf, first: 0 };
+        for view in [top, top.scroll(3, 21)] {
+            let least = answers(pack(21, view))?;
+            assert!(least.0 > 0.35, "{view:?}: {least:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn every_thing_in_the_pack_can_be_reached_with_the_mouse_and_with_keys() {
     for (count, view) in views() {
         let p = pack(count, view);

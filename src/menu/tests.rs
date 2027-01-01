@@ -787,6 +787,63 @@ fn arrows_reach_every_control_while_a_fight_is_loaded() {
     }
 }
 
+/// The least share of a button that looks different while he points at it, and
+/// which button that is.
+fn answers(mut p: Panel) -> anyhow::Result<(f32, Option<Action>)> {
+    let size = [1600, 900];
+    let g = Geometry::of(p.page, size);
+    let (plain, rect) = raster(p, size)?;
+    let mut least = (1., None);
+    for b in p.buttons().into_iter().filter(|b| b.enabled) {
+        p.hover = Some(b.action);
+        let lit = raster(p, size)?.0;
+        let Rect(x, y, w, h) = b.bounds;
+        let [x0, x1] = [x, x + w].map(|v| (v as f32 * g.scale) as usize);
+        let [y0, y1] = [y, y + h].map(|v| (v as f32 * g.scale) as usize);
+        let cells = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * rect.x as usize + x));
+        let (all, other) = cells.fold((0, 0), |(all, other), i| {
+            let far = (0..4).any(|k| plain[i][k].abs_diff(lit[i][k]) > 14);
+            (all + 1, other + usize::from(far))
+        });
+        let share = other as f32 / all as f32;
+        if share < least.0 {
+            least = (share, Some(b.action));
+        }
+    }
+    Ok(least)
+}
+
+/// Wherever he can click, the picture changes as soon as he points at it.
+#[test]
+fn every_button_answers_the_pointer() -> anyhow::Result<()> {
+    let all = [
+        Page::Pause,
+        Page::Options,
+        Page::Audio,
+        Page::Resolution,
+        Page::Upscaler,
+        Page::Viewpoints,
+        Page::Weather,
+        Page::Scene,
+        Page::Confirm,
+        Page::Quit,
+        Page::Fight(Sheet::START),
+    ];
+    for page in all {
+        for studio in [false, true] {
+            let mut p = match page {
+                Page::Fight(_) => fight(true, page),
+                _ => panel(studio, page),
+            };
+            p.scene.titled = true;
+            p.scene.living = true;
+            let least = answers(p)?;
+            assert!(least.0 > 0.5, "{page:?}: {least:?}");
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn fight_text_stays_inside_the_panel() -> anyhow::Result<()> {
     let mut pages = vec![Page::Options];

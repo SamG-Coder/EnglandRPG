@@ -88,6 +88,7 @@ impl Recorder {
             blow: None,
             hour: 12.,
             mouth: None,
+            page: false,
         });
         for _ in 0..RATE / 60 {
             for x in self.mixer.sample().to_array() {

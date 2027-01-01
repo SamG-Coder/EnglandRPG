@@ -16,6 +16,8 @@ const INK: Colour = [21, 26, 24];
 
 /// How large the names of the tabs are.
 pub const TAB: f32 = 17.;
+/// How strong the gold is behind a line at which he points.
+const HOT: f32 = 0.27;
 
 /// How wide a line of the menu is.
 pub(super) fn width(text: &str, size: f32) -> Option<f32> {
@@ -278,7 +280,7 @@ impl Canvas {
             [134, 136, 127]
         } else if primary {
             INK
-        } else if hot || b.checked {
+        } else if b.checked && !hot {
             GOLD
         } else {
             PAPER
@@ -294,14 +296,15 @@ impl Canvas {
                 area,
                 GOLD,
                 if down {
-                    0.26
+                    0.36
                 } else if hot {
-                    0.16
+                    HOT
                 } else {
                     0.09
                 },
             );
-            self.fill(Rect(x, y + 3, 3, h - 6), GOLD, 0.95);
+            let wide = if hot { 5 } else { 3 };
+            self.fill(Rect(x, y + 3, wide, h - 6), GOLD, 0.95);
         }
         if !primary {
             if matches!(b.kind, Kind::Step | Kind::Secondary | Kind::Primary) {
@@ -312,15 +315,15 @@ impl Canvas {
                     Rect(x, y, 1, h),
                     Rect(x + w - 1, y, 1, h),
                 ] {
-                    self.fill(r, GOLD, 0.40);
+                    self.fill(r, GOLD, if hot { 1. } else { 0.40 });
                 }
             } else if !link || b.action != Action::Open(Page::Quit) {
                 self.line(
                     [x as f32, (y + h) as f32],
                     [(x + w) as f32, (y + h) as f32],
-                    1.,
-                    SOFT,
-                    0.21,
+                    if hot { 2. } else { 1. },
+                    if hot { GOLD } else { SOFT },
+                    if hot { 0.8 } else { 0.21 },
                 );
             }
         }
@@ -333,14 +336,14 @@ impl Canvas {
                 }
                 self.heading(
                     b.label,
-                    x + 40,
+                    x + if hot { 48 } else { 40 },
                     middle,
                     if b.action == Action::Open(Page::Quit) {
                         25.
                     } else {
                         30.
                     },
-                    if active { GOLD } else { accent },
+                    if active && !hot { GOLD } else { accent },
                 );
             }
             Kind::Setting => {
@@ -352,7 +355,8 @@ impl Canvas {
                     if b.enabled { GOLD } else { SOFT },
                     Align::Right,
                 );
-                let (rx, my) = ((x + w - 20) as f32, middle as f32);
+                let rx = (x + w - if hot { 15 } else { 20 }) as f32;
+                let my = middle as f32;
                 for side in [1., -1.] {
                     self.line([rx - 3., my + side * 5.], [rx + 2., my], 1.7, accent, 0.85);
                 }
@@ -713,7 +717,7 @@ impl Canvas {
 
 pub fn raster(panel: Panel, output: [u32; 2]) -> Result<(Vec<[u8; 4]>, UVec4)> {
     match panel.page {
-        Page::Map(chart) => return super::chart::raster(chart, output),
+        Page::Map(chart) => return super::chart::raster(chart, panel.hover, output),
         Page::Pack(view) => {
             return super::book::raster(view, panel.scene.stock, panel.hover, output);
         }

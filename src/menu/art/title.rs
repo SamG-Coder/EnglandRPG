@@ -196,20 +196,20 @@ impl View {
         let Rect(x, y, w, h) = self.row(i);
         let hot = i == self.focus && line.enabled;
         let middle = y + h / 2;
-        let colour = match (line.enabled, hot) {
-            (false, _) => [112, 116, 108],
-            (_, true) => GOLD,
-            _ => PAPER,
+        let colour = match line.enabled {
+            false => [112, 116, 108],
+            true => PAPER,
         };
         if hot {
-            it.fill(Rect(x, y, w, h), GOLD, 0.13);
-            it.fill(Rect(x, y + 3, 3, h - 6), GOLD, 0.95);
+            it.fill(Rect(x, y, w, h), GOLD, super::HOT);
+            it.fill(Rect(x, y + 3, 5, h - 6), GOLD, 0.95);
             it.diamond((x + 20) as f32, middle as f32, 4., GOLD);
         }
         let ends = [x as f32, (x + w) as f32].map(|x| [x, (y + h) as f32]);
         it.line(ends[0], ends[1], 1., SOFT, 0.18);
         let size = if self.page == Page::Title { 32. } else { 23. };
-        it.heading(&line.label, x + 40, middle, size, colour);
+        let from = x + if hot { 48 } else { 40 };
+        it.heading(&line.label, from, middle, size, colour);
         let soft = if hot { PAPER } else { SOFT };
         it.text(&line.value, [x + w - 16, middle], 18., soft, Align::Right);
     }

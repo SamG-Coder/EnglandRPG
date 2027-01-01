@@ -1,7 +1,10 @@
 //! The map that he carries, some skins on which somebody has drawn the country
 //! round York, the road to the north and the land at Loch Ness (tools/map). It lies over the picture
 //! with a mark for the place where he is and one for whatever waits for him.
-use super::scale::{Picture, Size, packed, scaled};
+use super::{
+    Action,
+    scale::{Picture, Size, packed, scaled},
+};
 use crate::{
     legend::{compass, face},
     parish::{Place, goals},
@@ -26,8 +29,14 @@ const HINTS: [&str; 2] = ["M   Close", "Space   Next map"];
 const PAD_HINTS: [&str; 2] = ["N   Close", "L   Next map"];
 /// Between the two of them, against the height of the letters.
 const APART: f32 = 2.4;
+/// How large a seal is, and how large if he points at it.
+const SEALS: [f32; 2] = [1.12, 1.55];
+/// So near to the middle of a mark he points at it.
+const NEAR: f32 = 27.;
 const RED: [f32; 3] = [0.69, 0.13, 0.08];
 const INK: [f32; 3] = [0.16, 0.10, 0.06];
+const PALE: [f32; 3] = [1., 0.957, 0.864];
+const GOLD: [f32; 3] = [0.965, 0.745, 0.330];
 
 /// One of them, on the skin in shares of its sides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +46,7 @@ pub struct Mark {
     at: [u16; 2],
     /// Where he looks, in degrees from the top to the right.
     turn: u16,
+    name: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +110,7 @@ impl Mark {
         place: Place,
         at: Vec2,
         looks: Option<Vec2>,
+        name: &'static str,
     ) -> Option<(u8, Self)> {
         let (sheet, skin) =
             (SKINS.iter().enumerate()).find(|(_, it)| it.places.contains_key(&place))?;
@@ -112,7 +123,13 @@ impl Mark {
         let share = here / Vec2::from(skin.size);
         let at = share.to_array().map(|v| (v.clamp(0., 1.) * FINE) as u16);
         let turn = turn as u16;
-        Some((sheet as u8, Self { kind, at, turn }))
+        let mark = Self {
+            kind,
+            at,
+            turn,
+            name,
+        };
+        Some((sheet as u8, mark))
     }
 }
 
@@ -126,12 +143,12 @@ impl Chart {
     /// waits for him, each in its own place.
     pub fn new(
         him: (Place, Vec2, Vec2),
-        waits: impl IntoIterator<Item = (goals::Seal, Place, Vec2)>,
+        waits: impl IntoIterator<Item = (goals::Seal, Place, Vec2, &'static str)>,
     ) -> Self {
         let (place, at, looks) = him;
-        let own = Mark::new(None, place, at, Some(looks));
+        let own = Mark::new(None, place, at, Some(looks), "You are here");
         let rest = (waits.into_iter())
-            .filter_map(|(seal, place, at)| Mark::new(Some(seal), place, at, None));
+            .filter_map(|(seal, place, at, name)| Mark::new(Some(seal), place, at, None, name));
         let mut marks = [None; MARKS];
         for (slot, mark) in marks.iter_mut().zip(own.into_iter().chain(rest)) {
             *slot = Some(mark);
@@ -148,6 +165,133 @@ impl Chart {
             sheet: (self.sheet + 1) % PICTURES.len() as u8,
             ..self
         }
+    }
+
+    /// The mark to which this point of the picture is nearest, or one of the
+    /// lines at the foot of the map.
+    pub fn under(self, output: [u32; 2], point: [u32; 2]) -> Option<Action> {
+        let plan = Plan::new(self.sheet, output);
+        let p = Vec2::from(point.map(|v| v as f32 + 0.5)) - Vec2::from(plan.corner);
+        let far = |mark: &Mark| plan.at(mark).distance(p);
+        let marks = self.marks.iter().enumerate();
+        let near = marks
+            .filter_map(|(i, it)| it.as_ref().map(|(on, mark)| (i, *on, far(mark))))
+            .filter(|(_, on, far)| *on == self.sheet && *far < NEAR * plan.unit)
+            .min_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((i, ..)) = near {
+            return Some(Action::Look(i as u8));
+        }
+        let at = plan.hints(face()?).into_iter().position(|hint| {
+            let [from, to] = hint.across;
+            (from..to).contains(&p.x) && (plan.size[1] as f32..plan.high() as f32).contains(&p.y)
+        })?;
+        Some([Action::Back, Action::Turn][at])
+    }
+}
+
+/// For a try, which points by names.
+impl Chart {
+    pub(super) fn named(self, label: &str) -> Option<Action> {
+        let lines = HINTS.iter().position(|hint| hint.ends_with(label));
+        if let Some(i) = lines {
+            return Some([Action::Back, Action::Turn][i]);
+        }
+        let own = |it: &Option<(u8, Mark)>| {
+            it.is_some_and(|(on, mark)| on == self.sheet && mark.name == label)
+        };
+        let i = self.marks.iter().position(own)?;
+        Some(Action::Look(i as u8))
+    }
+
+    pub(super) fn center(self, size: [u32; 2], action: Action) -> [u32; 2] {
+        let plan = Plan::new(self.sheet, size);
+        let low = plan.size[1] as f32 + 0.5 * plan.foot as f32;
+        let line = |i: usize| {
+            let hints = face().map(|font| plan.hints(font));
+            hints.map(|it| Vec2::new(0.5 * (it[i].across[0] + it[i].across[1]), low))
+        };
+        let at = match action {
+            Action::Look(i) => self.marks[usize::from(i)].map(|(_, mark)| plan.at(&mark)),
+            Action::Turn => line(1),
+            _ => line(0),
+        };
+        let at = at.unwrap_or_default() + Vec2::from(plan.corner);
+        at.to_array().map(|v| v as u32)
+    }
+}
+
+/// How the map lies in a picture.
+struct Plan {
+    unit: f32,
+    /// The skin, without the line below it.
+    size: Size,
+    foot: usize,
+    corner: [f32; 2],
+}
+
+/// One of the lines at the foot, with its ink.
+struct Hint {
+    across: [f32; 2],
+    cells: Vec<(i32, i32, f32)>,
+}
+
+impl Plan {
+    fn new(sheet: u8, [w, h]: [u32; 2]) -> Self {
+        let unit = (h as f32 / 1440.).min(w as f32 / 2000.);
+        let foot = (FOOT * unit) as usize;
+        let own = Vec2::from(SKINS[usize::from(sheet)].size);
+        let room = Vec2::new(w as f32 * FILLS[0], h as f32 * FILLS[1] - foot as f32);
+        let scale = (room / own).min_element().min(LARGER);
+        let size @ [sw, sh] = (own * scale).round().to_array().map(|v| v.max(1.) as usize);
+        let corner = [
+            (w as usize - sw) / 2,
+            (h as usize).saturating_sub(sh + foot) / 2,
+        ];
+        Self {
+            unit,
+            size,
+            foot,
+            corner: corner.map(|v| v as f32),
+        }
+    }
+
+    fn high(&self) -> usize {
+        self.size[1] + self.foot
+    }
+
+    fn at(&self, mark: &Mark) -> Vec2 {
+        let size = Vec2::from(self.size.map(|v| v as f32));
+        Vec2::from(mark.at.map(|v| f32::from(v) / FINE)) * size
+    }
+
+    /// They end at the right edge of the skin.
+    fn hints(&self, font: &fontdue::Font) -> [Hint; 2] {
+        let hints = if crate::pad::hints() {
+            PAD_HINTS
+        } else {
+            HINTS
+        };
+        let size = 28. * self.unit;
+        let apart = (APART * size) as i32;
+        let mut wide = 0;
+        let mut all = hints.map(|hint| {
+            let (from, mut cells) = (wide, vec![]);
+            crate::legend::prompt(font, hint, size, |x, y, ink, _| {
+                wide = wide.max(from + x);
+                cells.push((from + x, y, ink));
+            });
+            let across = [from as f32, wide as f32];
+            wide += apart;
+            Hint { across, cells }
+        });
+        let left = self.size[0] as i32 - wide;
+        for hint in &mut all {
+            let more = 0.3 * apart as f32;
+            let [from, to] = hint.across.map(|x| x + left as f32);
+            hint.across = [from - more, to + more];
+            hint.cells.iter_mut().for_each(|cell| cell.0 += left);
+        }
+        all
     }
 }
 
@@ -192,15 +336,59 @@ fn himself(unit: f32, turn: f32, d: Vec2) -> Vec4 {
     out
 }
 
-pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UVec4)> {
-    let unit = (h as f32 / 1440.).min(w as f32 / 2000.);
-    let foot = (FOOT * unit) as usize;
-    let sheet = usize::from(chart.sheet);
-    let own = Vec2::from(SKINS[sheet].size);
-    let room = Vec2::new(w as f32 * FILLS[0], h as f32 * FILLS[1] - foot as f32);
-    let scale = (room / own).min_element().min(LARGER);
-    let [sw, sh] = (own * scale).round().to_array().map(|v| v.max(1.) as usize);
-    let mut pixels = skin(sheet, [sw, sh])?;
+/// The name of a mark on a strip of skin beside it, with a red edge.
+fn label(name: &str, at: Vec2, unit: f32, [sw, sh]: Size, put: &mut impl FnMut(i32, i32, Vec4)) {
+    if name.is_empty() {
+        return;
+    }
+    let high = 30. * unit;
+    let (words, feet) = compass::words(name, high, INK);
+    let (wide, tall) = (words.w as f32 + 22. * unit, 2.2 * high);
+    // To the right of it, or to the left where the skin ends.
+    let far = 32. * unit;
+    let right = at.x + far + wide < sw as f32;
+    let x = if right { at.x + far } else { at.x - far - wide };
+    let y = (at.y - 0.5 * tall).clamp(0., (sh as f32 - tall).max(0.));
+    let corner = Vec2::new(x, y).round();
+    let size = Vec2::new(wide, tall).round();
+    let edge = (2. * unit).max(1.);
+    for v in 0..size.y as i32 {
+        for u in 0..size.x as i32 {
+            let p = Vec2::new(u as f32, v as f32) + 0.5;
+            let to_edge = p.min(size - p).min_element();
+            let [r, g, b] = if to_edge < edge {
+                RED
+            } else {
+                [0.955, 0.905, 0.790]
+            };
+            let share = if to_edge < edge { 0.85 } else { 0.94 };
+            put(
+                corner.x as i32 + u,
+                corner.y as i32 + v,
+                Vec4::new(r, g, b, 1.) * share,
+            );
+        }
+    }
+    let from = corner + Vec2::new(11. * unit, 1.62 * high - feet as f32).round();
+    for (i, cell) in words.cells.iter().enumerate() {
+        let [u, v] = [i % words.w, i / words.w].map(|v| v as i32);
+        put(from.x as i32 + u, from.y as i32 + v, *cell);
+    }
+}
+
+pub(super) fn raster(
+    chart: Chart,
+    hover: Option<Action>,
+    output: [u32; 2],
+) -> Result<(Vec<[u8; 4]>, UVec4)> {
+    let plan = Plan::new(chart.sheet, output);
+    let Plan {
+        unit,
+        size: [sw, sh],
+        foot,
+        ..
+    } = plan;
+    let mut pixels = skin(usize::from(chart.sheet), plan.size)?;
     pixels.resize(sw * (sh + foot), [0; 4]);
     let mut put = |x: i32, y: i32, over: Vec4| {
         if over.w > 0. && (0..sw as i32).contains(&x) && (0..(sh + foot) as i32).contains(&y) {
@@ -208,13 +396,20 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
         }
     };
     let font = face().context("a map requires a system typeface")?;
-    let here = |mark: &Mark| {
-        Vec2::from(mark.at.map(|v| f32::from(v) / FINE)) * Vec2::new(sw as f32, sh as f32)
-    };
-    // His own mark comes last, so that nothing hides it.
-    let marks = chart.marks.iter().flatten().rev();
-    for (_, mark) in marks.filter(|(on, _)| *on == chart.sheet) {
-        let at = here(mark);
+    // His own mark comes after the others, so that nothing hides it, and last
+    // of all the one at which he points.
+    let marks = || chart.marks.iter().enumerate().rev();
+    let shown = |i: usize| hover == Some(Action::Look(i as u8));
+    let order = marks()
+        .filter(|(i, _)| !shown(*i))
+        .chain(marks().filter(|(i, _)| shown(*i)));
+    let here = order.filter_map(|(i, it)| Some((i, it.as_ref()?)));
+    for (i, (_, mark)) in here.filter(|(_, (on, _))| *on == chart.sheet) {
+        let at = plan.at(mark);
+        let over = shown(i);
+        if over {
+            label(mark.name, at, unit, [sw, sh], &mut put);
+        }
         let Some(kind) = mark.kind else {
             let far = (24. * unit).ceil() as i32;
             for y in -far..=far {
@@ -226,18 +421,13 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
             }
             continue;
         };
-        let seal = compass::seal(1.12 * unit, kind, false);
+        let seal = compass::seal(SEALS[usize::from(over)] * unit, kind, false);
         let corner = (at - 0.5 * seal.w as f32).round();
         for (i, cell) in seal.cells.iter().enumerate() {
             let [x, y] = [i % seal.w, i / seal.w].map(|v| v as i32);
             put(corner.x as i32 + x, corner.y as i32 + y, *cell);
         }
     }
-    let hints = if crate::pad::hints() {
-        PAD_HINTS
-    } else {
-        HINTS
-    };
     // What the colours mean stands on the left below it.
     let row = sh as f32 + 0.62 * foot as f32;
     let mut at = 0.01 * sw as f32;
@@ -250,34 +440,31 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
             put(corner.x as i32 + x, corner.y as i32 + y, *cell);
         }
         at += dot.w as f32 + 3. * unit;
-        let (name, feet) = compass::words(kind.name(), high);
+        let (name, feet) = compass::words(kind.name(), high, compass::SKIN);
         for (i, cell) in name.cells.iter().enumerate() {
             let [x, y] = [i % name.w, i / name.w].map(|v| v as i32);
             put(at as i32 + x, row as i32 - feet + y, *cell);
         }
         at += name.w as f32 + 20. * unit;
     }
-    let size = 28. * unit;
-    let mut cells = vec![];
-    let mut wide = 0;
-    for hint in hints {
-        let from = wide;
-        crate::legend::prompt(font, hint, size, |x, y, ink, _| {
-            wide = wide.max(from + x);
-            cells.push((from + x, y, ink));
-        });
-        wide += (APART * size) as i32;
+    let line = sh as i32 + (0.58 * foot as f32) as i32;
+    for (hint, action) in (plan.hints(font).into_iter()).zip([Action::Back, Action::Turn]) {
+        let over = hover == Some(action);
+        let [r, g, b] = if over { GOLD } else { PALE };
+        for (x, y, ink) in hint.cells {
+            put(x, line + y, Vec4::new(r, g, b, 1.) * ink);
+        }
+        if over {
+            let [from, to] = hint.across.map(|x| x as i32);
+            let thick = (2. * unit).max(1.) as i32;
+            let below = (sh + foot) as i32 - thick;
+            for (x, y) in (from..to).flat_map(|x| (0..thick).map(move |y| (x, below + y))) {
+                put(x, y, Vec4::new(r, g, b, 1.) * 0.9);
+            }
+        }
     }
-    let left = sw as i32 - wide;
-    for (x, y, ink) in cells {
-        let pale = Vec4::new(1., 0.957, 0.864, 1.) * ink;
-        put(left + x, sh as i32 + (0.58 * foot as f32) as i32 + y, pale);
-    }
-    let [x, y] = [
-        (w as usize - sw) / 2,
-        (h as usize).saturating_sub(sh + foot) / 2,
-    ];
-    let place = x as u32 | ((y as u32) << 16);
+    let [x, y] = plan.corner.map(|v| v as u32);
+    let place = x | (y << 16);
     let what = crate::legend::PAGE | crate::legend::SKIN;
     Ok((
         pixels,
@@ -350,11 +537,17 @@ mod tests {
     #[test]
     fn the_marks_keep_their_place_when_he_goes_to_another_one() {
         let waits = [
-            (goals::Seal::of(goals::Kind::Story), Place::York, Vec2::ZERO),
+            (
+                goals::Seal::of(goals::Kind::Story),
+                Place::York,
+                Vec2::ZERO,
+                "The first",
+            ),
             (
                 goals::Seal::of(goals::Kind::Home),
                 Place::Wharram,
                 Vec2::ZERO,
+                "The second",
             ),
         ];
         let marks = |place| Chart::new((place, Vec2::ZERO, Vec2::Y), waits).marks;
@@ -371,11 +564,11 @@ mod tests {
     fn a_skin_fits_into_every_picture() {
         let him = (Place::Wharram, Vec2::ZERO, Vec2::Y);
         let story = goals::Seal::of(goals::Kind::Story);
-        let waits = [(story, Place::York, Vec2::ZERO)];
+        let waits = [(story, Place::York, Vec2::ZERO, "To the sheriff")];
         let chart = Chart::new(him, waits);
         for size in [[1280, 720], [2560, 1440], [3440, 1440]] {
             for chart in [chart, chart.turned(), chart.turned().turned()] {
-                let (pixels, rect) = raster(chart, size).unwrap();
+                let (pixels, rect) = raster(chart, None, size).unwrap();
                 assert_eq!(pixels.len(), (rect.x * rect.y) as usize);
                 let [x, y] = [rect.z & 0xffff, rect.z >> 16];
                 assert!(x + rect.x <= size[0] && y + rect.y <= size[1]);
@@ -384,5 +577,25 @@ mod tests {
                 assert!(covered * 2 > pixels.len());
             }
         }
+    }
+
+    /// Each mark and each line at the foot is found where it is drawn, and is
+    /// drawn in another way while he points at it.
+    #[test]
+    fn the_map_answers_the_pointer() {
+        let size = [2560, 1440];
+        let him = (Place::Wharram, Vec2::ZERO, Vec2::Y);
+        let story = goals::Seal::of(goals::Kind::Story);
+        let chart = Chart::new(him, [(story, Place::York, Vec2::ZERO, "To the sheriff")]);
+        let plain = raster(chart, None, size).unwrap().0;
+        for name in ["You are here", "To the sheriff", "Close", "Next map"] {
+            let action = chart.named(name).unwrap();
+            let at = chart.center(size, action);
+            assert_eq!(chart.under(size, at), Some(action), "{name}");
+            let lit = raster(chart, Some(action), size).unwrap().0;
+            let other = plain.iter().zip(&lit).filter(|(a, b)| a != b).count();
+            assert!(other > 300, "{action:?} changes only {other} pixels");
+        }
+        assert_eq!(chart.under(size, [3, 3]), None);
     }
 }

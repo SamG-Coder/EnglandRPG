@@ -30,6 +30,10 @@ const HEIGHT: i32 = 640;
 pub const BYTES: u64 = (WIDTH * HEIGHT * 4 * 4) as u64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "there is one of them at a time, and a map is a few hundred bytes"
+)]
 pub enum Page {
     Pause,
     Options,
@@ -41,7 +45,8 @@ pub enum Page {
     Neural(Editor),
     Fight(Sheet),
     Pack(PackView),
-    /// The map, over the whole picture. It has no buttons.
+    /// The map, over the whole picture. It knows itself what lies under the
+    /// pointer.
     Map(Chart),
     Viewpoints,
     Weather,
@@ -91,6 +96,10 @@ pub enum Control {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "there is one of them at a time, and a map is a few hundred bytes"
+)]
 pub enum Action {
     Resume,
     Back,
@@ -110,6 +119,10 @@ pub enum Action {
     /// on the map, and the other way round.
     Mark(u8, bool),
     Scroll(i8),
+    /// He points at this mark of the map, which only tells its name.
+    Look(u8),
+    /// The next map.
+    Turn,
     Readout(Field),
     Sensitivity(i16),
     Volume(Bus, i8),
@@ -390,6 +403,9 @@ impl Panel {
     }
 
     pub fn target(self, size: [u32; 2], point: [u32; 2]) -> Option<Action> {
+        if let Page::Map(chart) = self.page {
+            return chart.under(size, point);
+        }
         let p = self.logical(size, point);
         self.buttons()
             .into_iter()
@@ -516,11 +532,17 @@ impl Panel {
 
     /// What a control does that is on the page under this name.
     pub(crate) fn named(self, label: &str) -> Option<Action> {
+        if let Page::Map(chart) = self.page {
+            return chart.named(label);
+        }
         let mut buttons = self.buttons().into_iter();
         buttons.find(|b| b.label == label).map(|b| b.action)
     }
 
     pub(crate) fn center(self, size: [u32; 2], action: Action) -> [u32; 2] {
+        if let Page::Map(chart) = self.page {
+            return chart.center(size, action);
+        }
         let g = Geometry::of(self.page, size);
         let Rect(x, y, w, h) = self
             .buttons()

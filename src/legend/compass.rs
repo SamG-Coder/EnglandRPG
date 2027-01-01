@@ -32,7 +32,7 @@ const PALE: [f32; 3] = [1., 0.957, 0.864];
 const GOLD: [f32; 3] = [0.895, 0.745, 0.464];
 const DARK_INK: [f32; 3] = [0.075, 0.058, 0.040];
 /// Skin, the pen and the red of the maps.
-const SKIN: [f32; 3] = [0.935, 0.895, 0.800];
+pub(crate) const SKIN: [f32; 3] = [0.935, 0.895, 0.800];
 const PEN: [f32; 3] = [0.215, 0.125, 0.075];
 const RUBRIC: [f32; 3] = [0.730, 0.130, 0.085];
 
@@ -318,9 +318,9 @@ pub(crate) fn colour(unit: f32, kind: Kind) -> Sheet {
     seal(unit, bare, false)
 }
 
-/// Words in the hand of the book for a dark ground, and how far their feet are
+/// Words in the hand of the book with this ink, and how far their feet are
 /// below the upper edge.
-pub(crate) fn words(text: &str, high: f32) -> (Sheet, i32) {
+pub(crate) fn words(text: &str, high: f32, ink: [f32; 3]) -> (Sheet, i32) {
     let feet = (1.6 * high) as i32;
     let long: f32 = (text.chars())
         .map(|sign| advance(Hand::Book, sign, 0, high))
@@ -330,7 +330,7 @@ pub(crate) fn words(text: &str, high: f32) -> (Sheet, i32) {
     for sign in text.chars() {
         if let Some(it) = written(Hand::Book, sign, 0, high) {
             let corner = [at as i32 + it.left, feet - it.up];
-            sheet.stroke(&it, corner, SKIN, 1.);
+            sheet.stroke(&it, corner, ink, 1.);
         }
         at += advance(Hand::Book, sign, 0, high);
     }

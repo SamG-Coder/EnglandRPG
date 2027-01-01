@@ -320,6 +320,8 @@ struct Update {
     hour: f32,
     /// Who speaks now.
     mouth: Option<voice::Mouth>,
+    /// He looks at a page. The world stands still, and only the music goes on.
+    page: bool,
 }
 
 /// Numbers between minus one and one, without any order.

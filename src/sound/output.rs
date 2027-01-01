@@ -319,6 +319,25 @@ impl Output {
         self.preview = true;
     }
 
+    /// He looks at a page for so many seconds. Only the music goes on.
+    pub fn behind_a_page(&mut self, field: Field, levels: Levels, seconds: f32) {
+        self.gait = Gait::default();
+        self.preview = false;
+        self.controls.queue.force_push(Update {
+            field,
+            ear: self.motion.ear(),
+            step: None,
+            levels,
+            flame: self.flame,
+            swish: Default::default(),
+            blow: None,
+            hour: self.hour,
+            mouth: None,
+            page: true,
+        });
+        self.goes_on(seconds);
+    }
+
     pub fn update(&mut self, field: Field, levels: Levels) {
         let step = if std::mem::take(&mut self.preview) {
             let right = self.right;
@@ -353,7 +372,13 @@ impl Output {
             blow: self.blow.take(),
             hour: self.hour,
             mouth: self.speaker.as_ref().map(|it| it.mouth(ear)),
+            page: false,
         });
+        self.goes_on(self.motion.seconds);
+    }
+
+    /// The music goes on, and what has been heard is freed.
+    fn goes_on(&mut self, seconds: f32) {
         while self.controls.gone.pop().is_some() || self.controls.played.pop().is_some() {}
         let device = self.controls.devices.load(Ordering::Acquire);
         if std::mem::replace(&mut self.device, device) != device {
@@ -361,7 +386,7 @@ impl Output {
         }
         while self.controls.said.pop().is_some() {}
         if self.player.is_some()
-            && let Some(order) = self.score.update(self.mood, self.rest, self.motion.seconds)
+            && let Some(order) = self.score.update(self.mood, self.rest, seconds)
         {
             self.controls.orders.force_push(order);
         }

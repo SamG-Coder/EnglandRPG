@@ -35,6 +35,10 @@ const COINS: f32 = 178.;
 pub const LEVELS: usize = 20;
 const SMALL: f32 = 82.;
 const SIGN: f32 = 76.;
+/// How strong the wash is behind whatever he points at, and how much larger its
+/// picture.
+const LIT: f32 = 0.55;
+const LARGER: f32 = 1.13;
 /// Paint over the skin: ochre for what he looks at, and red.
 pub const OCHRE: [f32; 3] = [0.05, 0.17, 0.60];
 pub const ROSE: [f32; 3] = [0.04, 0.36, 0.42];
@@ -97,7 +101,12 @@ pub fn draw(canvas: &mut Canvas, view: PackView, stock: Option<Stock>, hover: Op
 /// A thin wash behind whatever he points at.
 fn light(canvas: &mut Canvas, Rect(x, y, w, h): Rect) {
     let [x, y, w, h] = [x, y, w, h].map(|v| v as f32);
-    canvas.wash([x + 3., y + 4., x + w - 3., y + h - 3.], OCHRE, 0.45);
+    canvas.wash([x + 3., y + 4., x + w - 3., y + h - 3.], OCHRE, LIT);
+}
+
+/// Whatever he points at is written in red.
+fn ink(over: bool) -> Ink {
+    if over { Ink::Red } else { Ink::Brown }
 }
 
 /// Red lines round something, that cross at the corners as on the maps.
@@ -123,13 +132,16 @@ fn tabs(canvas: &mut Canvas, view: PackView, hover: Option<Action>) {
         if own {
             canvas.wash(ring, OCHRE, 0.42);
             frame(canvas, ring, 2.1);
-        } else if hover == Some(to) {
-            canvas.wash(ring, OCHRE, 0.24);
+        }
+        let over = hover == Some(to);
+        if over {
+            canvas.wash(ring, OCHRE, if own { 0.3 } else { LIT });
         }
         let middle = x + 0.5 * w;
         let sign = Picture::named(shelf.sign());
-        canvas.picture(sign, [middle, y + 52.], SIGN);
-        let ink = if own { Ink::Red } else { Ink::Brown };
+        let size = if over { LARGER * SIGN } else { SIGN };
+        canvas.picture(sign, [middle, y + 52.], size);
+        let ink = ink(own || over);
         canvas.write_at(Hand::Book, shelf.name(), [middle, y + 135.], LESS + 2., ink);
     }
 }
@@ -166,14 +178,16 @@ fn list(canvas: &mut Canvas, view: PackView, stock: Stock, hover: Option<Action>
         let place = view.line(i);
         let at = view.first + i as u8;
         if let Some(seal) = row.seal {
-            if matches!(hover, Some(Action::Use(it) | Action::Mark(it, _)) if it == at) {
+            let over = matches!(hover, Some(Action::Use(it) | Action::Mark(it, _)) if it == at);
+            if over {
                 let Rect(x, y, w, h) = place;
                 light(canvas, Rect(x + 54, y, w - 54, h));
             }
-            quest(canvas, place, row);
+            quest(canvas, place, row, over);
             let Rect(_, y, _, h) = place;
             let middle = [PLAN.left + 56., y as f32 + 0.5 * h as f32];
-            let sheet = compass::seal(2.15 * canvas.unit, seal, false);
+            let large = if over { 2.15 * LARGER } else { 2.15 };
+            let sheet = compass::seal(large * canvas.unit, seal, false);
             canvas.seal(&sheet, middle);
             for n in (0..2).filter(|_| view.shelf == Shelf::Quests) {
                 let on = [row.shown, seal.focus][n];
@@ -188,7 +202,8 @@ fn list(canvas: &mut Canvas, view: PackView, stock: Stock, hover: Option<Action>
             let hand = [x as f32 + 22., (y + h / 2) as f32];
             canvas.picture(Picture::named("pointer"), hand, 66.);
         }
-        entry(canvas, place, row, stock.ways[i]);
+        let over = hover == Some(Action::Use(at));
+        entry(canvas, place, row, stock.ways[i], over);
     }
 }
 
@@ -203,10 +218,12 @@ fn parts(canvas: &mut Canvas, view: PackView, hover: Option<Action>) {
         if own {
             canvas.wash(ring, OCHRE, 0.42);
             frame(canvas, ring, 1.9);
-        } else if hover == Some(to) {
-            canvas.wash(ring, OCHRE, 0.24);
         }
-        let ink = if own { Ink::Red } else { Ink::Brown };
+        let over = hover == Some(to);
+        if over {
+            canvas.wash(ring, OCHRE, if own { 0.3 } else { LIT });
+        }
+        let ink = ink(own || over);
         canvas.write_at(
             Hand::Book,
             name,
@@ -218,16 +235,16 @@ fn parts(canvas: &mut Canvas, view: PackView, hover: Option<Action>) {
 }
 
 /// A quest in the list: its name, and where he is with it.
-fn quest(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow) {
+fn quest(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow, over: bool) {
     let (y, h) = (y as f32, h as f32);
     let room = PLAN.split - 12. - 152. - 12. - NAMES;
-    for (text, line, high) in [
-        (row.name, y + 45., SMALLER[0]),
-        (row.with, y + h - 19., LESS),
+    for (text, line, high, ink) in [
+        (row.name, y + 45., SMALLER[0], ink(over)),
+        (row.with, y + h - 19., LESS, Ink::Brown),
     ] {
         let long = Canvas::length(Hand::Book, text, high);
         let high = high * (room / long.max(1.)).min(1.);
-        canvas.write(Hand::Book, text, [NAMES, line], high, Ink::Brown);
+        canvas.write(Hand::Book, text, [NAMES, line], high, ink);
     }
 }
 
@@ -246,14 +263,14 @@ fn tick(canvas: &mut Canvas, Rect(x, y, w, h): Rect, name: &str, on: bool, over:
         ([left, top], [left, foot]),
         ([right, top], [right, foot]),
     ] {
-        canvas.line(a, b, 1.9, Ink::Brown, 0.9);
+        canvas.line(a, b, if over { 2.8 } else { 1.9 }, ink(over), 0.9);
     }
     if on {
         let low = [left + 11., foot - 5.];
         canvas.line([left + 4., top + 12.], low, 3.6, Ink::Red, 0.95);
         canvas.line(low, [right + 4., top - 4.], 3.2, Ink::Red, 0.95);
     }
-    let ink = if on { Ink::Red } else { Ink::Brown };
+    let ink = ink(on || over);
     canvas.write(Hand::Book, name, [right + 12., y + 0.5 * h + 8.], LESS, ink);
 }
 
@@ -269,7 +286,8 @@ fn colours(canvas: &mut Canvas) {
     }
 }
 
-fn entry(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow, way: Option<u8>) {
+fn entry(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow, way: Option<u8>, over: bool) {
+    let named = ink(over);
     let (y, h) = (y as f32, h as f32);
     let used = matches!(
         row.place,
@@ -282,7 +300,8 @@ fn entry(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow, way: Option<
         canvas.wash(ring, ROSE, 0.30);
         frame(canvas, ring, 1.7);
     }
-    canvas.picture(row.picture, middle, SMALL);
+    let size = if over { LARGER * SMALL } else { SMALL };
+    canvas.picture(row.picture, middle, size);
     if row.done {
         let corner = [middle[0] + 34., y + h - 26.];
         canvas.picture(Picture::named("done"), corner, 50.);
@@ -306,15 +325,9 @@ fn entry(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow, way: Option<
     let alone = below.is_empty() && way.is_none();
     if let Some(high) = [NAME, SMALLER[0]].into_iter().find(fits).filter(|_| alone) {
         let at = [NAMES, y + 0.5 * h + 13.];
-        canvas.write(Hand::Book, row.name, at, high, Ink::Brown);
+        canvas.write(Hand::Book, row.name, at, high, named);
     } else if fits(&SMALLER[0]) {
-        canvas.write(
-            Hand::Book,
-            row.name,
-            [NAMES, y + 45.],
-            SMALLER[0],
-            Ink::Brown,
-        );
+        canvas.write(Hand::Book, row.name, [NAMES, y + 45.], SMALLER[0], named);
         let long = Canvas::length(Hand::Book, below, LESS);
         let high = LESS * (room / long.max(1.)).min(1.);
         canvas.write(Hand::Book, below, [NAMES, y + h - 19.], high, ink);
@@ -322,7 +335,7 @@ fn entry(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow, way: Option<
         let rows = Canvas::lines(Hand::Book, row.name, SMALLER[1], room);
         for (k, text) in rows.iter().take(2).enumerate() {
             let line = y + 43. + 42. * k as f32;
-            canvas.write(Hand::Book, text, [NAMES, line], SMALLER[1], Ink::Brown);
+            canvas.write(Hand::Book, text, [NAMES, line], SMALLER[1], named);
         }
     }
     if let Some(way) = way {
@@ -418,12 +431,17 @@ fn pages(canvas: &mut Canvas, view: PackView, count: u8, hover: Option<Action>) 
         if view.scroll(by, count) == view {
             continue;
         }
-        if matches!(hover, Some(Action::Scroll(to)) if to.signum() == by) {
+        let over = matches!(hover, Some(Action::Scroll(to)) if to.signum() == by);
+        if over {
             light(canvas, place);
         }
         let Rect(x, y, w, h) = place;
         let middle = [x + w / 2, y + h / 2].map(|v| v as f32);
-        canvas.picture(Picture::named(name), middle, 48.);
+        canvas.picture(
+            Picture::named(name),
+            middle,
+            if over { 1.25 * 48. } else { 48. },
+        );
     }
     let first = usize::from(view.first) + 1;
     let last = (first + view.rows() - 1).min(count.into());
@@ -435,11 +453,13 @@ fn pages(canvas: &mut Canvas, view: PackView, count: u8, hover: Option<Action>) 
 
 fn close(canvas: &mut Canvas, hover: Option<Action>) {
     let place = PackView::close();
-    if hover == Some(Action::Back) {
+    let over = hover == Some(Action::Back);
+    if over {
         light(canvas, place);
     }
     let [x, y, w, h] = [place.0, place.1, place.2, place.3].map(|v| v as f32);
-    frame(canvas, [x + 6., y + 6., x + w - 6., y + h - 6.], 1.8);
+    let wide = if over { 3.4 } else { 1.8 };
+    frame(canvas, [x + 6., y + 6., x + w - 6., y + h - 6.], wide);
     let name = if crate::pad::hints() { "N" } else { "I" };
     let line = y + 0.5 * h + 13.;
     let wide = canvas.key(name, [x + 34., line], NOTE).unwrap_or(0.);

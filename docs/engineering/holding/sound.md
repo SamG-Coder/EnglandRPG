@@ -22,7 +22,7 @@ The device receives bounded updates through a small queue. It resamples from the
 
 ## Music
 
-[music.rs](../../../src/sound/music.rs) picks a piece for the place, the hour and a fight, plays it to its end and leaves some minutes of quiet. It is read beside the game, one at a time. **Music** in the audio options says how loud it is. What is known of the music of the time is in [music.md](../../history/music.md).
+[music.rs](../../../src/sound/music.rs) picks a piece for the place, the hour and a fight, plays it to its end and leaves some minutes of quiet. While a menu, the book or the map is open the world is silent and the music goes on. It is read beside the game, one at a time. **Music** in the audio options says how loud it is. What is known of the music of the time is in [music.md](../../history/music.md).
 
 ## Blows and flames
 

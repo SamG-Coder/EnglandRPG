@@ -106,7 +106,7 @@ A strip at the top of the picture shows where he looks and, below its line, what
 
 ### Map
 
-**M** opens the map: the country round York, the land at Loch Ness, and the road between them. Space turns to the next skin, M or Esc closes it. A red arrow shows where he is and where he looks, and the signs of the compass lie where the things are that wait for him. [docs/history/map.md](history/map.md) says after which maps of the time it is drawn, and [tools/map](../tools/map) draws it anew when the land changes.
+**M** opens the map: the country round York, the land at Loch Ness, and the road between them. Space turns to the next skin, M or Esc closes it. A red arrow shows where he is and where he looks, and the signs of the compass lie where the things are that wait for him. Point at one of them with the mouse to read its name. The two lines at the foot can be clicked. [docs/history/map.md](history/map.md) says after which maps of the time it is drawn, and [tools/map](../tools/map) draws it anew when the land changes.
 
 ### Compass
 

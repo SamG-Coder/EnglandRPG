@@ -1353,7 +1353,8 @@ impl Living {
         std::mem::take(&mut self.looks).then(|| {
             let it = &self.parish;
             let him = (it.place, view.eye.truncate(), view.forward.truncate());
-            menu::Chart::new(him, it.all_there())
+            let named = |(seal, place, at, name)| (seal, place, at, crate::legend::kept(name));
+            menu::Chart::new(him, it.all_there().into_iter().map(named))
         })
     }
 

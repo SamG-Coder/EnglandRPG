@@ -219,6 +219,8 @@ pub(super) struct Mixer {
     pub speech: voice::Voice,
     /// How loud it is now, shall be, and how fast it gets there.
     tune: [f32; 3],
+    /// How much of the world is heard beside the music, and shall be.
+    world: [f32; 2],
     current: Scene,
     target: Scene,
     dull: Vec2,
@@ -249,6 +251,7 @@ impl Mixer {
             music: music::Voice::new(rate),
             speech: voice::Voice::new(rate),
             tune: [0., 0., music::slews(rate)],
+            world: [1.; 2],
             current: Scene::default(),
             target: Scene::default(),
             dull: Vec2::ZERO,
@@ -340,6 +343,11 @@ impl Mixer {
         // Whoever speaks is heard over the music.
         let share = if self.speech.is_heard() { UNDER } else { 1. };
         self.tune[1] = music::loudness(update.levels.music) * share;
+        self.world[1] = f32::from(!update.page);
+        if update.page {
+            self.speech.holds();
+            return;
+        }
         self.flame.update(update.flame);
         self.blow.update(update.swish, update.blow);
         if let Some(place) = &mut self.place {
@@ -435,7 +443,9 @@ impl Mixer {
         let space = self.reflections.reflect(near, c.room, c.stone);
         self.tune[0] += (self.tune[1] - self.tune[0]) * self.tune[2];
         let music = self.music.sample() * self.tune[0];
-        let mix = (rain + near + space + others + music) * c.master;
+        self.world[0] += (self.world[1] - self.world[0]) * self.volume;
+        let world = (rain + near + space + others) * self.world[0];
+        let mix = (world + music) * c.master;
         // Transparent below the knee, even for coincident contacts.
         let limit = |x: f32| {
             if x.abs() < 0.80 {

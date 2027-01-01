@@ -1,5 +1,6 @@
 use super::*;
 use crate::weather::Weather;
+use std::sync::Arc;
 
 fn field() -> Field {
     let mut probes = [Vec4::ZERO; SAMPLES];
@@ -168,6 +169,7 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
         blow: None,
         hour: 12.,
         mouth: None,
+        page: false,
     };
     mixer.update(update);
     for _ in 0..10000 {
@@ -238,6 +240,28 @@ fn smooth_weather_controls_remain_bounded_and_reach_silence() {
     mixer.update(update);
     power(&mut mixer);
     assert!(power(&mut mixer).max_element() < 1e-5);
+    // Behind a page only the music goes on, and the world comes back after it.
+    update.flame = Flame {
+        burns: 1.,
+        air: 2.,
+        ..Flame::default()
+    };
+    mixer.update(update);
+    let world = power(&mut mixer);
+    update.page = true;
+    mixer.update(update);
+    power(&mut mixer);
+    assert!(power(&mut mixer).max_element() < 1e-5);
+    let tone = |i| if i / 50 % 2 == 0 { 9000 } else { -9000 };
+    let piece: Arc<[i16]> = (0..2 * 48_000 * 8).map(tone).collect();
+    mixer.music.hears(music::Order::Play(piece, 0.1, true));
+    power(&mut mixer);
+    assert!(power(&mut mixer).min_element() > 0.5);
+    mixer.music.hears(music::Order::Fade(0.1));
+    update.page = false;
+    mixer.update(update);
+    power(&mut mixer);
+    assert!(power(&mut mixer).min_element() > 0.5 * world.min_element());
     mixer.quiet();
     power(&mut mixer);
     assert!(power(&mut mixer).max_element() < 1e-6);
