@@ -3,8 +3,8 @@
 //! thinks of all that he knows of the player, and believes that it was he, or
 //! he does not.
 use super::{
-    Act, DAY, Deed, HIM, How, Known, Moment, PEOPLE, Parish, Rounds, What, close, deeds::Hints,
-    words::Words,
+    Act, DAY, Deed, HIM, How, Known, Moment, PEOPLE, Parish, Rounds, Somebody, What, close,
+    deeds::Hints, words::Words,
 };
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -31,6 +31,8 @@ const CALLS: f32 = 100.;
 /// have carried him to the church. C
 const TOLD: f64 = 1800.;
 const CARRIED: f64 = 3600.;
+/// For so long they speak of it. C
+const SPOKEN: f64 = 14. * DAY;
 
 /// What speaks against the player, and what weighs most first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -271,6 +273,17 @@ impl Parish {
         let him = |it: &&Deed| it.what == What::Killed && it.to.as_deref() == Some(who);
         let found = self.deeds.iter().find(him).and_then(|it| it.found);
         found.is_some_and(|found| self.now.since(found) > CARRIED)
+    }
+
+    /// The last one here whom they have carried to the church, as long as people
+    /// still speak of it.
+    pub fn lately_buried(&self) -> Option<&'static Somebody> {
+        let mut all = (self.deeds.iter().rev()).filter(|it| it.what == What::Killed);
+        let it = all.find(|it| {
+            let since = it.found.map(|found| self.now.since(found));
+            since.is_some_and(|since| (CARRIED..SPOKEN).contains(&since))
+        })?;
+        PEOPLE.get(it.to.as_deref()?)
     }
 
     /// He has been dead for days, and nobody has asked for him. In the morning

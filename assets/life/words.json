@@ -11,9 +11,13 @@
     "camp-with-blades": ["to the wooden blades", "in the street with a wooden blade"],
     "camp-road": ["out to the road", "where the road goes out"],
     "camp-pay": ["to the clerk", "before the clerk's cloth"],
-    "camp-pack": ["to pack", "packing by the wall"],
+    "camp-eats": ["to the fire", "sitting by the fire with the last of the bread"],
+    "camp-street": ["down the street", "in the street with the others"],
+    "camp-gate": ["to the gate", "at the gate, waiting for the horn"],
+    "camp-well": ["to the well", "carrying water from the well"],
+    "camp-counting": ["down the street", "counting who can walk"],
     "camp-counts": ["back to the money", "behind the table with the money"],
-    "camp-ahead": ["out to the road", "where the road goes out"],
+    "camp-ahead": ["out to the road", "on the road before the gate"],
     "bootham-cart": ["to my cart", "at his cart before Bootham Bar"],
     "road-seat": ["on", "on the road"],
     "cross-door": ["to the house by the cross", "at the door of the house by the cross"],
@@ -237,6 +241,7 @@
   "early": "You are up early.",
   "late": "Is it that late?",
   "feast": "What day is it?",
+  "buried": "You look as if you had not slept.",
   "rain": "Will it stop?",
   "where": "Where is {who}?",
   "sword": "What do you hear?",
@@ -1789,6 +1794,14 @@
     "Get away from me! I know that you killed {who}.",
     "I've got nothing to say to you, after what you did to {who}.",
     "Don't come any closer, because I know what you did."
+   ]
+  },
+  "buried": {
+   "anybody": [
+    "We carried {who} to the church between us, and nobody said a word on the way.",
+    "I thought I saw {who} at the corner this morning, and then I remembered.",
+    "Somebody has to do what {who} did here, and nobody wants to be the first to ask.",
+    "I can't talk about anything else yet. {Who} was standing here only the other day."
    ]
   },
   "thinks that he has killed": {

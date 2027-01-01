@@ -43,8 +43,8 @@
   {"place": "camp", "days": ["1367-07-30", "1367-07-30"], "after": ["lift-adam", "camp-cart"],
    "sits": ["adam"], "who": {
     "adam": [[0.08, 27.96], [2.0, 26.9]],
-    "stephen": [[20.4, 39.4], [22.5, 40.8]],
-    "john-dune": [[19.0, 39.8], [22.5, 40.8]]
+    "stephen": [[34.3, 44.5], [39.0, 44.4]],
+    "john-dune": [[34.0, 41.9], [39.0, 44.0]]
    }}
  ],
  "acts": [
@@ -72,7 +72,7 @@
    "after": ["camp-stephen"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Take the purse from his belt", "name": "Adam's purse",
    "says": "Ten shillings, the same as yours. He's looking at you, and he doesn't say anything.", "gives": {"purse": 1}, "pence": 120},
-  {"id": "march", "place": "camp", "at": [17.0, 37.0], "high": 1.0, "reach": 2.5,
+  {"id": "march", "place": "camp", "at": [36.0, 43.6], "high": 1.0, "reach": 2.5,
    "after": ["camp-cart"], "days": ["1367-07-30", "1367-07-30"],
    "line": "Go after the others", "name": "The road out of the village",
    "says": "You catch up with them before noon. You look round once, and by then there's only the dust.", "begins": "wharram"}

@@ -711,6 +711,140 @@
      -0.47,
      -0.88
     ],
+    "does": "rest",
+    "basis": "C"
+   },
+   {
+    "id": "camp-eats",
+    "at": [
+     0.625,
+     -12.767
+    ],
+    "faces": [
+     0.785,
+     -0.62
+    ],
+    "does": "eat",
+    "others": [
+     [
+      [
+       2.078,
+       -13.93
+      ],
+      [
+       -0.777,
+       0.629
+      ]
+     ]
+    ],
+    "basis": "C"
+   },
+   {
+    "id": "camp-street",
+    "at": [
+     1.0,
+     -8.0
+    ],
+    "faces": [
+     -0.93,
+     -0.37
+    ],
+    "does": "rest",
+    "others": [
+     [
+      [
+       -0.25,
+       -8.5
+      ],
+      [
+       0.93,
+       0.37
+      ]
+     ]
+    ],
+    "basis": "C, in the middle of the street"
+   },
+   {
+    "id": "camp-gate",
+    "at": [
+     31.5,
+     43.25
+    ],
+    "faces": [
+     0.8,
+     -0.6
+    ],
+    "does": "rest",
+    "others": [
+     [
+      [
+       32.5,
+       42.5
+      ],
+      [
+       -0.8,
+       0.6
+      ]
+     ]
+    ],
+    "basis": "C, before the upper gate"
+   },
+   {
+    "id": "camp-well",
+    "at": [
+     5.5,
+     16.25
+    ],
+    "faces": [
+     0.98,
+     0.21
+    ],
+    "does": "work",
+    "then": [
+     [
+      [
+       0.5,
+       -11.75
+      ],
+      [
+       0.46,
+       -0.89
+      ]
+     ],
+     [
+      [
+       2.0,
+       -19.0
+      ],
+      [
+       0.74,
+       -0.67
+      ]
+     ],
+     [
+      [
+       -1.0,
+       -21.0
+      ],
+      [
+       -0.96,
+       -0.27
+      ]
+     ]
+    ],
+    "every": 9,
+    "basis": "C, from the well to the fire and to the straw"
+   },
+   {
+    "id": "camp-counting",
+    "at": [
+     0.75,
+     -14.5
+    ],
+    "faces": [
+     -0.42,
+     -0.91
+    ],
     "does": "work",
     "basis": "C"
    },
@@ -724,7 +858,7 @@
      0.85,
      0.53
     ],
-    "does": "work",
+    "does": "rest",
     "others": [
      [
       [
@@ -732,18 +866,18 @@
        -5.0
       ],
       [
-       0.78,
-       0.62
+       0.09,
+       -1.0
       ]
      ],
      [
       [
        1.5,
-       -6.0
+       -6.25
       ],
       [
-       0.68,
-       0.73
+       0.51,
+       0.86
       ]
      ]
     ],
@@ -765,100 +899,15 @@
    {
     "id": "camp-ahead",
     "at": [
-     20.5,
-     38.0
+     41.5,
+     45.25
     ],
     "faces": [
-     0.58,
-     0.81
+     0.97,
+     0.25
     ],
     "does": "work",
-    "basis": "C, on the road out of the village"
-   },
-   {
-    "id": "camp-pack",
-    "at": [
-     -1.5,
-     -24.0
-    ],
-    "faces": [
-     -0.87,
-     -0.5
-    ],
-    "does": "work",
-    "others": [
-     [
-      [
-       2.0,
-       -22.5
-      ],
-      [
-       0.96,
-       -0.29
-      ]
-     ],
-     [
-      [
-       2.0,
-       -15.0
-      ],
-      [
-       0.98,
-       0.2
-      ]
-     ],
-     [
-      [
-       -1.25,
-       -9.75
-      ],
-      [
-       -0.89,
-       -0.46
-      ]
-     ],
-     [
-      [
-       2.25,
-       -11.0
-      ],
-      [
-       0.92,
-       -0.38
-      ]
-     ],
-     [
-      [
-       2.0,
-       -17.5
-      ],
-      [
-       0.93,
-       0.36
-      ]
-     ],
-     [
-      [
-       -1.25,
-       -14.5
-      ],
-      [
-       -0.93,
-       -0.37
-      ]
-     ],
-     [
-      [
-       -1.0,
-       -7.5
-      ],
-      [
-       -0.97,
-       -0.22
-      ]
-     ]
-    ],
-    "basis": "C, beside what they have to carry"
+    "basis": "C, on the road before the upper gate"
    }
   ],
   "days": [
@@ -878,11 +927,11 @@
    },
    {
     "id": "camp-fire",
-    "basis": "C, he sits by the fire in the evening, and in the morning he packs",
+    "basis": "C, he sits by the fire, in the evening with the others and in the morning with the last of the bread",
     "legs": [
      {
       "from": -0.4,
-      "to": "camp-pack"
+      "to": "camp-eats"
      },
      {
       "from": 4.0,
@@ -900,10 +949,6 @@
     "legs": [
      {
       "from": -0.4,
-      "to": "camp-pack"
-     },
-     {
-      "from": 3.5,
       "to": "camp-pot"
      },
      {
@@ -914,11 +959,11 @@
    },
    {
     "id": "camp-watch",
-    "basis": "C, he watches whoever fights for sport",
+    "basis": "C, he watches whoever fights for sport, and in the morning he stands at the gate with another one and waits for the horn",
     "legs": [
      {
       "from": -0.4,
-      "to": "camp-pack"
+      "to": "camp-gate"
      },
      {
       "from": 9.5,
@@ -932,11 +977,29 @@
    },
    {
     "id": "camp-pay",
-    "basis": "C, he waits for his ten shillings",
+    "basis": "C, he waits for his ten shillings, and in the morning he talks with another one in the street",
     "legs": [
      {
       "from": -0.4,
-      "to": "camp-pack"
+      "to": "camp-street"
+     },
+     {
+      "from": 9.8,
+      "to": "camp-pay"
+     },
+     {
+      "from": 13.2,
+      "to": "camp-straw"
+     }
+    ]
+   },
+   {
+    "id": "camp-water",
+    "basis": "C, he waits for his ten shillings too, and in the morning he carries water from the well to the fire and to those who lie",
+    "legs": [
+     {
+      "from": -0.4,
+      "to": "camp-well"
      },
      {
       "from": 9.8,
@@ -964,11 +1027,11 @@
    },
    {
     "id": "camp-john-dune",
-    "basis": "C, he packs, and in the evening he bets against Stephen",
+    "basis": "C, he counts who can walk, and in the evening he bets against Stephen",
     "legs": [
      {
       "from": -0.4,
-      "to": "camp-pack"
+      "to": "camp-counting"
      },
      {
       "from": 6.0,
@@ -1062,8 +1125,8 @@
    },
    {
     "who": "camp-10",
-    "work": "camp-pay",
-    "rest": "camp-pay",
+    "work": "camp-water",
+    "rest": "camp-water",
     "lodges": "camp"
    },
    {

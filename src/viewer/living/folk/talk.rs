@@ -8,6 +8,8 @@ use crate::parish::{PEOPLE, story::Talk, traders, words};
 /// him: the cosine of how far to the side that one can be.
 const NEAR: f32 = 2.2;
 const BEFORE: f32 = 0.8;
+/// Something to do in the story that is so near to somebody has to do with him.
+const BY: f32 = 1.2;
 /// Whoever is at least so far away from both of them can be looked for.
 const ELSEWHERE: f32 = 15.;
 /// The hours between which it is early, and the one from which it is late.
@@ -78,7 +80,11 @@ impl Village {
             let down = |bout: &&mut Bout| bout.duel.lies(i + 1);
             let down = now.bout.as_ref().is_some_and(down) || now.parish.is_dead(&man.who);
             let hears = it.awake() && it.called.is_none() && !now.parish.hidden.contains(&man.who);
-            let hears = hears && !down;
+            // What the story wants from him there comes before a word about the
+            // weather.
+            let mut deeds = now.parish.deeds_of_the_story();
+            let wanted = deeds.any(|(it, to)| to.distance(at) < BY && to.distance(eye) < it.reach);
+            let hears = hears && !down && !wanted;
             (hears && !busy).then(|| Offer {
                 at: at.extend(now.floor.ground_height(at) + FACE),
                 reach: NEAR,
@@ -195,6 +201,12 @@ impl Village {
         let to = |place: usize| words::place(&self.rounds.places[place].id).map(|[to, _]| to);
         let goes = |place: usize| to(place).map(|to| vec![("to", to)]);
         let mut all: Vec<Subject> = vec![];
+        // A death comes before the weather.
+        all.extend(now.parish.lately_buried().map(|it| {
+            let he = if it.is_man() { "he" } else { "she" };
+            let holes = vec![("who", it.known()), ("he", he), ("him", it.him())];
+            ("buried", holes)
+        }));
         if (EARLY[0]..EARLY[1]).contains(&hour) {
             all.push(("early", vec![]));
         } else if !(EARLY[1]..LATE).contains(&hour) {

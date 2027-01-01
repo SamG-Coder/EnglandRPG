@@ -277,3 +277,17 @@ fn in_an_older_village_it_comes_out_on_the_next_morning() {
     it.suspect();
     assert!(it.deeds[1].known[constable()].is_sure() && it.is_accused());
 }
+
+#[test]
+fn people_speak_of_him_once_he_is_buried_and_for_two_weeks() {
+    let mut it = parish(9., &[]);
+    killed(&mut it, SMITHY);
+    assert!(it.lately_buried().is_none());
+    it.pass(1800., false);
+    assert!(it.lately_buried().is_none(), "he has hardly been found");
+    it.pass(3. * 3600., false);
+    assert_eq!(it.lately_buried().unwrap().id, "richard");
+    it.now = it.now.after(15. * DAY);
+    assert!(it.lately_buried().is_none());
+    assert!(crate::parish::words::has("buried", "alan"));
+}

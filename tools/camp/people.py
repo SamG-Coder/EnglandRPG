@@ -19,19 +19,20 @@ PEOPLE, ROUNDS = ROOT/'assets'/'life'/'road-people.json', ROOT/'assets'/'story'/
 #: Name, age, where he is from, and what he does there.
 MEN = [('Robert Thwing', 34, 'Thwing', 'sick'), ('John Weverthorp', 22, 'Weaverthorpe', 'sick'), ('Thomas Raynald', 41, 'Sledmere', 'fire'), ('William Fyssher', 27, 'Burton Fleming', 'fire'),
        ('Henry Sledmere', 45, 'Sledmere', 'cook'), ('Roger Kirkeby', 30, 'Kirby Grindalythe', 'watch'), ('Ralph Langtoft', 24, 'Langtoft', 'watch'), ('Geoffrey Helperthorp', 33, 'Helperthorpe', 'pay'),
-       ('Simon Butterwyk', 26, 'Butterwick', 'pay'), ('Laurence Cowlam', 38, 'Cowlam', 'pay')]
+       ('Simon Butterwyk', 26, 'Butterwick', 'pay'), ('Laurence Cowlam', 38, 'Cowlam', 'water')]
 #: The days, by the hours that people counted from sunrise to sunset.
 DAYS = {
     'sick': ('he has the flux and cannot get up', [(0., 'camp-sick'), (6., 'camp-sick')]),
-    'fire': ('he sits by the fire in the evening, and in the morning he packs', [(-.4, 'camp-pack'), (4., 'camp-fire'), (13.1, 'camp-straw')]),
-    'cook': ('he looks after the pot and the fire, by night as well', [(-.4, 'camp-pack'), (3.5, 'camp-pot'), (13.4, 'camp-pot')]),
-    'watch': ('he watches whoever fights for sport', [(-.4, 'camp-pack'), (9.5, 'camp-bout'), (13.0, 'camp-straw')]),
-    'pay': ('he waits for his ten shillings', [(-.4, 'camp-pack'), (9.8, 'camp-pay'), (13.2, 'camp-straw')]),
+    'fire': ('he sits by the fire, in the evening with the others and in the morning with the last of the bread', [(-.4, 'camp-eats'), (4., 'camp-fire'), (13.1, 'camp-straw')]),
+    'cook': ('he looks after the pot and the fire, by night as well', [(-.4, 'camp-pot'), (13.4, 'camp-pot')]),
+    'watch': ('he watches whoever fights for sport, and in the morning he stands at the gate with another one and waits for the horn', [(-.4, 'camp-gate'), (9.5, 'camp-bout'), (13.0, 'camp-straw')]),
+    'pay': ('he waits for his ten shillings, and in the morning he talks with another one in the street', [(-.4, 'camp-street'), (9.8, 'camp-pay'), (13.2, 'camp-straw')]),
+    'water': ('he waits for his ten shillings too, and in the morning he carries water from the well to the fire and to those who lie', [(-.4, 'camp-well'), (9.8, 'camp-pay'), (13.2, 'camp-straw')]),
 }
 #: Three of the story, for the hours in which no scene sends them anywhere.
 STORY = {
     'stephen': ('he waits for the order to march, and in the evening he bets on whoever fights', [(-.4, 'camp-road'), (6., 'camp-bench')]),
-    'john-dune': ('he packs, and in the evening he bets against Stephen', [(-.4, 'camp-pack'), (6., 'camp-bench')]),
+    'john-dune': ('he counts who can walk, and in the evening he bets against Stephen', [(-.4, 'camp-counting'), (6., 'camp-bench')]),
     'adam': ('he is ill in the morning', [(-.4, 'camp-bed-side'), (6., 'camp-with-blades')]),
 }
 #: The one who pays them: his name, how old he is, and his day.
@@ -58,11 +59,18 @@ def main(path):
         way = np.array([tx, ty])-at
         return [flat(at), flat(way/np.hypot(*way))]
 
+    def pair(a, b):
+        """Two who stand before each other."""
+        a, b = spot(*a, *b), spot(*b, *a)
+        way = np.array(b[0])-a[0]
+        way /= np.hypot(*way)
+        return [[a[0], flat(way)], [b[0], flat(-way)]]
+
     def seat(name):
         """Where he stands before he sits or lies down, and the side he looks to."""
         q = seats[f'camp-{name}']
         return [[round(float(v), 3) for v in q['feet']], [round(float(v), 3) for v in q['front']]]
-    fire, clerk = (1.30, -13.3), (4.4, -2.9)
+    fire, clerk, well = (1.30, -13.3), (4.4, -2.9), (7.1, 16.6)
     spots = {
         'camp-sick': ('sleep', [seat('bed-8'), seat('bed-5')], 'C, two of those who cannot march'),
         'camp-straw': ('sleep', [seat(f'bed-{n}') for n in (1, 6, 9, 10, 4, 7, 11)], 'C, straw along the walls'),
@@ -72,14 +80,21 @@ def main(path):
         'camp-bed-side': ('rest', [seat('seat-by-the-bed')], 'C'),
         'camp-with-blades': ('work', [spot(.2, 3.4, .3, 1.)], 'C'),
         'camp-road': ('work', [spot(18., 38., 8., 33.)], 'C, on the road out of the village'),
-        'camp-pot': ('work', [spot(1.9, -12.1, *fire)], 'C'),
-        'camp-pay': ('work', [spot(2.4, -4.2, *clerk), spot(1.7, -5.0, *clerk), spot(1.5, -6.1, *clerk)], 'C, before the cloth of the clerk'),
+        'camp-pot': ('rest', [spot(1.9, -12.1, *fire)], 'C'),
+        # Whoever stands with somebody talks to him, and nobody looks at a wall.
+        'camp-eats': ('eat', [seat('seat-on-a-block-1'), seat('seat-on-a-block-2')], 'C'),
+        'camp-street': ('rest', pair((.9, -7.9), (-.35, -8.5)), 'C, in the middle of the street'),
+        'camp-gate': ('rest', pair((31.4, 43.2), (32.6, 42.4)), 'C, before the upper gate'),
+        'camp-well': ('work', [spot(5.9, 16.3, *well), spot(.5, -11.9, *fire), spot(1.9, -18.9, 3.0, -19.9), spot(-.9, -20.9, -2.4, -21.4)], 'C, from the well to the fire and to the straw'),
+        'camp-counting': ('work', [spot(.8, -14.6, -1.6, -19.6)], 'C'),
+        'camp-pay': ('rest', [spot(2.4, -4.2, *clerk), spot(1.7, -5.0, 1.9, -6.6), spot(1.4, -6.3, 2.6, -4.4)], 'C, before the cloth of the clerk'),
         'camp-counts': ('work', [spot(5.1, -2.9, *clerk)], 'C, behind his table'),
-        'camp-ahead': ('work', [spot(20.5, 38.0, 22.5, 40.8)], 'C, on the road out of the village'),
-        'camp-pack': ('work', [spot(-1.4, -24.0, -2.9, -24.8), spot(1.9, -22.4, 3.3, -22.9), spot(2.0, -14.9, 3.5, -14.7), spot(-1.3, -9.8, -2.3, -10.3), spot(2.2, -10.9, 3.7, -11.6), spot(2.0, -17.6, 3.3, -17.0),
-                               spot(-1.2, -14.6, -2.5, -15.0), spot(-1.1, -7.4, -2.3, -7.8)], 'C, beside what they have to carry'),
+        'camp-ahead': ('work', [spot(41.5, 45.2, 47., 46.7)], 'C, on the road before the upper gate'),
     }
-    places = [dict(id=name, at=all_[0][0], faces=all_[0][1], does=does, **(dict(others=all_[1:]) if len(all_) > 1 else {}), basis=basis) for name, (does, all_, basis) in spots.items()]
+    # One who goes from each of these to the next, and how many minutes he is there.
+    goes = {'camp-well': 9}
+    more = lambda name, rest: {} if not rest else dict(then=rest, every=goes[name]) if name in goes else dict(others=rest)
+    places = [dict(id=name, at=all_[0][0], faces=all_[0][1], does=does, **more(name, all_[1:]), basis=basis) for name, (does, all_, basis) in spots.items()]
     days = [dict(id=f'camp-{name}', basis=f'C, {why}', legs=[dict([('from', hour), ('to', to)]) for hour, to in legs]) for name, (why, legs) in {**DAYS, **STORY, 'clerk': CLERK[2]}.items()]
     rounds = [dict(who=f'camp-{k}', work=f'camp-{does}', rest=f'camp-{does}', lodges='camp') for k, (_, _, _, does) in enumerate(MEN, 1)]
     rounds += [dict(who=who, work=f'camp-{who}', rest=f'camp-{who}', lodges='camp') for who in STORY]
