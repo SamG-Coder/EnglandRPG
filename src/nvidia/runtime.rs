@@ -37,10 +37,17 @@ pub fn inspect(_: &Path) -> Runtime {
     Runtime::Missing
 }
 
+/// Where somebody says that it is, or beside the other libraries of a game that
+/// has all of them with it, or where it is built.
 pub fn neural_file() -> PathBuf {
-    std::env::var_os("ENGLANDRPG_DLSSNR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| r"C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll".into())
+    let named = std::env::var_os("ENGLANDRPG_DLSSNR").map(PathBuf::from);
+    let beside = || {
+        let program = std::env::current_exe().ok()?;
+        let file = program.with_file_name("dlss").join("nvngx_dlssnr.dll");
+        file.is_file().then_some(file)
+    };
+    let built = || r"C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll".into();
+    named.or_else(beside).unwrap_or_else(built)
 }
 
 pub fn neural_rendering() -> Runtime {

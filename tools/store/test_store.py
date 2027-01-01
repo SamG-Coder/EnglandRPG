@@ -215,6 +215,16 @@ class Store(unittest.TestCase):
         self.assertIn('dlss/nvngx_dlss.dll', {f['path'] for f in told['files']})
         self.assertIn('because it was asked for', (self.at/'with'/'licence-open.txt').read_text())
 
+    def test_another_build_brings_its_runtime(self):
+        other = self.at/'builds'/'for-others.exe'
+        other.parent.mkdir()
+        other.write_bytes(b'MZ another')
+        (other.parent/'vcruntime140.dll').write_bytes(b'MZ runtime')
+        need = pack.Needed(self.play, program=other)
+        self.assertEqual(need.files['EnglandRPG.exe'][0], pack.whole(other))
+        self.assertIn('vcruntime140.dll', need.files)
+        self.assertEqual(need.missing, [])
+
     def test_every_kind_of_block_comes_back(self):
         noise = np.random.default_rng(2)
         ramp = np.repeat(np.arange(4000, dtype='<u4'), 3)

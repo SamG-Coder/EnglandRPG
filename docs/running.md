@@ -304,7 +304,7 @@ Keep the prepared `streamline` and `fg-sync` folders alongside the executable. W
 
 ### Neural Rendering
 
-This optional experiment runs on the tone-mapped frame before the overlay. The menu reports detection separately from activation. The renderer checks the NVIDIA signature and requires the requested library to load. The default search location is `C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll`. Set `ENGLANDRPG_DLSSNR` to the full DLL path to override it. This is an experimental use of NGX feature 18 and requires a compatible runtime and driver. No NVIDIA binaries are included. Whoever has never changed the setting gets **Automatic**: the filter is on wherever the runtime is found.
+This optional experiment runs on the tone-mapped frame before the overlay. The menu reports detection separately from activation. The renderer checks the NVIDIA signature and requires the requested library to load. It looks for `dlss\nvngx_dlssnr.dll` beside the program first and then for `C:\DLSS5infy\build\bin\Release\nvngx_dlssnr.dll`. Set `ENGLANDRPG_DLSSNR` to the full DLL path to override it. This is an experimental use of NGX feature 18 and requires a compatible runtime and driver. No NVIDIA binaries are included. Whoever has never changed the setting gets **Automatic**: the filter is on wherever the runtime is found.
 
 ```powershell
 .\Village.cmd --fullscreen --width 2560 --height 1440 --dlss-nr on --nr-style 0 --nr-intensity 50

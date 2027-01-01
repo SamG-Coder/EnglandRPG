@@ -44,7 +44,7 @@ NEURAL = Path('C:/DLSS5infy/build/bin/Release/nvngx_dlssnr.dll')   # where src/n
 LIBRARIES = {
     'dlss': ('ENGLANDRPG_DLSS_DIR', 'dlss', 'NVIDIA DLSS Super Resolution and Ray Reconstruction'),
     'streamline': ('ENGLANDRPG_STREAMLINE_DIR', 'streamline', 'NVIDIA Streamline, Reflex and Frame Generation'),
-    'dlss5': ('ENGLANDRPG_DLSSNR', 'dlss', 'NVIDIA DLSS 5 Neural Rendering (only found if ENGLANDRPG_DLSSNR has its full path)')}
+    'dlss5': ('ENGLANDRPG_DLSSNR', 'dlss', 'NVIDIA DLSS 5 Neural Rendering')}
 # Left behind by earlier builds, or by programs that made the files. The game reads none of it.
 STALE = re.compile(r'\.before-|\.with-|\.set-aside$|\.(blend\d?|pfm|pdb|draft|lock|part)$')
 SCENE = ('bin', 'maps', 'heights', 'land', 'surfaces.json', 'plants.json', 'sounds.json')
@@ -67,7 +67,7 @@ def species(text):
 class Needed:
     """Every file that the game needs, by the place where it will lie."""
 
-    def __init__(self, play, demos=True):
+    def __init__(self, play, demos=True, program=None):
         self.play, self.files, self.folders, self.taken = whole(play), {}, {}, {}
         self.missing, self.dropped, self.seen = [], [], set()
         told = json.loads((self.play/'play.json').read_text(encoding='utf8'))
@@ -77,7 +77,11 @@ class Needed:
         programs = [p for p in self.play.glob('*.exe') if not STALE.search(p.name)]
         if len(programs) != 1:
             raise SystemExit(f'{self.play} has to hold one program, not {len(programs)}')
-        self.add(programs[0], programs[0].name)
+        program = whole(program or programs[0])
+        self.must(program, programs[0].name)
+        # What the program needs of Windows that is not on every computer, such as the C++ runtime.
+        for path in program.parent.glob('*.dll'):
+            self.add(path, path.name)
         for path in [*(self.play/'fg-sync').glob('*'), self.play/'voices.bank']:
             if path.is_file():
                 self.add(path, path.relative_to(self.play).as_posix())
@@ -377,13 +381,13 @@ def packed(pool, writer, target, source, text):
     return dict(path=target, size=size, sha256=all_.hexdigest(), date=before.st_mtime_ns//100*100, blocks=numbers), private
 
 
-def make(play, folder, since=None, with_=(), demos=True, threads=4, say=print):
+def make(play, folder, since=None, with_=(), demos=True, threads=4, say=print, program=None):
     """The package. Returns its list and a few numbers."""
     folder, began = Path(folder), time.time()
     if folder.exists() and any(folder.iterdir()):
         raise SystemExit(f'{folder} is not empty')
     old = blocks.read_list(since) if since else None
-    need = Needed(play, demos)
+    need = Needed(play, demos, program)
     lines = need.libraries(with_)
     if need.missing:
         raise SystemExit('missing:\n  '+'\n  '.join(need.missing))
@@ -428,10 +432,11 @@ def main():
     it.add_argument('--since')
     it.add_argument('--with', dest='with_', nargs='+', default=[], choices=[*LIBRARIES, 'all'])
     it.add_argument('--without-demos', action='store_true')
+    it.add_argument('--program', help='a build for other computers, in place of the one in the play folder, with the .dll files beside it')
     it.add_argument('--threads', type=int, default=4)
     a = it.parse_args()
     try:
-        make(a.play, a.package, a.since, a.with_, not a.without_demos, a.threads, lambda line: print(line, flush=True))
+        make(a.play, a.package, a.since, a.with_, not a.without_demos, a.threads, lambda line: print(line, flush=True), a.program)
     except blocks.Damaged as reason:
         sys.exit(f'damaged: {reason}')
 

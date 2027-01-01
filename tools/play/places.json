@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "about": "Where the places of the game come from, and with what the game is started. tools/play/assemble.py reads it, and docs/whole-game.md says what the words mean.",
+ "words": {
+  "PLACES": "the folder that assemble.py is given",
+  "TREEGEN": "a checkout of TreeGen",
+  "BLENDER": "the program of BlenderCLI",
+  "DLSS": "nvngx_dlss.dll of NVIDIA"
+ },
+ "keys": {
+  "scene": "the file of a place below PLACES",
+  "cast": "the cast of people.json that lives there",
+  "made": "the commands in their order",
+  "minutes": "how long they took, where a page says so",
+  "gb": "room on the drive, with its trees",
+  "page": "where more about it stands"
+ },
+ "places": {
+  "village": {"scene": "holding/village.json", "plants": "holding/village.plants.json", "cast": "cast", "made": ["./tools/prepare.ps1 -BuildSet Village -DlssRuntime DLSS -Blender BLENDER -TreeGen TREEGEN"], "gb": 2.7, "page": "docs/running.md"},
+  "way": {"scene": "way-9/way.json", "cast": "way", "made": ["node tools/way/trees.mjs TREEGEN PLACES/way-9/trees", "python tools/way/make.py PLACES/way-9 out/holding/village"], "gb": 1.6, "page": "docs/engineering/way.md"},
+  "york": {"scene": "york-20/york.json", "cast": "york", "made": ["python tools/city/whole.py PLACES/york-20 out/holding/village"], "minutes": 5, "gb": 3.1, "page": "docs/engineering/york.md"},
+  "vale": {"scene": "north-11/vale/vale.json", "cast": "vale", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/north_scene.py PLACES/north-11 out/holding/village vale PLACES/way-9/trees"], "gb": 1.2, "page": "docs/engineering/one-road.md"},
+  "wear": {"scene": "north-11/wear/wear.json", "cast": "wear", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/north_scene.py PLACES/north-11 out/holding/village wear PLACES/way-9/trees"], "gb": 1.3, "page": "docs/engineering/one-road.md"},
+  "tweed": {"scene": "north-11/tweed/tweed.json", "cast": "tweed", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/north_scene.py PLACES/north-11 out/holding/village tweed PLACES/way-9/trees"], "gb": 1.2, "page": "docs/engineering/one-road.md"},
+  "tay": {"scene": "north-11/tay/tay.json", "cast": "tay", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/north_scene.py PLACES/north-11 out/holding/village tay PLACES/way-9/trees"], "gb": 1.4, "page": "docs/engineering/one-road.md"},
+  "mounth": {"scene": "north-11/mounth/mounth.json", "cast": "mounth", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/north_scene.py PLACES/north-11 out/holding/village mounth PLACES/way-9/trees"], "gb": 1.2, "page": "docs/engineering/one-road.md"},
+  "ness": {"scene": "north-11/ness/ness.json", "cast": "ness", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/north_scene.py PLACES/north-11 out/holding/village ness PLACES/way-9/trees"], "gb": 1.3, "page": "docs/engineering/one-road.md"},
+  "urquhart": {"scene": "castle-54/urquhart.json", "cast": "urquhart", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/highlands/trees.json", "python tools/highlands/urquhart.py PLACES/castle-54 out/holding/village earth,water,walls,settled,growth PLACES/way-9/trees"], "minutes": 9, "gb": 2.8, "page": "docs/engineering/highlands.md"},
+  "camp": {"scene": "camp-2/camp.json", "cast": "camp", "made": ["node tools/way/trees.mjs TREEGEN PLACES/trees tools/camp/trees.json", "python tools/camp/camp.py PLACES/camp-2 out/holding/village"], "gb": 0.9, "page": "docs/history/camp.md"}
+ },
+ "additions": {
+  "yard/yard.json": {"made": ["BLENDER tools/blender/stable.py PLACES/yard --village out/holding/village.json --places assets/life/yard.json"], "gb": 0.2, "page": "docs/engineering/holding/stable.md"},
+  "way-9/lane-a.json": {"made": ["tools/way/make.py writes it with the way"], "page": "docs/engineering/way.md"},
+  "trods-5/trods.json": {"made": ["python tools/way/trods.py PLACES/trods-5 out/holding/village PLACES/way-9"], "page": "docs/engineering/way.md"},
+  "village-14/wharram.json": {"made": ["python tools/way/wharram.py PLACES/village-14 out/holding/village PLACES/way-9/lane-a.json"], "minutes": 3, "gb": 0.5, "page": "docs/engineering/holding/tofts.md"},
+  "rooms-2/wharram.json": {"made": ["python tools/city/village_rooms.py PLACES/rooms-2/wharram.json out/holding/village"], "minutes": 0.7, "gb": 0.1, "page": "docs/engineering/holding/church.md"},
+  "north-11/york/lane-n.json": {"made": ["python tools/highlands/bootham.py PLACES/north-11/york out/holding/village PLACES/york-20/york.json"], "page": "docs/engineering/one-road.md"}
+ },
+ "start": {
+  "village": ["<scene village>", "--plantings", "<plants village>", "--view", "--leaf-normals", "surface", "--micromap", "auto", "--nee", "2", "--bounce-nee", "1", "--depth", "8", "--coverage", "4", "--exposure", "0.95", "--filmic", "--live", "cast.json", "<place way>", "<place york>", "<place vale>", "<place wear>", "<place tweed>", "<place tay>", "<place mounth>", "<place ness>", "<place urquhart>", "<place camp>"],
+  "demos": [{"name": "York", "about": "From Monk Bar to the Thursday Market", "args": ["<scene york>", "--view", "--leaf-normals", "surface", "--micromap", "auto", "--nee", "2", "--bounce-nee", "1", "--depth", "8", "--coverage", "4", "--exposure", "0.95", "--filmic", "--live", "york.json", "--live-state", "york-visit.json", "--hour", "14.5", "<place way>", "<place vale>", "<place wear>", "<place tweed>", "<place tay>", "<place mounth>", "<place ness>", "<place urquhart>"]}, {"name": "Fight in the village", "about": "Two men with swords", "args": ["<scene village>", "--plantings", "<plants village>", "--view", "--leaf-normals", "surface", "--micromap", "auto", "--nee", "2", "--bounce-nee", "1", "--depth", "8", "--coverage", "4", "--exposure", "0.95", "--filmic", "--third-person", "--animate", "--resident", "<body men-1/first>", "--opponent", "<body men-1/second>"]}, {"name": "Fight showroom", "about": "Two men in an empty room", "args": ["--showroom", "--third-person", "--resident", "<body men-1/first>", "--opponent", "<body men-1/second>"]}, {"name": "The working week", "about": "Four days of work for a sword", "args": ["<scene village>", "--plantings", "<plants village>", "--view", "--leaf-normals", "surface", "--micromap", "auto", "--nee", "2", "--bounce-nee", "1", "--depth", "8", "--coverage", "4", "--exposure", "0.95", "--filmic", "--third-person", "--animate", "--resident", "<body men-1/first>", "--opponent", "<body men-2/nicholas>", "--neighbour", "<body men-2/alan>", "--work"]}, {"name": "Village without people", "about": "Walk about, viewpoints, weather", "args": ["<scene village>", "--plantings", "<plants village>", "--view", "--leaf-normals", "surface", "--micromap", "auto", "--nee", "2", "--bounce-nee", "1", "--depth", "8", "--coverage", "4", "--exposure", "0.95", "--filmic"]}, {"name": "Village in the rain", "about": "The same, in a downpour", "args": ["<scene village>", "--plantings", "<plants village>", "--view", "--leaf-normals", "surface", "--micromap", "auto", "--nee", "2", "--bounce-nee", "1", "--depth", "8", "--coverage", "4", "--exposure", "0.95", "--filmic", "--weather", "downpour"]}]
+ }
+}
