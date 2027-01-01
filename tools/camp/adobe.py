@@ -1,6 +1,6 @@
 """Houses of earth, as they stood on the plain of the Duero: walls of mud brick or
-of rammed earth under a coat of mud and chopped straw, a foot of field stones below
-them, and roofs of curved tiles laid in mud over round poles.
+of rammed earth under a coat of mud and chopped straw, limestone in mud below
+them (caliza.py), and roofs of curved tiles laid in mud over round poles.
 
 Every wall is a sheet of points that knows how far it stands out at each of them:
 where the coat has fallen the bricks are seen, where rain splashes the foot is
@@ -162,23 +162,32 @@ register('mudbrick', bricks, 4*BRICK)
 class Wall:
     """One face of a wall from a to b, seen from the side that lies to the right of
     somebody who goes from a to b. foot is the height where the ground meets it. top
-    is a height, or gives one for each place along it."""
+    is a height, or gives one for each place along it. stones gives the height up to
+    which the wall is of stone: there the mud ends behind the uppermost of them."""
 
-    def __init__(self, a, b, foot, top, seed, sort='coat', worn=.5, step=.022, holes=(), eaves=True, low=.40):
+    def __init__(self, a, b, foot, top, seed, sort='coat', worn=.5, step=.022, holes=(), eaves=True, low=.40, stones=None):
         self.a, self.b = (np.asarray(v, float)[:2] for v in (a, b))
         self.long = float(np.hypot(*(self.b-self.a)))
         d = (self.b-self.a)/self.long
         self.d, self.out = np.append(d, 0.), np.array([d[1], -d[0], 0.])
         self.foot, self.seed, self.sort, self.worn, self.step = foot, seed, sort, worn, step
         self.top = top if callable(top) else (lambda s: np.full(np.shape(s), float(top)))
-        self.holes, self.eaves, self.low = list(holes), eaves, low
+        self.holes, self.eaves, self.low, self.stones = list(holes), eaves, low, stones
+        # how far its face stands out, if another tool has made it (coat.py)
+        self.edge = None
+        # whether tiles lie over its head
+        self.roofed = False
 
     def at(self, s, z, off=0.):
         s, z, off = np.broadcast_arrays(np.asarray(s, float), np.asarray(z, float), off)
         return np.append(self.a, 0.)+s[..., None]*self.d+z[..., None]*UP+off[..., None]*self.out
 
-    def field(self, s, z):
-        """How far the wall stands out there, and how much of its coat has gone."""
+    def out_at(self, s, z):
+        return self.field(s, z)[0] if self.edge is None else self.edge(s, z)
+
+    def field(self, s, z, hold=0.):
+        """How far the wall stands out there, and how much of its coat has gone. Where hold
+        is more than nought it has kept it longer."""
         k = self.seed*37.
         p = np.stack([s+k, z, 0.*s], 1)
         high, under = z-self.foot, self.top(s)-z
@@ -203,7 +212,9 @@ class Wall:
         # The coat goes first where rain splashes, below a leaking eave and at the corners.
         much = .52*blots(p, 1.15, 61)+.30*blots(p, .42, 62)+.18*noise(p, .13, 63)
         weak = .30*splash+.13*np.exp(-(np.maximum(under, 0.)/.22)**2)+.10*np.exp(-(end/.22)**2)+.07*np.exp(-(near/.16)**2)
-        lost = much+weak-(.86-.34*self.worn)
+        # It breaks off in crumbs.
+        much += .034*(noise(p, .042, 69)-.5)+.018*(noise(p, .015, 70)-.5)
+        lost = much+weak-(.86-.34*self.worn)-hold
         gone = smooth(lost/.018)
         row = np.floor(z/COURSE).astype(int)
         t = s/BRICK+.5*(row % 2)
@@ -219,10 +230,14 @@ class Wall:
     def lines(self):
         """The net of points: no line of it runs through a hole."""
         z0, z1 = self.foot-self.low, float(np.max(self.top(np.linspace(0., self.long, 50))))
-        def cut(low, high, marks):
+        if self.stones is not None:
+            z0 = max(z0, float(np.min(self.stones(np.linspace(0., self.long, 90))))-.24)
+        # Over a man's head the net is a little wider.
+        head = self.foot+2.1
+        def cut(low, high, marks, up=False):
             marks = np.unique(np.round([low, *(m for m in marks if low+.03 < m < high-.03), high], 4))
-            return np.unique(np.concatenate([np.linspace(a, b, max(2, int(np.ceil((b-a)/self.step))+1)) for a, b in zip(marks[:-1], marks[1:])]))
-        return cut(0., self.long, [v for h in self.holes for v in h[:2]]), cut(z0, z1, [v for h in self.holes for v in h[2:]])
+            return np.unique(np.concatenate([np.linspace(a, b, max(2, int(np.ceil((b-a)/(self.step*(1.5 if up and a > head-.05 else 1.))))+1)) for a, b in zip(marks[:-1], marks[1:])]))
+        return cut(0., self.long, [v for h in self.holes for v in h[:2]]), cut(z0, z1, [*(v for h in self.holes for v in h[2:]), head], True)
 
     def build(self, mesh, back=None):
         """The face. back is how thick the wall is, if its top is to be seen too."""
@@ -240,6 +255,8 @@ class Wall:
         # Its upper edge and its ends are round.
         end = np.minimum(np.minimum(s, self.long-s), top-z)
         d = d-.030*smooth((.045-end)/.045)**2
+        if self.stones is not None:
+            d = d-.085*smooth((self.stones(s)+.02-z)/.13)
         p = self.at(s, z, d)
         tone = self.paint(s, z, gone, rough, own)
         uv = np.stack([s+1.7*self.seed, z], 1)
@@ -296,7 +313,7 @@ class Wall:
         s, u = (v.ravel() for v in np.meshgrid(su[::2], t, indexing='ij'))
         p = np.stack([s+self.seed*37., back*u, 0.*s], 1)
         z = self.top(s)-.030-.10*abs(2.*u-1.)**2.6+.055*(noise(p, .34, 81)-.5)+.022*(noise(p, .11, 82)-.5)
-        q = self.at(s, z, self.field(s, self.top(s)-.01)[0]*(1.-u)-.028*(1.-u)-back*u+.02*u)
+        q = self.at(s, z, self.out_at(s, self.top(s)-.01)*(1.-u)-.028*(1.-u)-back*u+.02*u)
         k = len(t)
         g = q.reshape(-1, k, 3)
         n = unit(np.cross(np.gradient(g, axis=0), np.gradient(g, axis=1))).reshape(-1, 3)
@@ -318,7 +335,7 @@ class Wall:
             k = max(3, int(np.hypot(b[0]-a[0], b[1]-a[1])/.05))
             t = np.linspace(0., 1., k)
             s, z = a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t
-            edge = self.field(np.clip(s+(1e-3 if out is self.d else 0.), 0., self.long), z)[0]
+            edge = self.out_at(np.clip(s+(1e-3 if out is self.d else 0.), 0., self.long), z)
             q = self.at(s[:, None]+0.*u, z[:, None]+0.*u, edge[:, None]*(1.-u)-deep*u)
             w = .010*(noise(q.reshape(-1, 3)+self.seed, .12, 84).reshape(k, n)-.5)*np.minimum(u*6., 1.)
             q = q+w[..., None]*out
@@ -330,19 +347,6 @@ class Wall:
                 f = f[:, ::-1]
             mesh.add(p, np.broadcast_to(out, p.shape), np.stack([np.repeat(t*np.hypot(b[0]-a[0], b[1]-a[1]), n), np.tile(u*deep, k)], 1), tone, 'mudcoat', f, .95)
 
-    def stones(self, mesh, rng, high=.36):
-        """Field stones in mud under it, which keep the damp out of the earth."""
-        for row, z in enumerate(np.arange(self.foot-.16, self.foot+high-.02, .145)):
-            s = -.05+rng.uniform(0., .2)
-            while s < self.long:
-                wide, tall = rng.uniform(.10, .38), rng.uniform(.09, .175)
-                mid = s+.5*wide
-                if not any(h[0]-.04 < mid < h[1]+.04 and z+.07 > h[2] for h in self.holes) and mid < self.long:
-                    at = self.at(mid, z+.07+rng.uniform(-.015, .015), rng.uniform(-.088, -.060))
-                    axes = np.stack([self.d, self.out, UP], 1)@turned(rng, .07)
-                    kit.boxes(mesh, at, [.5*wide-.008, .11, .5*tall], kit.paint([.285, .232, .165], rng, 1, .20, .05), rng, axes[None], rng.uniform(.026, .046), 'limestone', .92, small=True)
-                s += wide+rng.uniform(.0, .03)
-
 
 def turned(rng, much):
     """A small turn about all three axes."""
@@ -352,49 +356,16 @@ def turned(rng, much):
 
 
 def bench(rng, long, deep, high):
-    """A seat of stones and mud against a wall, coated like the wall and worn where
-    people sit. The wall is at positive y, and it stands on zero."""
-    mesh, seed = kit.Mesh(), rng.uniform(0., 90., 3)
-    n, m = 66, 40
-    u = np.sin(np.linspace(-.5*np.pi, .5*np.pi, n))
-    v = np.linspace(0., 1., m)
-    # Up the front, round the edge and back to the wall.
-    front, bend = high+.10-.06, .5*np.pi*.06
-    run = v*(front+bend+deep-.06)
-    turn = np.clip((run-front)/bend, 0., 1.)*.5*np.pi
-    y = -.5*deep+.06*(1.-np.cos(turn))+np.maximum(run-front-bend, 0.)
-    z = -.10+np.minimum(run, front)+.06*np.sin(turn)
-    look = np.stack([0.*v, -np.cos(turn), np.sin(turn)], 1)
-    round_ = (1.-abs(u)**34)**(1./34.)
-    x, _ = np.meshgrid(.5*long*u, v, indexing='ij')
-    q = np.stack([x, np.broadcast_to(y, x.shape)*(.88+.12*round_[:, None])+.06*(1.-round_[:, None])*deep, np.broadcast_to(z, x.shape)-np.maximum(z, 0.)*.20*(1.-round_[:, None])], -1)
-    p = q.reshape(-1, 3)+seed
-    sat = np.exp(-(x/(.30*long))**2)*np.clip(look[:, 2], 0., 1.)*np.exp(-((y+.10)/.17)**2)
-    lump = (.024*(noise(p, .38, 5)-.5)+.012*(noise(p, .12, 6)-.5)+.005*(noise(p, .045, 7)-.5)).reshape(x.shape)
-    q = q+(lump*(1.-.8*sat)-.016*sat)[..., None]*look
-    normal = unit(np.cross(np.gradient(q, axis=0), np.gradient(q, axis=1)))
-    normal = np.where((normal*look).sum(-1, keepdims=True) < 0., -normal, normal)
-    foot = np.exp(-(np.maximum(q[..., 2], 0.)/.10)**2)
-    tone = MUD*np.exp(.5*(noise(p, .30, 8).reshape(x.shape)-.5)-.30*foot)[..., None]
-    tone = tone+(np.array([.235, .165, .105])-tone)*(.55*sat)[..., None]
-    i, j = (w.ravel() for w in np.meshgrid(np.arange(n-1), np.arange(m-1), indexing='ij'))
-    c = i*m+j
-    f = np.concatenate([np.stack([c, c+m, c+m+1], 1), np.stack([c, c+m+1, c+1], 1)])
-    w = q.reshape(-1, 3)
-    if (np.cross(w[f[20, 1]]-w[f[20, 0]], w[f[20, 2]]-w[f[20, 0]])@normal.reshape(-1, 3)[f[20, 0]]) < 0.:
-        f = f[:, ::-1]
-    mesh.add(q, normal, np.stack(np.broadcast_arrays(x, run[None]), -1), tone, 'mudcoat', f, .93-.25*sat)
-    # Both ends, closed towards the wall.
-    for end in (0, -1):
-        ring = np.vstack([q[end], q[end][-1]*[1., 1., 0.]-[0., 0., .10]])
-        mid = np.array([ring[:, 0].mean(), ring[:, 1].mean()+.05, .5*high])
-        k = len(ring)
-        side = np.array([1. if end else -1., 0., 0.])
-        f = np.stack([np.arange(k), (np.arange(k)+1) % k, np.full(k, k)], 1)
-        pts = np.vstack([ring, mid])
-        if np.cross(pts[f[5, 1]]-pts[f[5, 0]], pts[f[5, 2]]-pts[f[5, 0]])@side < 0.:
-            f = f[:, ::-1]
-        mesh.add(pts, np.broadcast_to(side, pts.shape), pts[:, 1:], MUD*.85, 'mudcoat', f, .95)
+    """A seat of stones and mud against a wall, with flat stones on it that people have
+    worn smooth. The wall is at positive y, and it stands on zero."""
+    import caliza
+    mesh, x, y = kit.Mesh(), .5*long, .5*deep
+    level = lambda s: np.full(np.shape(s), 0.)
+    for a, b in (((-x, -y), (x, -y)), ((-x, y), (-x, -y)), ((x, -y), (x, y))):
+        caliza.face(mesh, a, b, -.16, high-.045, rng, caliza.NEAR, floor=level, tone=MUD*.9, course=(.09, .19), block=(.14, .36))
+    for at, one, two in (((-x, -y), (1., 0.), (0., 1.)), ((x, -y), (-1., 0.), (0., 1.))):
+        caliza.corner(mesh, at, one, two, -.10, high-.05, rng, size=(.18, .30), thick=(.11, .16), rise=(.13, .22))
+    caliza.heads(mesh, (-x, 0.), (x, 0.), deep+.02, lambda s: high-.060, rng, thick=(.055, .066), size=(.34, .62), lap=.05)
     return mesh
 
 
@@ -499,11 +470,13 @@ def planks(mesh, wall, hole, rng, leaves=1, deep=.17, tone=GREY, gate=False):
             kit.rods(mesh, ring[:-1], ring[1:], .0058, [.060, .052, .046], 'iron', 6, .55)
 
 
-def lintel(mesh, wall, hole, rng, over=.22, high=.13):
-    """A beam that was never planed lies over the hole, flush with the coat."""
+def lintel(mesh, wall, hole, rng, over=.22, high=.13, proud=.026):
+    """A beam that was never planed lies over the hole, flush with the coat or the stones."""
     s0, s1, _, z1 = hole
     a, b = max(s0-over, .02), min(s1+over, wall.long-.02)
-    for off in (.026-.5*high, -.026-1.5*high):
+    # It lies as far out as the coat beside it, and not under it.
+    out = float(wall.out_at(np.linspace(a, b, 15), np.full(15, z1+.06)).max())
+    for off in (max(proud, out+.010)-.5*high, -.026-1.5*high):
         kit.beams(mesh, wall.at(a, z1+.055, off)[None], wall.at(b, z1+.055+rng.normal(0., .008), off)[None], .125, high, kit.paint(GREY*1.05, rng, 1, .1, .02), rng, up=wall.out,
                   cuts=8, edge=.012, wander=.003, hewn=.005, checks=4.)
 

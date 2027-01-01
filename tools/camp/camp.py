@@ -1,13 +1,14 @@
-"""Build the street where the archers lie in July 1367: FOLDER/camp.json with its
+"""Build the village where the archers lie in July 1367: FOLDER/camp.json with its
 payload and its maps.
 
     node tools/way/trees.mjs TREEGEN FOLDER/../trees tools/camp/trees.json
     python tools/camp/camp.py FOLDER VILLAGE [STEPS] [FURTHER TREES]
 
 VILLAGE is the prepared village without the ending of its file, which lends its
-maps, some grass and its sky. Everything else is made from numbers.
+maps, some grass and its sky. Everything else is made from numbers: village.py has
+the plan, and this file sets everything in its place.
 
-docs/history/camp.md says what is known of such a street, and what is ours."""
+docs/history/camp.md says what is known of such a village, and what is ours."""
 import hashlib
 import json
 import sys
@@ -20,76 +21,40 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE), *(str(HERE.parent/q) for q in ('highlands', 'city', 'way'))]
 import adobe  # noqa: E402
 import build as city_build  # noqa: E402
+import caliza  # noqa: E402
+import cerca  # noqa: E402
+import eras  # noqa: E402
 import furniture as made  # noqa: E402
+import harvest  # noqa: E402
 import ground as city_ground  # noqa: E402
 import kit  # noqa: E402
 import market  # noqa: E402
 import plain  # noqa: E402
 import quarters  # noqa: E402
+import rubblework as rubble  # noqa: E402
+import santa_maria  # noqa: E402
 import street  # noqa: E402
+import strone  # noqa: E402
 import tackle  # noqa: E402
 import tread  # noqa: E402
 import turned  # noqa: E402
 import urquhart  # noqa: E402
+import village  # noqa: E402
 import wares  # noqa: E402
 import wildwood  # noqa: E402
 import wood  # noqa: E402
 from path import dice  # noqa: E402
+from caliza import FAR, NEAR, OVER  # noqa: E402
 from quick import blots, noise  # noqa: E402
+from scipy import ndimage  # noqa: E402
+from village import HOUSES, PITCH, ROOM, SPOTS, SUNNY, TREES, WALLS  # noqa: E402
 from weather import smooth  # noqa: E402
 from wildwood import choose, spots  # noqa: E402
 
-# how far he can walk: west and south, east and north
-ROOM = np.array([-24., -52.]), np.array([40., 56.])
-PITCH = .25
-#: Where the low sun comes between the houses, at the bout and on the way out: x from and to, y from and to.
-SUNNY = (-4., 6., -7., 10.), (-4., 37., 25., 48.)
 wildwood.STEMS.update({'holm-oak': .32, 'holm-oak-old': .50, 'field-elm': .42, 'white-poplar': .34, 'white-poplar-thin': .23, 'almond': .17, 'stone-pine': .36, 'vine': .05})
 # At the end of July all that is not a tree is dead and dry, but for the mallow and the fennel.
 turned.SHADES.update({'eryngo': (.215, .185, .105), 'brome': (.330, .255, .120), 'feather-grass': (.370, .305, .175), 'mullein': (.190, .175, .115),
                       'fennel': (.170, .165, .062), 'chicory': (.165, .150, .062)})
-
-#: The houses, each with its front from left to right for somebody who comes out of
-#: it: how deep it is, how high its eave, what its walls are coated with, how much
-#: of the coat has fallen, and the holes: (kind, metres along, how wide, sill, head).
-HOUSES = {
-    'south west': ((-5.7, -35.6), (-3.6, -27.4), 6.6, 2.62, 'coat', .22, [('door', 5.2, 1.02, 0., 1.92), ('window', 2.2, .46, 1.25, 1.72)]),
-    'second': ((-3.1, -14.2), (-2.75, -3.6), 6.8, 2.78, 'coat', .34, [('door', 3.0, 1.06, 0., 1.95), ('window', 6.6, .50, 1.22, 1.74), ('window', 9.2, .34, 1.62, 1.94)]),
-    'limed': ((-3.35, -3.3), (-3.65, 2.6), 7.2, 3.02, 'lime', .12, [('door', 2.1, 1.12, 0., 2.02), ('window', 4.4, .52, 1.20, 1.80)]),
-    'fourth': ((-3.9, 13.5), (-3.05, 23.5), 6.4, 2.58, 'coat', .26, [('door', 2.4, 1.00, 0., 1.90), ('window', 5.4, .44, 1.30, 1.74)]),
-    'last': ((-2.75, 24.1), (3.0, 34.4), 7.0, 3.95, 'coat', .20, [('gate', 7.7, 2.3, 0., 2.45), ('door', 2.7, 1.10, 0., 2.0), ('window', 2.7, .50, 2.75, 3.32), ('window', 7.4, .50, 2.85, 3.38)]),
-    'corner': ((10.3, 30.6), (5.7, 24.5), 6.2, 2.74, 'lime', .18, [('door', 4.9, 1.04, 0., 1.94), ('window', 2.0, .46, 1.28, 1.76)]),
-    'by the well': ((11.5, 23.4), (11.9, 12.4), 6.0, 2.66, 'coat', .24, [('door', 7.6, 1.04, 0., 1.92), ('window', 4.6, .48, 1.24, 1.74), ('window', 2.0, .36, 1.50, 1.86)]),
-    'fifth': ((4.6, 12.1), (4.55, 1.7), 6.9, 2.86, 'coat', .46, [('door', 7.4, 1.08, 0., 1.96), ('window', 3.0, .50, 1.22, 1.76)]),
-    'pay': ((4.35, -7.6), (3.95, -18.1), 6.6, 2.92, 'lime', .28, [('door', 6.9, 1.10, 0., 1.98), ('window', 3.0, .50, 1.24, 1.78)]),
-    'south east': ((3.2, -25.9), (1.9, -35.7), 6.2, 2.60, 'coat', .30, [('door', 3.1, 1.00, 0., 1.90), ('window', 6.6, .46, 1.26, 1.72)]),
-    'end': ((1.5, -36.3), (-8.4, -42.3), 6.4, 2.72, 'lime', .14, [('door', 8.4, 1.04, 0., 1.94), ('window', 4.0, .50, 1.24, 1.76)]),
-}
-#: Walls of rammed earth round the yards: from, to, how high, how thick, whether tiles
-#: lie on top, and a gate (metres along, how wide).
-WALLS = [
-    ((-3.5, -27.2), (-3.12, -14.4), 2.25, .52, False, (11.0, 2.3)),
-    ((-3.80, 6.9), (-3.95, 13.3), 2.35, .50, True, None),
-    # A lane goes out to the fields here. The low sun comes in through it on summer evenings.
-    ((-15.5, 10.6), (-3.75, 6.75), 2.15, .50, False, None),
-    ((-11.0, 2.3), (-16.5, 4.1), 1.95, .48, False, None),
-    ((-26., -43.2), (-5.9, -35.8), 2.10, .50, False, None),
-    ((3.35, 34.9), (14.5, 42.0), 2.30, .50, True, None),
-    ((14.5, 42.0), (30.5, 46.6), 2.05, .48, False, None),
-    ((34., 40.6), (19.5, 36.2), 1.95, .48, False, None),
-    ((19.5, 36.2), (10.6, 31.0), 2.20, .50, True, None),
-    ((6.9, 1.6), (6.75, -7.5), 2.40, .50, True, None),
-    ((3.85, -18.3), (3.3, -25.7), 2.20, .52, False, None),
-    ((-8.6, -42.6), (-27., -49.8), 2.15, .50, False, None),
-]
-#: Trees behind the walls and before them.
-TREES = [('field-elm', 9.1, 20.0, 1.00, .4), ('white-poplar', 10.2, 45.6, 1.05, 1.1), ('white-poplar-thin', 16.6, 47.0, 1.10, 2.0), ('white-poplar', 23.4, 50.2, .92, 3.4),
-         ('white-poplar-thin', 4.6, 43.5, .95, .2), ('almond', -7.6, -20.6, 1.10, 2.2), ('almond', -8.2, 10.4, 1.05, .6), ('vine', -4.9, 9.2, 1.25, 1.6), ('stone-pine', -17.5, 16., 1.0, 0.),
-         ('holm-oak-old', -4.6, -49.6, 1.05, .8), ('white-poplar', 4.4, -47.4, .95, 5.2), ('white-poplar-thin', 8.8, -44.8, 1.05, 2.9), ('holm-oak', -15.5, -36.8, 1.0, 4.1),
-         ('field-elm', 10.6, -2.6, .72, 2.6), ('almond', 9.8, -22.6, 1.0, 3.3), ('holm-oak', 26.2, 33.2, 1.0, 1.9), ('holm-oak-old', 34.5, 30.4, .92, 5.0), ('almond', 15.2, 29.4, .95, .9)]
-#: Where the story takes place. The lead reads them from here.
-SPOTS = {'adam': (-2.45, -21.6), 'william': (-2.45, -18.3), 'well': (7.1, 16.6), 'clerk': (4.55, -2.9), 'fire': (1.30, -13.3), 'bout': (.4, 1.9),
-         'last_house': (-.6, 27.6), 'stephen_from': (22.5, 40.8)}
 
 
 class Camp(urquhart.Place):
@@ -104,48 +69,128 @@ class Camp(urquhart.Place):
         self.small = []
 
     def lie(self):
-        land = plain.Plain()
-        for a, b, deep, *_ in HOUSES.values():
-            for p, q in zip(*self.sides(a, b, deep)):
-                land.feet.append((p, q, .05))
-        for a, b, _, thick, *_ in WALLS:
-            a, b = np.array(a, float), np.array(b, float)
-            d = kit.unit(b-a)
-            back = np.array([-d[1], d[0]])*.5*thick
-            land.feet.append((a+back, b+back, .5*thick))
-        return land
+        return plain.laid(self.reach)
 
-    @staticmethod
-    def sides(a, b, deep):
-        """Where the four walls of a house begin and end, each seen from outside."""
-        a, b = np.array(a, float), np.array(b, float)
-        d = kit.unit(b-a)
-        inward = np.array([-d[1], d[0]])*deep
-        ring = [a, b, b+inward, a+inward]
-        return ring, ring[1:]+ring[:1]
+    def reach(self, x, y):
+        """Metres from each place to where somebody can come."""
+        if not hasattr(self, 'far'):
+            self.far = village.reach()
+        lo, step, _, far = self.far
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        return ndimage.map_coordinates(far, [(x.ravel()-lo[0])/step-.5, (y.ravel()-lo[1])/step-.5], order=1, mode='constant', cval=60.).reshape(x.shape)
+
+    def built(self, x, y, step=.25):
+        """Whether a house, a wall or a court stands there."""
+        if not hasattr(self, 'within'):
+            lo, hi = np.array([-92., -66.]), np.array([88., 80.])
+            self.within = lo, np.asarray(city_ground.drawn(village.solids().values(), 1, None, lo, hi, step)).T > 0
+        lo, full = self.within
+        i, j = (np.clip(((np.asarray(v, float)-lo[k])/step).astype(int), 0, full.shape[k]-1) for k, v in enumerate((x, y)))
+        return full[i, j]
+
+    def seer(self):
+        if not hasattr(self, 'views'):
+            self.views = village.Sight(self.land.height)
+        return self.views
+
+    def sight(self, a, b, high=2.4):
+        """How closely somebody can look at a face from a to b, whose outside is on the right hand:
+        CLOSE where people talk, NEAR if he can stand before it, and else by how far off he sees
+        the head of it."""
+        return self.seen(a, b, high)[0]
+
+    def seen(self, a, b, high=2.4):
+        """The same, and the height from which up he sees it."""
+        if not hasattr(self, 'known'):
+            self.known = {}
+        key = (*np.round([*a, *b], 3), round(high, 2))
+        if key not in self.known:
+            a, b = np.asarray(a, float)[:2], np.asarray(b, float)[:2]
+            long = np.hypot(*(b-a))
+            d = (b-a)/max(long, 1e-6)
+            out = caliza.right(d)
+            s = np.linspace(min(.3, .3*long), max(long-.3, .7*long), max(2, int(long/1.6)+1))[:, None]
+            p = a+d*s+out*.35
+            ground = self.land.height(*p.T)
+            shut = np.array([self.seer().behind(q+out*.30, z+.55*high) for q, z in zip(p, ground)])
+            if shut.mean() > .7:
+                # Another house stands against it, and only a dark gap is seen between them.
+                self.known[key] = FAR, -9e9
+                return self.known[key]
+            p, ground = p[~shut], ground[~shut]
+            foot = min(self.seer().of(q, out, z+.45) for q, z in zip(p, ground))
+            head = min(self.seer().of(q, out, z+high-.05) for q, z in zip(p, ground))
+            # Over a wall one may see its foot as well, but nobody bends down to it there.
+            here = min(float(self.reach(*(p+out*more).T).min()) for more in (.25, .65))
+            if foot < 3.5 and here < 1.1:
+                talk = min(float(np.hypot(*(q-a-d*np.clip((q-a)@d, 0., long)))) for q in np.array(village.TALKS))
+                self.known[key] = caliza.CLOSE if talk < 2.6 else NEAR, -9e9
+            elif head > 90.:
+                # Nobody sees it but a bird.
+                self.known[key] = FAR, -9e9
+            else:
+                since = next((share for share in (.25, .5, .75) if min(self.seer().of(q, out, z+share*high) for q, z in zip(p, ground)) < 90.), .9)
+                self.known[key] = OVER if min(head, foot) < 7.5 else FAR, float(ground.min())+(0. if foot < 90. else (since-.25)*high)
+        return self.known[key]
 
     def near(self, x, y):
         """How closely the earth is looked at: how far from where somebody goes a place lies,
         and less than nought where the low sun meets the wheel marks of the street."""
-        far = np.full(len(x), 60.)
-        on, off, _ = self.land.road().near(x, y, 60.)
-        far[on] = np.maximum(abs(off)-4.0, 0.)
+        x, y = np.asarray(x, float), np.asarray(y, float)
         lo, hi = ROOM
-        room = np.maximum(np.maximum(lo[0]-x, x-hi[0]), np.maximum(lo[1]-y, y-hi[1]))
+        # The next coarser net begins within the walls, where nobody sees it.
+        out = np.hypot(np.maximum(np.maximum(lo[0]-x, x-hi[0]), 0.), np.maximum(np.maximum(lo[1]-y, y-hi[1]), 0.))
+        far = np.where(out > 28., 30.+.6*(out-28.), np.maximum(self.reach(x, y)-.62, 0.))
+        # Within so many metres nobody bends down: behind the walls, and among the floors.
+        street_ = np.full(len(x), 60.)
+        on, off, _ = self.land.road().near(x, y, 60.)
+        street_[on] = np.maximum(abs(off)-3.6, 0.)
+        for half, line in self.paths():
+            q, off, _ = line.near(x, y, half+3.)
+            street_[q] = np.minimum(street_[q], np.maximum(abs(off)-half, 0.))
         plaza = np.maximum(np.maximum(4.-x, x-12.), np.maximum(11.-y, y-25.))
-        far = np.minimum(far, np.maximum(plaza, 0.))
-        far = np.maximum(np.minimum(far, 22.+.10*far), 0.)+np.maximum(room, 0.)*.6
+        street_ = np.minimum(street_, np.maximum(plaza, 0.))
+        # Beyond the upper gate the road is looked at less than the street.
+        street_ = np.maximum(street_, smooth((x-41.)/3.))
+        far = np.maximum(far, .25*np.minimum(street_, 1.))
         deep = np.max([np.min([x-x0, x1-x, y-y0, y1-y], 0) for x0, x1, y0, y1 in SUNNY], 0)
-        deep[on] = np.minimum(deep[on], 2.6-abs(off))
-        return np.where((deep > 0.) & (far <= 0.), -deep, far) if len(on) else far
+        level = np.full(len(x), -9.)
+        on, off, _ = self.land.road().near(x, y, 9.)
+        level[on] = 2.6-abs(off)
+        deep = np.minimum(deep, level)
+        # Where one net goes over into the next there is a small step, so it must not come at once.
+        deep = np.minimum(deep, self.low_sun(x, y))
+        return np.where((deep > 0.) & (far <= 0.), -deep, far) if len(x) else far
+
+    def low_sun(self, x, y, step=.25):
+        """How far within the light of the low sun of the story the ground there lies, in metres
+        and from a map of it. Outside it is nought."""
+        if not hasattr(self, 'glows'):
+            self.glows = []
+            for x0, x1, y0, y1 in SUNNY:
+                gx, gy = np.meshgrid(np.arange(x0, x1, step)+.5*step, np.arange(y0, y1, step)+.5*step, indexing='ij')
+                z = self.low_ground(gx.ravel(), gy.ravel())+.06
+                on = np.any([self.seer().lit(gx.ravel(), gy.ravel(), z, village.sun(village.DAY, hour)) for hour in village.LOW_SUN], 0).reshape(gx.shape)
+                self.glows.append((x0, y0, ndimage.distance_transform_edt(ndimage.binary_dilation(on, iterations=2))*step))
+        out = np.zeros(len(x))
+        for x0, y0, deep in self.glows:
+            at = [(x-x0)/step-.5, (y-y0)/step-.5]
+            out = np.maximum(out, ndimage.map_coordinates(deep, at, order=1, mode='constant')-.5*step)
+        return np.maximum(out, 0.)
+
+    def paths(self):
+        """The lanes as ways, for whoever asks how far one is."""
+        if not hasattr(self, 'lines'):
+            self.lines = [(half, strone.Way(np.array(line), half, 1., 1)) for half, line in (*village.LANES.values(), *village.PAVED.values())]
+        return self.lines
 
     LAND = ()
 
     def sheet(self, level, box):
         """A sheet of earth, kept beside the scene until something changes that it follows."""
-        own = b''.join((HERE.parent/q).read_bytes() for q in ('camp/plain.py', 'highlands/glen.py', 'highlands/stretch.py', 'highlands/strone.py'))
-        mark = hashlib.sha256(own+repr((level, HOUSES, WALLS, ROOM, SUNNY)).encode()).hexdigest()[:16]
-        file = self.folder.parent/'kept'/f'ground-{level[0]}-{mark}.npz'
+        own = b''.join((HERE.parent/q).read_bytes() for q in ('camp/plain.py', 'highlands/glen.py', 'highlands/stretch.py', 'highlands/strone.py'))+Path(__file__).read_bytes().split(b'def near')[1].split(b'LAND =')[0]
+        mark = hashlib.sha256(own+repr((level, sorted(village.solids().items()), village.FLOORS, village.LANES, village.PAVED, ROOM, SUNNY)).encode()).hexdigest()[:16]
+        file = self.folder/'kept'/f'ground-{level[0]}-{mark}.npz'
         mesh = kit.Mesh()
         if file.exists():
             it = np.load(file)
@@ -161,13 +206,13 @@ class Camp(urquhart.Place):
 
     def earth(self):
         box = -2304., 2304., -2304., 2304.
-        for level in [(.03125, -99., 0., 0.), (.0625, -.10, .10, .0008), (.125, .04, 7., .0018), (.25, 6.8, 20., .005), (.5, 19., 38., .02), (1., 37., 90., .06), (4., 86., 760., .20), (8., 740., 1500., .40), (16., 1470., 9e9, .7)]:
+        for level in [(.03125, -99., 0., 0.), (.0625, -.10, .10, .0008), (.125, .04, 1.2, .0018), (.25, 1.05, 9., .005), (.5, 8.6, 24., .02), (1., 23., 62., .06), (4., 58., 300., .20), (8., 288., 740., .40), (16., 720., 9e9, .7)]:
             self.part(f'Ground | {level[0]}', self.sheet(level, box))
         self.beside('Mountains', self.beyond())
 
     def beyond(self):
         """The plain and its hills as far as one sees."""
-        turn, ring = np.linspace(0., 2.*np.pi, 721), np.geomspace(1900., 16000., 150)
+        turn, ring = np.linspace(0., 2.*np.pi, 721), np.geomspace(1900., 16000., 100)
         a, r = np.meshgrid(turn, ring, indexing='ij')
         x, y = (r*np.sin(a)).ravel(), (r*np.cos(a)).ravel()
         look = self.land.form(x, y)
@@ -190,57 +235,168 @@ class Camp(urquhart.Place):
     # what is built
 
     def walls(self):
-        for k, (name, (a, b, deep, eave, sort, worn, holes)) in enumerate(HOUSES.items()):
-            self.house(name, k+1, a, b, deep, eave, sort, worn, holes)
-        for k, (a, b, high, thick, tiled, gate) in enumerate(WALLS):
-            self.yard(k, a, b, high, thick, tiled, gate)
+        for k, (name, h) in enumerate(HOUSES.items()):
+            self.kept_part(f'House | {name}', (k, name, h), lambda k=k, name=name, h=h: self.house(name, k+1, h))
+            self.roof(name, k+1, h)
+        for k, row in enumerate(village.yards()):
+            self.kept_part(f'Yard wall | {k+1}', (k, row), lambda k=k, row=row: self.yard(k, *row))
+            self.capped(k, *row)
+        for name, row in village.RUINS.items():
+            self.kept_part(f'Ruin | {name}', (name, row), lambda name=name, row=row: self.ruin(name, *row))
+        it = cerca.Masonry(self.land, self.seen, self.own)
+        for name, line in village.rings().items():
+            self.kept_part(f'Village wall | {name}', (line, village.THICK, village.HIGH), lambda name=name, line=line: self.made(it.ring, name, line, village.THICK, village.HIGH))
+        for name, g in village.GATES.items():
+            self.kept_part(f'Gate | {name}', g, lambda name=name, g=g: self.made(it.gate, name, g))
+        self.kept_part('Castle', village.CASTLE, lambda: self.made(it.castle))
+        for k, line in enumerate(self.joined(village.CHURCHYARD)):
+            self.kept_part(f'Churchyard | {k+1}', line, lambda line=line, k=k: self.made(it.ring, f'yard {k}', line, .55, 1.02, .30, caliza.MUD))
+        for k, line in enumerate(self.joined(village.BALKS)):
+            self.kept_part(f'Balk | {k+1}', line, lambda line=line, k=k: self.made(it.ring, f'balk {k}', line, .62, village.BALK, .32, caliza.MUD))
+        self.church()
+        for k, (name, (half, line)) in enumerate((*village.LANES.items(), *village.PAVED.items())):
+            ends, lane = self.BEGIN.get(name, (0., 0.)), name in village.LANES
+            for n, *row in caliza.flags(line, half, self.land, self.own('lane', name), k+1, .72 if lane else .95, .40 if lane else .46, ends):
+                self.prototype(f'Flat stone {n}', lambda n=n: caliza.flag(n)).append(row)
+        self.solid += [ring for ring in village.solids().values()]
+
+    #: How far from both ends of a lane its stones begin.
+    BEGIN = {'west lane': (1.4, .2), 'back lane': (.9, .6), 'north lane': (.9, .6), 'church lane': (.3, .5)}
+
+    @staticmethod
+    def joined(pieces):
+        """Walls that go on where another one ends, as one line."""
+        out = []
+        for a, b in pieces:
+            if out and np.hypot(*(np.array(out[-1][-1])-a)) < .6:
+                out[-1].append(b)
+            else:
+                out.append([a, b])
+        return out
+
+    @staticmethod
+    def made(make, *words):
+        mesh = kit.Mesh()
+        make(mesh, *words)
+        return mesh
+
+    def kept_part(self, name, row, make):
+        """A part that stands once. It is kept beside the scene until the plan of it, the land or
+        one of the files that lay stones has changed."""
+        if not hasattr(self, 'mark'):
+            files = [HERE/f'{q}.py' for q in ('caliza', 'coat', 'adobe', 'cerca', 'plain', 'santa_maria')]+[HERE.parent/'highlands'/f'{q}.py' for q in ('rubblework', 'castle', 'strone')]
+            own = Path(__file__).read_text(encoding='utf-8').split('# what is built')[1].split('# what stands and lies there')[0]
+            plan = repr(sorted(village.solids().items()))
+            self.mark = b''.join(q.read_bytes() for q in files)+own.encode()+plan.encode()
+        mark = hashlib.sha256(self.mark+repr((name, row)).encode()).hexdigest()[:16]
+        short = name.replace(' | ', '-').replace(' ', '-').lower()
+        file = self.folder/'kept'/f'{short}-{mark}.npz'
+        if file.exists():
+            it = np.load(file)
+            self.parts.append((name, (it['v'], it['f'])))
+            return
+        mesh = caliza.weathered(make(), self.low_ground)
+        v, f = mesh.arrays()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        for old in file.parent.glob(f'{short}-{"?"*16}.npz'):
+            old.unlink()
+        np.savez(file, v=v, f=f)
+        self.parts.append((name, (v, f)))
+
+    def low_ground(self, x, y, step=.5):
+        """The height of the ground from a coarse map of it."""
+        if not hasattr(self, 'coarse'):
+            lo = np.array([-90., -70.])
+            n = (np.array([100., 90.])-lo)/step
+            gx, gy = np.meshgrid(*(lo[k]+np.arange(int(n[k]))*step for k in (0, 1)), indexing='ij')
+            self.coarse = lo, self.land.height(gx, gy)
+        lo, z = self.coarse
+        return ndimage.map_coordinates(z, [(np.asarray(x, float)-lo[0])/step, (np.asarray(y, float)-lo[1])/step], order=1, mode='nearest')
 
     def foot(self, a, b):
         t = np.linspace(0., 1., 25)[:, None]
         p = np.asarray(a, float)*(1.-t)+np.asarray(b, float)*t
         return float(self.land.height(p[:, 0], p[:, 1]).min())
 
-    def house(self, name, seed, a, b, deep, eave, sort, worn, holes):
-        mesh, rng = kit.Mesh(), self.own('house', name)
-        ring, ends = self.sides(a, b, deep)
+    def frame(self, name, seed, h):
+        """What the walls and the roof of a house have in common: its corners, the height of its
+        ground and of its eave, and how far its ridge hangs through."""
+        rng = self.own('house', name)
+        ring, ends = village.sides(h.a, h.b, h.deep)
         ground = min(self.foot(p, q) for p, q in zip(ring, ends))
-        high = ground+eave
-        half = .5*deep
-        # Nothing here was ever level: the ridge hangs through a little.
         long = float(np.hypot(*(ring[1]-ring[0])))
+        # Nothing here was ever level.
         dip = rng.uniform(.03, .085)
         sag = lambda s: -dip*np.sin(np.pi*np.clip(s/long, 0., 1.))+.018*np.sin(2.3*s+seed)
-        gable = lambda s: high+np.tan(adobe.PITCH)*(half-abs(s-half))-.015
-        cut = [(s-.5*w, s+.5*w, ground+max(z0, .04) if z0 else ground-.05, ground+z1) for _, s, w, z0, z1 in holes]
-        front = adobe.Wall(ring[0], ring[1], ground, lambda s: high+sag(s)*.6, seed, sort, worn, holes=cut)
-        front.build(mesh)
-        front.stones(mesh, rng, rng.uniform(.24, .44))
-        for (kind, *_), hole in zip(holes, cut):
-            if kind == 'window':
-                adobe.bars(mesh, front, hole, rng)
-            else:
-                adobe.planks(mesh, front, (hole[0], hole[1], ground, hole[3]), rng, 2 if kind == 'gate' else 1, gate=kind == 'gate')
-                kit.boxes(mesh, front.at(.5*(hole[0]+hole[1]), ground+.005, -.10), [.5*(hole[1]-hole[0])+.04, .20, .07], kit.paint([.27, .225, .165], rng, 1, .1, .02), rng,
-                          kit.heading(front.d[:2])[None], .035, 'limestone', .92)
-            adobe.lintel(mesh, front, hole, rng, .20 if kind == 'window' else .28, .09 if kind == 'window' else .15)
-        for side in (1, 3):
-            wall = adobe.Wall(ring[side], ends[side], ground, gable, seed+20*side, 'coat' if sort == 'lime' else sort, min(1., worn+.12), step=.030, eaves=False)
-            wall.build(mesh)
-            wall.stones(mesh, rng, .30)
-        adobe.Wall(ring[2], ends[2], ground, high, seed+40, 'coat', worn, step=.09).build(mesh)
-        self.part(f'House | {name}', mesh)
-        self.roof(name, ring, front, deep, high, sag, long, rng)
-        mid = .5*(ring[0]+ring[2])
-        self.solid.append(city_ground.rectangle(mid, front.d[:2], (.5*long+.02, half+.02)))
+        return ring, ends, ground, ground+h.eave, long, sag, rng
 
-    def roof(self, name, ring, front, deep, high, sag, long, rng):
-        """Tiles on both slopes, the ridge, and the poles and the mud that carry them."""
-        over, side = .36, .10
-        run = .5*deep+over
-        count = int(np.ceil(run/np.cos(adobe.PITCH)/adobe.STEP))
-        low = high-over*np.tan(adobe.PITCH)+.115
-        d = front.d[:2]
-        inward = -front.out[:2]
+    def house(self, name, seed, h):
+        mesh = kit.Mesh()
+        ring, ends, ground, high, long, sag, rng = self.frame(name, seed, h)
+        half = .5*h.deep
+        # The walls reach up into the brushwood, so that no light is seen over them.
+        gable = lambda s: high+np.tan(adobe.PITCH)*(half-abs(s-half))+.020
+        front = lambda s: high+sag(s)+.045
+        behind = lambda s: high+sag(long-s)+.045
+        looks = [self.seen(p, q, h.eave) for p, q in zip(ring, ends)]
+        sights = [it[0] for it in looks]
+        # A corner has the larger stones.
+        for k, p in enumerate(ring):
+            sight = min(sights[k], sights[k-1])
+            if sight < FAR:
+                low = float(self.land.height(*(p-.3*(kit.unit(ring[(k+1) % 4]-p)+kit.unit(ring[k-1]-p)))))-.2
+                caliza.corner(mesh, p, ring[(k+1) % 4]-p, ring[k-1]-p, low, high-.03 if h.stone > h.eave else ground+h.stone+rng.uniform(-.05, .16), rng, sight)
+        for side, (p, q, top, holes) in enumerate(zip(ring, ends, (front, gable, behind, gable), (h.holes, *h.others))):
+            sight = sights[side]
+            cut = [(s-.5*w, s+.5*w, ground+max(z0, .04) if z0 else ground-.30, ground+z1) for _, s, w, z0, z1 in holes] if sight <= FAR else []
+            line = caliza.wave(seed+.37*side, ground+h.stone, .26)
+            whole = h.stone > h.eave
+            sort = 'coat' if h.sort == 'lime' and side else h.sort
+            wall = adobe.Wall(p, q, ground, top, seed+20*side, sort, min(1., h.worn+.10*(side % 2)), .12, cut, side % 2 == 0, stones=line)
+            most = max(high, float(np.max(top(np.linspace(0., wall.long, 9)))))
+            wall.roofed = True
+            how = dict(tone=adobe.MUD*.92, since=looks[side][1], floor=caliza.run_of(self.land, p, q), holes=caliza.holes_of(cut))
+            head = lambda s: top(np.asarray(s, float))-.02
+            if sight <= OVER:
+                wall.edge = caliza.face(mesh, p, q, ground-.45, most, rng, sight, top=head if whole else top, wall=None if whole else wall, line=None if whole else line, **how)
+            else:
+                caliza.face(mesh, p, q, ground-.45, most if whole else ground+h.stone+.25, rng, sight, top=head if whole else line, **how)
+                if not whole:
+                    wall.build(mesh)
+            if whole or sight <= OVER:
+                for hole in cut:
+                    wall.reveal(mesh, hole)
+            for (kind, *_), hole in zip(holes, cut):
+                if sight <= FAR:
+                    self.filled(mesh, wall, kind, hole, ground, rng)
+        self.carried(mesh, h, ring, high, sag, long, rng, min(sights) >= FAR)
+        return mesh
+
+    def filled(self, mesh, wall, kind, hole, ground, rng):
+        """What is in a hole of a wall, and the beam over it."""
+        if kind == 'window':
+            adobe.bars(mesh, wall, hole, rng)
+        else:
+            adobe.planks(mesh, wall, (hole[0], hole[1], ground-.05, hole[3]), rng, 2 if kind == 'gate' else 1, gate=kind == 'gate')
+            kit.boxes(mesh, wall.at(.5*(hole[0]+hole[1]), ground+.005, -.10), [.5*(hole[1]-hole[0])+.04, .20, .07], kit.paint([.37, .32, .24], rng, 1, .1, .02), rng,
+                      kit.heading(wall.d[:2])[None], .035, 'limestone', .92)
+        stones = wall.stones is not None and float(np.max(wall.stones(np.array([hole[0], hole[1]])))) > hole[3]-.12
+        adobe.lintel(mesh, wall, hole, rng, .20 if kind == 'window' else .28, .09 if kind == 'window' else .15, .050 if stones else .026)
+
+    OVER_EAVE, OVER_GABLE, OVER_GATE = .36, .10, .56
+
+    def eave(self, h, high):
+        """How high the lowest tiles lie, how far a slope runs, and how many tiles that is."""
+        run = .5*h.deep+self.OVER_EAVE
+        return high-self.OVER_EAVE*np.tan(adobe.PITCH)+.115, run, int(np.ceil(run/np.cos(adobe.PITCH)/adobe.STEP))
+
+    def roof(self, name, seed, h):
+        """Tiles on both slopes, and the ridge."""
+        ring, _, _, high, long, sag, _ = self.frame(name, seed, h)
+        rng, side, over = self.own('roof', name), self.OVER_GABLE, self.OVER_EAVE
+        low, run, count = self.eave(h, high)
+        d = kit.unit(ring[1]-ring[0])
+        inward = np.array([-d[1], d[0]])
         n = int(np.ceil((long+2.*side)/adobe.WIDE))
         for face in (0, 1):
             along = d if face == 0 else -d
@@ -254,16 +410,25 @@ class Camp(urquhart.Place):
                 v = (v+1) % 6 if v == last else v
                 last = v
                 where = s if face == 0 else long-s
-                self.prototype(f'Tiles {count} {v}', lambda v=v: adobe.strip(self.own('tiles', count, v), count)).append(
-                    [*at, low+float(sag(where))+rng.normal(0., .005), yaw+rng.normal(0., .005), 1., 0., 0.])
+                self.tiles(count, v).append([*at, low+float(sag(where))+rng.normal(0., .005), yaw+rng.normal(0., .005), 1., 0., 0.])
         top = low+run*np.tan(adobe.PITCH)
         for k in range(int(long/.36)+1):
             s = -.02+.36*k
-            at = ring[0]+d*s+inward*.5*deep
-            v = int(rng.integers(4))
-            self.prototype(f'Ridge {v}', lambda v=v: adobe.ridge(self.own('ridge', v))).append([*at, top+float(sag(s))+.028+rng.normal(0., .008), float(np.arctan2(d[1], d[0])), 1., 0., 0.])
-        # Under the tiles lies mud on brushwood, and that on round poles.
-        mesh = kit.Mesh()
+            at = ring[0]+d*s+inward*.5*h.deep
+            self.crest(int(rng.integers(4))).append([*at, top+float(sag(s))+.028+rng.normal(0., .008), float(np.arctan2(d[1], d[0])), 1., 0., 0.])
+
+    def tiles(self, count, v):
+        return self.prototype(f'Tiles {count} {v}', lambda: adobe.strip(self.own('tiles', count, v), count))
+
+    def crest(self, v):
+        return self.prototype(f'Ridge {v}', lambda: adobe.ridge(self.own('ridge', v)))
+
+    def carried(self, mesh, h, ring, high, sag, long, rng, far):
+        """Under the tiles lies mud on brushwood, and that on round poles."""
+        side, over = self.OVER_GABLE, self.OVER_EAVE
+        low, run, _ = self.eave(h, high)
+        d = kit.unit(ring[1]-ring[0])
+        inward = np.array([-d[1], d[0]])
         s = np.linspace(-side, long+side, 13)
         for face in (0, 1):
             t = np.array([0., .5, 1.])
@@ -284,54 +449,157 @@ class Camp(urquhart.Place):
             base, into = (ring[0], inward) if face == 0 else (ring[3], -inward)
             for k in np.arange(.12, long, .54):
                 k = k+rng.normal(0., .04)
-                h = low-.085-.055+float(sag(k))
-                a = np.append(base+d*k-into*(over-.05-rng.uniform(0., .05)), h)
-                b = np.append(base+d*k+into*.30, h+(over+.25)*np.tan(adobe.PITCH))
-                made.leg(mesh, b, a, .048*rng.uniform(.85, 1.15), kit.paint(adobe.GREY*1.1, rng, 1, .12, .02)[0], rng, swell=.04, tip=.92, around=10)
-        self.part(f'Roof | {name}', mesh)
+                z = low-.085-.055+float(sag(k))
+                a = np.append(base+d*k-into*(over-.05-rng.uniform(0., .05)), z)
+                b = np.append(base+d*k+into*.30, z+(over+.25)*np.tan(adobe.PITCH))
+                made.leg(mesh, b, a, .048*rng.uniform(.85, 1.15), kit.paint(adobe.GREY*1.1, rng, 1, .12, .02)[0], rng, swell=.04, tip=.92, around=6 if far else 10)
 
-    def yard(self, k, a, b, high, thick, tiled, gate):
+    def head(self, k, a, b, high, tiled, gate):
+        """The head of a wall of a yard: higher over its gate."""
+        seed, ground = 60+k, self.foot(a, b)
+        line = caliza.wave(seed*.7, ground+high, .05 if tiled else .17, 1.5)
+        rise = (lambda s: 0.*np.asarray(s, float)) if not gate else (lambda s: .62*smooth((.5*gate[1]+self.OVER_GATE+.03-abs(np.asarray(s, float)-gate[0]))/.06))
+        return seed, ground, lambda s: line(s)+rise(s)
+
+    def yard(self, k, a, b, high, thick, tiled, gate, stones):
         a, b = np.array(a, float), np.array(b, float)
         mesh, rng = kit.Mesh(), self.own('yard', k)
-        ground = self.foot(a, b)
-        seed = 60+k
-        bump = lambda s: noise(np.stack([np.asarray(s, float).ravel()+seed*11., 0.*np.asarray(s, float).ravel(), 0.*np.asarray(s, float).ravel()], 1), 1.6, 5).reshape(np.shape(s))-.5
-        rise = (lambda s: 0.*np.asarray(s, float)) if not gate else (lambda s: .62*smooth((.5*gate[1]+.62-abs(np.asarray(s, float)-gate[0]))/.12))
-        top = lambda s: ground+high+(.05 if tiled else .20)*bump(s)+rise(s)
-        holes = [(gate[0]-.5*gate[1], gate[0]+.5*gate[1], ground-.05, ground+2.35)] if gate else []
-        wall = adobe.Wall(a, b, ground, top, seed, 'rammed', .5, holes=holes)
-        wall.build(mesh, back=thick)
-        d = wall.d[:2]
-        inward = -wall.out[:2]
-        long = wall.long
-        behind = adobe.Wall(b+inward*thick, a+inward*thick, ground, lambda s: top(long-np.asarray(s, float)), seed+30, 'rammed', .5, step=.07, holes=[(long-h[1], long-h[0], h[2], h[3]) for h in holes])
-        behind.build(mesh)
-        for q, w in ((a, -d), (b, d)):
-            side = np.array([w[1], -w[0]])
-            p, r = (q+inward*thick, q) if w@d < 0. else (q, q+inward*thick)
-            del side
-            adobe.Wall(p, r, ground, float(top(0. if w@d < 0. else long)), seed+7, 'rammed', .5, step=.05).build(mesh)
-        for hole in holes:
-            adobe.planks(mesh, wall, (hole[0], hole[1], ground, hole[3]), rng, 2, gate=True)
-            adobe.lintel(mesh, wall, hole, rng, .34, .17)
-        self.part(f'Yard wall | {k+1}', mesh)
-        spans = [(0., long)] if not gate else [(gate[0]-.5*gate[1]-.62, gate[0]+.5*gate[1]+.62)]
-        if tiled or gate:
-            yaw = float(np.arctan2(d[1], d[0]))
-            for s0, s1 in spans:
-                n = int((s1-s0)/adobe.WIDE)
-                for face in (0, 1):
-                    way = yaw if face == 0 else yaw+np.pi
-                    for j in range(n):
-                        s = s0+(j if face == 0 else j+1)*adobe.WIDE
-                        mid = a+d*s+inward*(.5*thick+(-.44 if face == 0 else .44))
-                        v = int(rng.integers(5))
-                        self.prototype(f'Cap {v}', lambda v=v: adobe.strip(self.own('cap', v), 1)).append([*mid, float(top(s))-.035+rng.normal(0., .006), way+rng.normal(0., .010), 1., 0., 0.])
-                for j in range(int((s1-s0)/.36)+1):
-                    s = min(s0+.02+.36*j, s1-.30)
-                    v = int(rng.integers(4))
-                    self.prototype(f'Ridge {v}', lambda v=v: adobe.ridge(self.own('ridge', v))).append([*(a+d*s+inward*.5*thick), float(top(s))+.150+rng.normal(0., .006), yaw, .92, 0., 0.])
-        self.solid.append(city_ground.rectangle(.5*(a+b)+inward*.5*thick, d, (.5*long, .5*thick+.02)))
+        seed, ground, top = self.head(k, a, b, high, tiled, gate)
+        d = kit.unit(b-a)
+        inward = np.array([-d[1], d[0]])
+        long = float(np.hypot(*(b-a)))
+        whole = stones > high
+        holes = [(gate[0]-.5*gate[1], gate[0]+.5*gate[1], ground-.30, ground+2.30)] if gate else []
+        ends = b+inward*thick, a+inward*thick
+        # Both of its ends, whose corners come before all faces.
+        for p, q in ((a+inward*thick, a), (b, b+inward*thick)):
+            if self.sight(p, q) < FAR:
+                n = kit.unit(q-p)
+                for c, e in ((p, n), (q, -n)):
+                    caliza.corner(mesh, c, e, np.array([-n[1], n[0]]), ground-.2, float(top(0. if p is not b else long))-.04 if whole else ground+stones, rng, self.sight(p, q), thick=(.13, .18), size=(.22, .36))
+
+        def side(p, q, over, under, seed, cut, worn=.5):
+            """One of its four faces."""
+            sight, since = self.seen(p, q, high)
+            s = np.linspace(0., float(np.hypot(*(q-p))), 90)
+            most = float(np.max(over(s)))
+            wall = adobe.Wall(p, q, ground, over, seed, 'rammed', worn, .12, cut, stones=under)
+            how = dict(tone=adobe.MUD*.90, since=since, floor=caliza.run_of(self.land, p, q), holes=caliza.holes_of(cut))
+            if sight <= OVER:
+                wall.edge = caliza.face(mesh, p, q, ground-.45, most, rng, sight, top=over, wall=None if whole else wall, line=None if whole else under, **how)
+            else:
+                caliza.face(mesh, p, q, ground-.45, most if whole else ground+stones+.25, rng, sight, top=over if whole else under, **how)
+                if not whole:
+                    wall.build(mesh)
+            if whole or sight <= OVER:
+                for hole in cut:
+                    wall.reveal(mesh, hole)
+            return wall
+        line = caliza.wave(seed*.9, ground+stones, .24)
+        for k_, (p, q) in enumerate(((a, b), ends)):
+            turn = (lambda s: np.asarray(s, float)) if k_ == 0 else (lambda s: long-np.asarray(s, float))
+            cut = holes if k_ == 0 else [(long-h[1], long-h[0], h[2], h[3]) for h in holes]
+            wall = side(p, q, lambda s, turn=turn: top(turn(s)), lambda s, turn=turn: line(turn(s)), seed+30*k_, cut)
+            if k_ == 0:
+                if not whole:
+                    wall.crown(mesh, np.linspace(0., long, int(long/.022)), thick)
+                for hole in holes:
+                    adobe.planks(mesh, wall, (hole[0], hole[1], ground-.05, hole[3]), rng, 2, gate=True)
+            for hole in cut:
+                adobe.lintel(mesh, wall, hole, rng, .34, .17, .050 if whole else .026)
+        flat = lambda v: lambda s: np.full(np.shape(s), float(v))
+        for p, q, s in ((a+inward*thick, a, 0.), (b, b+inward*thick, long)):
+            side(p, q, flat(top(s)), flat(ground+stones), seed+7, [])
+        if whole and not tiled:
+            sight = min(self.sight(a, b), self.sight(*ends))
+            u, v = (gate[0]-.5*gate[1]-self.OVER_GATE, gate[0]+.5*gate[1]+self.OVER_GATE) if gate else (long, long)
+            mid = a+inward*.5*thick
+            for p, q in ((0., u), (v, long)):
+                if q-p > .15:
+                    caliza.heads(mesh, mid+d*p, mid+d*q, thick+.03, lambda s, p=p, q=q: float(top(min(max(p+s, p+.02), q-.05)))-.03, rng, sight)
+            # Both ends of the higher piece over the gate
+            for s, turn in ((u, 1.), (v, -1.)) if gate else ():
+                p, q = (a+d*s+inward*thick, a+d*s) if turn > 0. else (a+d*s, a+d*s+inward*thick)
+                low, more = float(top(s-turn*.12)), float(top(s+turn*.14))
+                caliza.face(mesh, p, q, low-.22, more, rng, sight, (), None, flat(low-.3), adobe.MUD*.90)
+        return mesh
+
+    def capped(self, k, a, b, high, thick, tiled, gate, stones):
+        """The tiles on the head of a wall."""
+        if not tiled and not gate:
+            return
+        a, b = np.array(a, float), np.array(b, float)
+        rng = self.own('cap', k)
+        _, _, top = self.head(k, a, b, high, tiled, gate)
+        d = kit.unit(b-a)
+        inward = np.array([-d[1], d[0]])
+        long = float(np.hypot(*(b-a)))
+        s0, s1 = (0., long) if not gate or tiled else (gate[0]-.5*gate[1]-self.OVER_GATE, gate[0]+.5*gate[1]+self.OVER_GATE)
+        yaw = float(np.arctan2(d[1], d[0]))
+        n = int((s1-s0)/adobe.WIDE)
+        for face in (0, 1):
+            way = yaw if face == 0 else yaw+np.pi
+            for j in range(n):
+                s = s0+(j if face == 0 else j+1)*adobe.WIDE
+                mid = a+d*s+inward*(.5*thick+(-.44 if face == 0 else .44))
+                v = int(rng.integers(5))
+                self.prototype(f'Cap {v}', lambda v=v: adobe.strip(self.own('cap', v), 1)).append([*mid, float(top(s))-.035+rng.normal(0., .006), way+rng.normal(0., .010), 1., 0., 0.])
+        for j in range(int((s1-s0)/.36)+1):
+            s = min(s0+.02+.36*j, s1-.30)
+            self.crest(int(rng.integers(4))).append([*(a+d*s+inward*.5*thick), float(top(s))+.150+rng.normal(0., .006), yaw, .92, 0., 0.])
+
+    def ruin(self, name, ring, thick, least, most, doors):
+        """Walls whose roof and upper half are gone. They stand highest at the corners."""
+        mesh, rng, seed = kit.Mesh(), self.own('ruin', name), len(name)*3.1
+        ring = np.array(ring, float)
+        inner = cerca.offset(ring, -thick, True)
+        for i in range(len(ring)):
+            a, b, c, e = ring[i], ring[(i+1) % len(ring)], inner[(i+1) % len(ring)], inner[i]
+            long = float(np.hypot(*(b-a)))
+            s = np.linspace(0., long, int(long/.2)+2)
+            ground = np.minimum(self.land.height(*(a+(b-a)*(s/long)[:, None]).T), self.land.height(*(e+(c-e)*(s/long)[:, None]).T))
+            p = np.stack([s+17.*seed+40.*i, 0.*s, 0.*s], 1)
+            near = np.exp(-(np.minimum(s, long-s)/1.5)**2)
+            much = np.clip(.10+.95*(noise(p, 2.6, 701)-.5)+.45*near+.22*(noise(p, .7, 702)-.5)+.30, 0., 1.)
+            level = ground+least+(most-least)*much
+            top = lambda q, s=s, level=level: np.interp(q, s, level)
+            back = float(np.hypot(*(c-e)))
+            cut = [(at-.5*wide, at+.5*wide, float(ground.min())-.5, float(ground.min())+9.) for wall, at, wide in doors if wall == i]
+            for p_, q_, turn, size in ((a, b, lambda q: np.asarray(q, float), long), (c, e, lambda q, back=back, long=long: long*(1.-np.asarray(q, float)/back), back)):
+                holes = [(u, v, z0, z1) for u, v, z0, z1 in cut] if size == long and p_ is a else [((long-v)*back/long, (long-u)*back/long, z0, z1) for u, v, z0, z1 in cut]
+                caliza.face(mesh, p_, q_, float(ground.min())-.45, float(level.max())+.02, rng, self.sight(p_, q_), caliza.holes_of(holes), lambda q, turn=turn, top=top: top(turn(q)), caliza.run_of(self.land, p_, q_), adobe.MUD*.86)
+            m, n = .5*(a+e), .5*(b+c)
+            spans = [0., *(v for u, w, *_ in cut for v in (u, w)), long]
+            for u, v in zip(spans[::2], spans[1::2]):
+                caliza.heads(mesh, m+(n-m)*u/long, m+(n-m)*v/long, thick-.04, lambda q, u=u, top=top: float(top(u+q))-.06, rng, NEAR, thick=(.05, .17), size=(.16, .40), lap=.0)
+            for u, v, *_ in cut:
+                for at, back_ in ((u, False), (v, True)):
+                    p_, q_ = a+(b-a)*at/long, e+(c-e)*at/long
+                    p_, q_ = (q_, p_) if back_ else (p_, q_)
+                    caliza.face(mesh, p_, q_, float(ground.min())-.4, float(top(at)), rng, NEAR, (), None, caliza.run_of(self.land, p_, q_), adobe.MUD*.86)
+        return mesh
+
+    def church(self):
+        c = village.CHURCH
+        at, d = np.array(c['at']), np.array(c['along'])
+        left = np.array([-d[1], d[0]])
+        (long, wide), _ = c['nave'], c['chancel']
+        # It stands on its lowest corner, so that no wall hangs in the air.
+        s, t = np.meshgrid(np.linspace(0., long+5.6, 9), np.linspace(-.5, .5, 5)*wide)
+        z = float(np.median(self.land.height(*(at+d*s.ravel()[:, None]+left*t.ravel()[:, None]).T)))+.02
+        strips = santa_maria.build(c, self.own('santa maria'))[1]
+        self.kept_part('Church', (c, z), lambda: santa_maria.build(c, self.own('santa maria'))[0].placed((*at, z), d))
+        yaw, rng = float(np.arctan2(d[1], d[0])), self.own('tiles of the church')
+        last = -1
+        for name, count, x, y, high, turn in strips:
+            p = [*(at+d*x+left*y), z+high, yaw+turn+rng.normal(0., .004), 1., 0., 0.]
+            if name == 'Tiles':
+                v = int(rng.integers(6))
+                v = (v+1) % 6 if v == last else v
+                last = v
+                self.tiles(count, v).append(p)
+            else:
+                self.crest(int(rng.integers(4))).append(p)
 
     # what stands and lies there
 
@@ -403,14 +671,9 @@ class Camp(urquhart.Place):
         solid.append(city_ground.rectangle((3.45, -8.9), (1., 0.), (.30, .30)))
         put('Bowl', lambda: self.dish(), (fx-.62, fy+.42), (1., 0.))
         put('Bowl', lambda: self.dish(), (fx-.20, fy-.80), (0., 1.))
-        # Hurdles where the street comes in from the west, so that nobody drives through the sleepers.
-        for n, q in enumerate(((-18.3, -42.0), (-17.4, -43.6), (-16.6, -45.3))):
-            self.hurdle(np.array(q), (.45, -.89))
-            solid.append(city_ground.rectangle(q, (.45, -.89), (.95, .10)))
         self.clutter(rng)
-        for q in ((-12.9, 5.5), (-12.3, 7.2)):
-            self.hurdle(np.array(q), (.31, .95))
-            solid.append(city_ground.rectangle(q, (.31, .95), (.95, .10)))
+        self.lanes_(rng)
+        self.floors_(rng)
         self.sherds(rng)
 
     def clutter(self, rng):
@@ -418,10 +681,10 @@ class Camp(urquhart.Place):
         for k, (x, y, size) in enumerate(((5.75, 15.7, .150), (6.05, 15.25, .128), (5.45, 15.35, .112), (8.3, 17.9, .140), (-2.62, -12.0, .135), (-2.60, -11.55, .110), (-3.35, -2.55, .140), (4.2, 5.7, .150), (4.2, 5.2, .118),
                                                   (-2.95, 16.9, .130), (.2, 29.9, .145), (.42, 30.3, .115), (11.1, 14.8, .150), (-6.6, -39.6, .14), (2.2, -30.6, .13))):
             self.put(f'Jar {k % 4}', lambda k=k: quarters.jar(self.own('jar', k % 4), .13), (x, y), (np.cos(1.7*k), np.sin(1.7*k)), size/.13)
-        for k, (x, y, way) in enumerate(((-3.45, 11.6, (0., 1.)), (6.15, .5, (0., 1.)), (10.9, 20.6, (.03, 1.)), (3.0, -28.5, (-.05, 1.)))):
+        for k, (x, y, way) in enumerate(((-3.45, 11.6, (0., 1.)), (6.15, .5, (0., 1.)), (11.1, 18.95, (.03, 1.)), (3.0, -28.5, (-.05, 1.)))):
             self.put(f'Billets {k % 2}', lambda k=k: made.billets(self.own('billets', k % 2)), (x, y), way)
             self.solid.append(city_ground.rectangle((x, y), way, (.52, .30)))
-        for k, (x, y) in enumerate(((-2.95, 18.3), (4.1, 9.5), (10.9, 17.6), (3.55, -15.0))):
+        for k, (x, y) in enumerate(((-2.95, 18.3), (4.1, 9.5), (11.0, 17.3), (3.55, -15.0))):
             self.put(f'Basket {k % 2}', lambda k=k: street.basket(self.own('basket', k % 2)), (x, y), (np.cos(k), np.sin(k)))
         for k, (x, y, side) in enumerate(((-3.86, 7.9, 1.), (4.38, 8.7, -1.))):
             z = float(self.land.height(x+side*.6, y))
@@ -464,8 +727,8 @@ class Camp(urquhart.Place):
         self.seats.append(dict(id=f'camp-bed-{n}', house='camp', part=f'Straw {n}', sort='bed', at=[*flat(at), round(z, 4)], front=flat(front), edge=.12, feet=flat(at+front*.36),
                                sword=[flat(at+front*.50+way*.40), flat(at+front*.95+way*.90)], bed=dict(hips=[*flat(hips), round(z+.012, 4)], head=flat(-way), pillow=round(z+.085, 4), heels=[round(z-.045, 4), round(z-.050, 4)])))
 
-    def poyo(self, name, a, b, s, long=1.30, deep=.44, high=.43):
-        """A low bench before a wall, and where one sits on it."""
+    def poyo(self, name, a, b, s, long=1.30, deep=.44, high=.43, places=1):
+        """A low bench before a wall, and where one or two sit on it."""
         a, b = np.array(a, float), np.array(b, float)
         d = kit.unit(b-a)
         out = np.array([d[1], -d[0]])
@@ -473,12 +736,15 @@ class Camp(urquhart.Place):
         hips = at+out*(.5*deep-.15)
         # So high above the ground where his feet stand, and not above what lies along the wall.
         z = float(self.land.height(*(hips+out*.37)))
-        self.part(f'Bench | {name}', adobe.bench(self.own(name), long, deep, high).placed((*at, z), d))
+        self.part(f'Bench | {name}', caliza.weathered(adobe.bench(self.own(name), long, deep, high).placed((*at, z), d), self.low_ground, .6))
         # He has to come close enough to sit down, so only the half at the wall is solid.
         for t in np.linspace(-.5*long+.08, .5*long-.08, 8):
             q = at+d*t-out*.12
             self.small.append([*(q-.08), *(q+.08)])
-        self.sits(name, f'Bench | {name}', hips, out, high-.012, .15)
+        if places == 1:
+            self.sits(name, f'Bench | {name}', hips, out, high-.012, .15)
+        for k in range(places if places > 1 else 0):
+            self.sits(f'seat-{name}-{k+1}', f'Bench | {name}', hips+d*(.92*(k-.5*(places-1))), out, high-.012, .15)
 
     def sits(self, name, part, hips, out, high, edge):
         """One place for one person: high is measured from where his feet stand."""
@@ -516,12 +782,272 @@ class Camp(urquhart.Place):
             self.prototype(name, lambda k=k: quarters.leant(tackle.arrows(self.own('arrows', k % 2)), (0., 0., 0.), (0., -.20, .74)))
             self.patches[name].append([x+out*.24, y, z, float(np.arctan2(0., -out)+.5*np.pi), 1., 0., 0.])
 
+    def lanes_(self, rng):
+        """What stands in the lanes, in the houses without a roof and beside the church."""
+        for k, (x, y, way) in enumerate(((-17.55, -33.9, (.85, .52)), (-3.2, 40.7, (.72, .69)), (29.3, 43.9, (.97, .25)), (-14.55, 24.6, (.66, .75)), (15.0, 24.9, (-.58, -.81)))):
+            self.put(f'Billets {k % 2}', lambda k=k: made.billets(self.own('billets', k % 2)), (x, y), way)
+            self.solid.append(city_ground.rectangle((x, y), way, (.52, .30)))
+        for k, (x, y, way) in enumerate(((-16.35, -34.9, (.3, .95)), (-16.0, -35.5, (.5, .86)), (-11.9, -23.2, (.9, .4)), (-5.3, 40.1, (.6, .8)), (22.4, 27.7, (.98, .2)))):
+            self.put(f'Faggot {2+k % 3}', lambda k=k: quarters.faggot(self.own('faggot', 2+k % 3)), (x, y), way)
+        for k, (x, y, size) in enumerate(((-16.05, -9.2, .145), (-17.35, 1.2, .135), (-16.0, -20.6, .15), (-16.3, -20.2, .11), (-13.3, -33.2, .14), (-18.2, 17.0, .145), (-18.4, 16.6, .118), (-12.9, 32.0, .14),
+                                                  (12.0, 22.0, .13), (23.6, 44.6, .15), (24.0, 44.5, .118), (26.6, 44.9, .125), (13.9, 41.7, .14), (-11.0, -43.4, .135))):
+            self.put(f'Jar {k % 4}', lambda k=k: quarters.jar(self.own('jar', k % 4), .13), (x, y), (np.cos(1.7*k), np.sin(1.7*k)), size/.13)
+        for k, (x, y) in enumerate(((-16.95, -1.4), (-14.6, -32.2), (-17.0, 20.3), (21.9, 44.2), (16.6, 27.6))):
+            self.put(f'Basket {k % 2}', lambda k=k: street.basket(self.own('basket', k % 2)), (x, y), (np.cos(k), np.sin(k)))
+        for x, y, side in ((-14.55, -18.5, -1.), (-19.02, 4.5, 1.)):
+            z = float(self.land.height(x+side*.6, y))
+            self.prototype('Ladder', lambda: made.ladder(self.own('ladder'), (0., -.62, 0.), (0., -.06, 2.75)))
+            self.patches['Ladder'].append([x, y, z, float(np.arctan2(0., -side)+.5*np.pi), 1., 0., 0.])
+        for k, (x, y) in enumerate(((-16.9, -12.6), (-15.3, -27.3), (-13.4, 30.5), (-18.0, 11.2), (-12.6, -37.3), (15.1, 34.6), (26.0, 41.2), (33.2, 42.9), (-10.1, 6.6), (43.6, 46.0), (47.1, 46.0))):
+            self.put(f'Dung {k % 3}', lambda k=k: street.dung(self.own('dung', k % 3), False), (x, y), (np.cos(3.*k), np.sin(3.*k)), .72+.05*(k % 5))
+        for k, (x, y) in enumerate(((-16.4, -24.4), (-14.9, -7.6), (-17.9, 21.6), (20.5, 43.4), (33.6, 45.6))):
+            self.put(f'Strewn {k % 3}', lambda k=k: quarters.strewn(self.own('strewn', k % 3)), (x, y), (np.cos(k), np.sin(k)))
+        # Corn was kept in pits under the earth. Their mouths are shut with slabs.
+        for k, (x, y, size) in enumerate(((-13.45, -22.9, 1.), (-18.6, -28.4, 1.08), (17.3, 30.9, .96))):
+            self.put(f'Pit {k}', lambda k=k: self.pit(k), (x, y), (np.cos(2.3*k), np.sin(2.3*k)), size)
+        # Benches of stones and mud, where people sit in the evening.
+        nave, _, _ = village.church()
+        for name, a, b, s in (('by-the-church', nave[2], nave[3], 8.0), ('in-the-back-lane', *HOUSES['at the cross'][:2], 5.1), ('by-the-upper-gate', *HOUSES['upper gate'][:2], 3.3)):
+            self.poyo(name, a, b, s, long=1.9, places=2)
+        self.graves()
+        self.fallen(rng)
+        self.oven()
+        self.behind()
+
+    def behind(self):
+        """What lies in the yards where nobody can go. One looks over their walls."""
+        x, y, i, j = spots(2.7, (-44., 40., -56., 56.), 3501)
+        look = self.land.form(x, y)
+        on = ~self.built(x, y) & (self.land.inside(x, y) > 2.6) & (look['foot'] > 1.05) & (self.reach(x, y) > 1.3) & (dice(i, j, 3503) < .62)
+        # Most of it lies near a wall.
+        on &= dice(i, j, 3504) < .25+.85*np.exp(-(look['foot']-1.)/1.6)
+        for a, b, k, m in zip(x[on], y[on], i[on], j[on]):
+            q, n, turn = float(dice(k, m, 3505)), int(dice(k, m, 3506)*60), 6.28*float(dice(k, m, 3507))
+            way = np.cos(turn), np.sin(turn)
+            if q < .26:
+                self.put(f'Strewn {n % 3}', lambda: quarters.strewn(self.own('strewn', n % 3)), (a, b), way)
+            elif q < .42:
+                self.put(f'Faggot {2+n % 3}', lambda: quarters.faggot(self.own('faggot', 2+n % 3)), (a, b), way)
+            elif q < .55:
+                self.put(f'Billets {n % 2}', lambda: made.billets(self.own('billets', n % 2)), (a, b), way)
+            elif q < .68:
+                self.put(f'Jar {n % 4}', lambda: quarters.jar(self.own('jar', n % 4), .13), (a, b), way, .9+.25*(n % 3)/2.)
+            elif q < .76:
+                self.put(f'Basket {n % 2}', lambda: street.basket(self.own('basket', n % 2)), (a, b), way)
+            elif q < .88:
+                self.put(f'Dung {n % 3}', lambda: street.dung(self.own('dung', n % 3), False), (a, b), way, .9)
+            elif q < .95:
+                self.put('Straw 1', lambda: eras.straw(self.own('straw', 1), 2.3, 1.6, 1.7), (a, b), way, .34+.20*float(dice(k, m, 3508)), lift=-.02, tilt=False)
+            else:
+                self.put(f'Pit {n % 3}', lambda: self.pit(n % 3), (a, b), way)
+
+    def pit(self, k):
+        """Two or three broad slabs over the mouth of a pit, and the earth that was trodden against them."""
+        rng, mesh = self.own('pit', k), kit.Mesh()
+        mid = [[-.27, .03, .012], [.33, -.02, .018], [.02, .40, .055]][:3-k % 2]
+        half = np.array([[.36, .47, .045], [.31, .44, .05], [.34, .20, .045]])[:len(mid)]
+        axes = np.array([kit.heading((np.cos(a), np.sin(a)))@adobe.turned(rng, .03) for a in rng.normal(0., .12, len(mid))])
+        rubble.rough_slabs(mesh, np.array(mid), half, axes, caliza.TONES[[0, 2, 4]][:len(mid)]*.9, rng, 'crag')
+        for a in np.linspace(0., 2.*np.pi, 15)[:-1]:
+            r = rng.uniform(.62, .74)
+            kit.boxes(mesh, [[r*np.cos(a), r*np.sin(a), .0]], [rng.uniform(.06, .13), rng.uniform(.05, .09), rng.uniform(.03, .06)], caliza.TONES[int(rng.integers(6))]*.86, rng, kit.heading((-np.sin(a), np.cos(a)))[None], .026, 'crag', .92, small=True)
+        return mesh
+
+    def graves(self):
+        """Long stones on the earth beside the church, which look to the east as it does."""
+        c = village.CHURCH
+        at, d = np.array(c['at']), np.array(c['along'])
+        left = np.array([-d[1], d[0]])
+        for k, (s, t) in enumerate(((9.2, 5.1), (11.4, 4.9), (11.9, 6.3), (14.3, 5.0), (2.6, 5.2), (16.4, 3.6), (17.2, -1.2), (14.9, 6.6))):
+            def slab(k=k):
+                rng, mesh = self.own('grave', k), kit.Mesh()
+                axes = (np.eye(3)@adobe.turned(rng, .035))[None]
+                rubble.rough_slabs(mesh, np.array([[0., 0., .030]]), np.array([[rng.uniform(.72, .92), rng.uniform(.25, .33), .075]]), axes, caliza.TONES[[k % 6]]*.92, rng, 'crag')
+                if k % 2:
+                    rubble.rough_slabs(mesh, np.array([[-1.02, 0., .16]]), np.array([[.24, .19, .055]]), np.stack([kit.UP, [0., 1., 0.], [-1., 0., 0.]], 1)[None]@adobe.turned(rng, .07), caliza.TONES[[(k+2) % 6]]*.94, rng, 'crag')
+                return mesh
+            self.put(f'Grave {k}', slab, at+d*s+left*t, d+left*(.05*np.sin(3.*k)))
+
+    def fallen(self, rng):
+        """What came down from walls without a roof: stones, broken tiles, and the poles that carried them."""
+        for name, (ring, thick, _, _, doors) in village.RUINS.items():
+            inner = cerca.offset(np.array(ring, float), -thick, True)
+            lo, hi = np.min(ring, 0)-.9, np.max(ring, 0)+.9
+            count = int(2.1*np.prod(hi-lo))
+            p = rng.uniform(lo, hi, (count, 2))
+            into, out = strone.signed(inner, *p.T), -strone.signed(np.array(ring), *p.T)
+            doorway = np.min([np.hypot(*(p-(np.array(ring[i])+kit.unit(np.array(ring[(i+1) % 4])-ring[i])*at)).T) for i, at, _ in doors], 0)
+            much = np.where(into > 0., .16+.95*np.exp(-into/.55), np.where(out > 0., .45*np.exp(-out/.35), 0.))*(doorway > .95)*(self.reach(*p.T)+into < 9.)
+            for (x, y), q in zip(p, rng.random(count) < much):
+                if q:
+                    n = int(rng.integers(12))
+                    self.put(f'Fallen stone {n}', lambda n=n: self.stone(n), (x, y), (np.cos(x*7.), np.sin(x*7.)), rng.uniform(.6, 1.35), lift=-.012)
+            mid = inner.mean(0)
+            for k in range(3):
+                x, y = mid+(inner[k]-mid)*rng.uniform(.35, .62)
+                self.put(f'Broken tiles {k}', lambda k=k: self.broken(k), (x, y), (np.cos(2.*k), np.sin(2.*k)))
+            long = [(.66, .2), (.52, 1.0), (.70, -.35)]
+            for k, (share, turn) in enumerate(long):
+                at = mid+(inner[(k+1) % 4]-mid)*.30
+                a = np.arctan2(*(inner[1]-inner[0])[::-1])+turn
+                self.put(f'Fallen pole {k}', lambda k=k, share=share: self.pole(k, 4.2*share), at, (np.cos(a), np.sin(a)))
+
+    def stone(self, n):
+        rng, mesh = self.own('fallen', n), kit.Mesh()
+        half = np.array([rng.uniform(.07, .19), rng.uniform(.06, .13), rng.uniform(.045, .085)])
+        axes = (np.eye(3)@adobe.turned(rng, .22))[None]
+        rubble.rough_slabs(mesh, np.array([[0., 0., .55*half[2]]]), half[None], axes, caliza.TONES[[n % len(caliza.TONES)]]*rng.uniform(.85, 1.), rng, 'crag')
+        return mesh
+
+    def broken(self, k):
+        """Tiles of a roof that came down, whole ones and halves."""
+        rng, mesh = self.own('broken', k), kit.Mesh()
+        for i in range(17):
+            r, a, turn = .62*np.sqrt(rng.random()), rng.uniform(0., 6.28), rng.uniform(0., 6.28)
+            way = kit.unit(np.array([np.cos(turn), np.sin(turn), rng.normal(0., .16)]))
+            up = kit.unit(np.cross(way, np.cross(kit.UP, way))+rng.normal(0., .16, 3))
+            up = kit.unit(up-way*(up@way))
+            adobe.shell(mesh, np.array([r*np.cos(a), r*np.sin(a), .030+.085*(1.-r/.62)*rng.random()]), .085, .080, rng.uniform(.10, .30) if i % 3 else .44, .013, way, adobe.burnt(rng)*.94, rng, up, 1. if rng.random() < .6 else -1.)
+        for _ in range(26):
+            r, a = .85*np.sqrt(rng.random()), rng.uniform(0., 6.28)
+            kit.boxes(mesh, [[r*np.cos(a), r*np.sin(a), .006]], [rng.uniform(.015, .05), rng.uniform(.012, .035), .0065], adobe.burnt(rng), rng, (kit.heading((np.cos(3.*a), np.sin(3.*a)))@adobe.turned(rng, .2))[None], .003, 'clay', .92, small=True)
+        return mesh
+
+    def pole(self, k, long):
+        """A round pole of a roof, grey and split, which lies with one end on the stones."""
+        rng, mesh = self.own('fallen pole', k), kit.Mesh()
+        made.leg(mesh, [-.5*long, 0., .05], [.5*long, rng.normal(0., .05), .10+.16*(k % 2)], .050, adobe.GREY*1.05, rng, swell=.05, tip=.82, around=14)
+        return mesh
+
+    def oven(self):
+        """The oven of a house, as such ones are dug up: flat stones set upright and lined with
+        clay that fire has turned red, closed towards the wall and open before it."""
+        ring, thick, *_ = village.RUINS['oven']
+        inner = cerca.offset(np.array(ring, float), -thick, True)
+        corner = inner[3]
+        u, w = kit.unit(inner[0]-corner), kit.unit(inner[2]-corner)
+
+        def make():
+            rng, mesh = self.own('oven'), kit.Mesh()
+            # x goes from the closed end to the mouth
+            t = np.linspace(-2.25, 2.25, 11)
+            at = np.stack([.62-.60*np.cos(t)*np.where(abs(t) < 1.57, 1., 1.35), .46*np.sin(np.clip(t, -1.57, 1.57))*(1.-.10*np.maximum(abs(t)-1.57, 0.))], 1)
+            way = kit.unit(np.gradient(at, axis=0))
+            for p, d in zip(at, way):
+                high, wide = rng.uniform(.19, .27), .5*np.hypot(*(at[1]-at[0]))*rng.uniform(.98, 1.16)
+                x, out = np.append(d, 0.), np.array([d[1], -d[0], 0.])
+                axes = np.stack([x, kit.unit(kit.UP+out*rng.normal(.06, .04)), np.zeros(3)], 1)
+                axes[:, 2] = np.cross(axes[:, 0], axes[:, 1])
+                rubble.rough_slabs(mesh, np.array([[*p, high-.05]]), np.array([[wide, high, rng.uniform(.045, .065)]]), axes[None], caliza.TONES[[int(rng.integers(6))]]*.95, rng, 'crag')
+            # the clay within, red below and black where the fire was
+            n = 40
+            a = np.linspace(0., 2.*np.pi, n+1)[:-1]
+            r = np.array([0., .35, .7, .93, 1.])
+            z = np.array([.035, .037, .05, .13, .33])
+            q = np.stack([.66+.60*r[:, None]*np.cos(a), .40*r[:, None]*np.sin(a), z[:, None]+.02*(noise(np.stack([np.tile(np.cos(a), 5), np.tile(np.sin(a), 5), np.repeat(r, n)], 1)*.7, .2, 9).reshape(5, n)-.5)], -1)
+            q[-1, :, 2] -= .24*np.clip(np.cos(a)-.55, 0., 1.)/.45
+            normal = kit.unit(np.stack([-r[:, None]*np.cos(a), -r[:, None]*np.sin(a), 1.25-1.1*r[:, None]+0.*a], -1))
+            tone = np.array([.050, .042, .037])+(np.array([.330, .150, .080])-np.array([.050, .042, .037]))*np.clip((r[:, None, None]-.45)/.5, 0., 1.)*np.ones((1, n, 1))
+            i, j = (v.ravel() for v in np.meshgrid(np.arange(4), np.arange(n), indexing='ij'))
+            o, e = i*n+j, i*n+(j+1) % n
+            mesh.add(q, normal, q[..., :2], tone, 'mudcoat', np.concatenate([np.stack([o, e+n, e], 1), np.stack([o, o+n, e+n], 1)]), .96)
+            from wares import righted
+            return righted(mesh)
+        at = corner+u*.10+w*.62
+        self.put('Oven', make, at, u, tilt=False)
+        mid = at+u*.62
+        self.solid.append(city_ground.rectangle(mid, u, (.66, .50)))
+
+    def floors_(self, rng):
+        """The corn, the straw and the tools on the threshing floors."""
+        for k, (name, ((x, y), wide, state)) in enumerate(village.FLOORS.items()):
+            z = float(self.land.height(x, y))
+            near = float(self.reach(x, y)) < 1.
+            turn = .9*k+.3
+            if state == 'spread':
+                self.put(f'Corn {k % 2}', lambda k=k: eras.spread(self.own('corn', k % 2)), (x, y), (np.cos(turn), np.sin(turn)), tilt=False)
+                heaps = [(1.36, 1.05, 0), (1.42, 1.62, 1)]
+            else:
+                heaps = [(.50, .55, 1), (.62, -.20, 0), (1.34, 2.4, 0)]
+                self.put('Grain', lambda: eras.grain(self.own('grain')), (x-.36*wide, y-.10*wide), (1., 0.), tilt=False)
+                self.solid.append([(x-.36*wide+.75*np.cos(a), y-.10*wide+.75*np.sin(a)) for a in np.arange(10)*np.pi/5])
+            # The wind blows from the west, and the straw flies to the other side.
+            for far, a, n in heaps:
+                at = np.array([x+far*wide*np.cos(a)*(.62 if state == 'heaped' else .92), y+far*wide*np.sin(a)*(.62 if state == 'heaped' else .92)])
+                size = (1., .84)[n] if far < 1.3 else 1.12
+                way = np.array([-np.sin(a), np.cos(a)])
+                self.put(f'Straw {n}', lambda n=n: eras.straw(self.own('straw', n), (2.7, 2.3)[n], (1.7, 1.6)[n], (2.05, 1.7)[n]), at, way, size, tilt=False, lift=-.02)
+                self.solid.append([tuple(at+way*(.80*(2.7, 2.3)[n]*size*np.cos(b))+np.array([-way[1], way[0]])*(.80*(1.7, 1.6)[n]*size*np.sin(b))) for b in np.arange(14)*np.pi/7])
+                if near and far < 1.3:
+                    side = np.array([-way[1], way[0]])*(1. if n else -1.)
+                    self.put(f'Fork in the straw {n}', lambda n=n: eras.stuck(eras.fork(self.own('stuck', n)), (.24, -.2)[n], .30), at+side*.45+way*.3, way, 1., (1.55, 1.28)[n]*size-.05, False)
+            # Sheaves that wait, in a stack of their own.
+            a = 2.55+.4*k if state == 'spread' else 3.9
+            at = np.array([x+(wide+2.2)*np.cos(a), y+(wide+2.2)*np.sin(a)])
+            z = float(self.land.height(*at))
+            own = self.own('rick', k)
+            for which, u, v, w, t, size in harvest.rick(own):
+                name_ = f'Sheaf that lies {which}'
+                self.prototype(name_, lambda which=which: harvest.lain(which)).append([at[0]+u, at[1]+v, z+w-.10, t, size, 0., 0.])
+            self.prototype('Filling', lambda: harvest.pile('Filling')).append([*at, z-.10, turn, 1., 0., 0.])
+            self.solid.append([tuple(at+1.75*np.array([np.cos(b), np.sin(b)])) for b in np.arange(14)*np.pi/7])
+        self.work()
+
+    def work(self):
+        """What those who thresh left where they stopped."""
+        (x, y), wide, _ = village.FLOORS['north']
+        for k, (u, v, a) in enumerate(((-4.9, -2.9, .5), (-4.6, -3.3, .9), (3.2, -5.6, 2.2), (.9, 4.6, 4.0))):
+            self.put(f'Fork {k % 3}', lambda k=k: eras.fork(self.own('fork', k % 3)), (x+u, y+v), (np.cos(a), np.sin(a)), lift=.012 if np.hypot(u, v) > 5.9 else .17, tilt=False)
+        # The board is stood against the stack, with its stones to the evening sun.
+        a = 2.55
+        at = np.array([x+(wide+2.2)*np.cos(a), y+(wide+2.2)*np.sin(a)])
+        side = kit.unit(np.array([.25, -1.]))
+
+        def leant():
+            mesh = eras.board(self.own('board'))
+            v, _ = mesh.arrays()
+            v = v.copy()
+            c, s = np.cos(.20), np.sin(.20)
+            for q in (1, 4):
+                y_, z_ = v[:, q].copy(), v[:, q+1].copy()
+                v[:, q], v[:, q+1] = c*y_+s*z_, c*z_-s*y_
+            mesh.parts[0] = v.astype('f4')
+            return mesh
+        # Its stones look away from the stack.
+        foot = at+side*2.30
+        self.put('Threshing board', leant, foot, (-side[1], side[0]), lift=.01, tilt=False)
+        self.solid.append(city_ground.rectangle(foot-side*.15, (-side[1], side[0]), (.52, .20)))
+        (x, y), wide, _ = village.FLOORS['south']
+        self.put('Shovel', lambda: eras.shovel(self.own('shovel')), (x-.36*wide+.5, y-.10*wide-1.5), (.35, .94), lift=.004, tilt=False)
+        self.put('Fork 1', lambda: eras.fork(self.own('fork', 1)), (x-2.0, y+3.6), (.9, .42), lift=.010, tilt=False)
+        for k, (u, v) in enumerate(((-4.1, -2.9), (-4.6, -2.5), (-4.75, -3.15))):
+            def full(k=k):
+                mesh = kit.Mesh()
+                street.sack(mesh, (0., 0., 0.), self.own('sack', k), (.33, .31, .35)[k])
+                return mesh
+            self.put(f'Sack {k}', full, (x+u, y+v), (np.cos(2.*k), np.sin(2.*k)), tilt=False)
+            self.solid.append(city_ground.rectangle((x+u, y+v), (1., 0.), (.16, .16)))
+        self.put('Fork 2', lambda: eras.fork(self.own('fork', 2)), (x-3.4, y+1.4), (-.3, .95), lift=.010, tilt=False)
+        self.put('Jar 1', lambda: quarters.jar(self.own('jar', 1), .13), (x-5.0, y-1.9), (1., 0.), 1.1)
+        # Two blocks to sit on at its rim.
+        for k, q in enumerate(((x-1.8, y+7.0), (x-.6, y+7.15))):
+            n = k % 2
+            self.put(f'Block {n}', lambda n=n: tackle.block(self.own('block', n), (.36, .30, .42)[n], (.16, .19, .15)[n]), q, (np.cos(k), np.sin(k)))
+            self.small.append([q[0]-.08, q[1]-.08, q[0]+.08, q[1]+.08])
+            look = kit.unit(np.array([-.25, -.97]))
+            self.sits(f'seat-at-the-floor-{k+1}', f'Block {n}', np.array(q)-.02*look, look, (.36, .30)[n], .13)
+        # Two hurdles shut the road, so that nothing comes in among the corn by night.
+        (x, y), way, half = village.BAR
+        d = kit.unit(np.array(way, float))
+        for s in (-1.9, 0., 1.9):
+            self.hurdle(np.array([x, y])+d*s, d)
+
     def sherds(self, rng):
         """Bits of tile and stone at the foot of the walls, and pebbles in the dust."""
-        x, y, i, j = spots(.75, (-24., 40., -52., 52.), 3301)
+        x, y, i, j = spots(.75, (*(float(q[0]) for q in ROOM), *(float(q[1]) for q in ROOM)), 3301)
         look = self.land.form(x, y)
         foot = look['foot']
-        on = (foot > .06) & (dice(i, j, 3303) < .10+.52*np.exp(-foot/.55)) & (self.land.inside(x, y) > -2.)
+        on = (foot > .06) & (dice(i, j, 3303) < .10+.52*np.exp(-foot/.55)) & (self.land.inside(x, y) > -2.) & (self.reach(x, y) < 1.)
         for a, b, c, k, m in zip(x[on], y[on], look['z'][on], i[on], j[on]):
             n = int(dice(k, m, 3304)*9)
             size = .5+1.3*float(dice(k, m, 3305))**2
@@ -544,7 +1070,7 @@ class Camp(urquhart.Place):
 
     def growth(self):
         land = self.land
-        box = (-26., 42., -54., 58.)
+        box = (-34., 66., -54., 72.)
         rows = []
 
         def add(kinds, x, y, size, turn, sink=.02):
@@ -560,29 +1086,51 @@ class Camp(urquhart.Place):
         road = np.full(len(x), 9.)
         on, off, _ = land.road().near(x, y, 9.)
         road[on] = abs(off)
+        for half, line in self.paths():
+            on, off, _ = line.near(x, y, 4.)
+            road[on] = np.minimum(road[on], abs(off)+1.75)
         much = patch*np.where(foot < .55, .62, .14)*(foot > .10)*(beds > 1.7)*(road > 2.7)*np.where(foot < .75, 1., .10)
-        on = dice(i, j, 3404) < much
-        kind = choose(({'mallow': .30, 'brome': .70}, ), (1.+0.*x, ), dice(i, j, 3405))
+        # Where a house was given up everything has come up that bites and pricks.
+        wild = np.max([strone.signed(cerca.offset(np.array(ring, float), -thick, True), x, y) for ring, thick, *_ in village.RUINS.values()], 0)
+        path = np.min([np.hypot(x-q[0], y-q[1]) for q in ((-20.4, 9.3), (-22., 9.9), (-16.3, -28.), (-17.8, -28.2), (-19.0, -29.9))], 0)
+        much = np.where(wild > .12, np.maximum(much, .46*smooth((path-.9)/.8)*(.35+.65*patch)), much)
+        grave = np.array(village.CHURCH['at'])
+        much = np.where((np.hypot(x-grave[0]-9., y-grave[1]-5.) < 9.) & (road > 2.7), np.maximum(much, .10+.22*patch), much)
+        on = (dice(i, j, 3404) < much) & ~self.built(x, y)
+        kind = choose(({'mallow': .30, 'brome': .70}, {'mallow': .38, 'brome': .34, 'feather-grass': .28}), (1.*(wild <= .12), 1.*(wild > .12)), dice(i, j, 3405))
         add(kind[on], x[on], y[on], .62+.62*dice(i, j, 3406)[on], 6.28*dice(i, j, 3407)[on])
         # Dry grass, thick where the earth is not trodden.
         for cell, most, salt in ((.24, 9., 3411), (.42, 30., 3421)):
-            x, y, i, j = spots(cell, (-60., 80., -80., 90.) if most > 10. else box, salt)
+            x, y, i, j = spots(cell, (-96., 100., -80., 100.) if most > 10. else box, salt)
             look = land.form(x, y)
             far = self.near(x, y)
-            grass = smooth((.52-look['bare'])/.30)*(look['foot'] > .07)*smooth((blots(plain.flat(x, y), 2.3, 3412)-.30)/.3)*(far < most)*((far >= 9.) if most > 10. else 1.)*(1.-.75*look['plough'])
-            on = dice(i, j, salt+2) < .85*grass
+            grass = smooth((.52-look['bare'])/.30)*(look['foot'] > .07)*smooth((blots(plain.flat(x, y), 2.3, 3412)-.30)/.3)*(far < most)*((far >= 9.) if most > 10. else 1.)*(1.-.75*look['plough'])*(look['floor'] < .1)
+            # Nobody sees what grows at the foot of the wall behind the village.
+            on = ~self.built(x, y) & (dice(i, j, salt+2) < (.85 if most < 10. else .62)*grass) & ((land.inside(x, y) > -.5) | ((x > 33.) & (y > 16.)))
             kind = np.where(dice(i, j, salt+3) < .72, 'brome', 'feather-grass')
             add(kind[on], x[on], y[on], .45+.60*dice(i, j, salt+4)[on], 6.28*dice(i, j, salt+5)[on], .01)
         # Holm oaks stand alone in the fields, as they do there to this day.
         x, y, i, j = spots(34., (-420., 420., -420., 420.), 3431)
         far = np.hypot(x, y)
         # None stands where the evening sun comes in.
-        on = (dice(i, j, 3432) < .30) & (far > 85.) & (land.inside(x, y) < -30.) & (abs(np.arctan2(y-2., .4-x)-.32) > .16)
+        off = -strone.signed(plain.TONGUE, x, y)
+        on = (dice(i, j, 3432) < .15+.30*smooth((off-150.)/90.)) & (off > 34.) & (self.water(x, y) > 14.) & (abs(np.arctan2(y-2., .4-x)-.32) > .16)
         add(np.where(dice(i, j, 3433)[on] < .5, 'holm-oak', 'holm-oak-old'), x[on], y[on], .75+.45*dice(i, j, 3434)[on], 6.28*dice(i, j, 3435)[on], .10)
+        # Poplars and elms follow the brook, now close and now with a gap for whoever fetches water.
+        x, y, i, j = spots(5.2, (-200., 200., -190., 190.), 3441)
+        far = self.water(x, y)
+        on = (far > 2.2) & (far < 9.5) & (dice(i, j, 3442) < .68*smooth((blots(plain.flat(x, y), 27., 3443)-.30)/.10)) & (abs(np.arctan2(y-2., .4-x)-.32) > .16)
+        kind = choose(({'white-poplar': .42, 'white-poplar-thin': .33, 'field-elm': .25}, ), (1.+0.*x, ), dice(i, j, 3444))
+        add(kind[on], x[on], y[on], .66+.46*dice(i, j, 3445)[on], 6.28*dice(i, j, 3446)[on], .10)
         plants = tuple(np.concatenate(q) for q in zip(*rows))
         self.plants = wood.sized(wildwood.rows(land, plants))
         self.tall = tuple(v[np.isin(plants[0], list(wildwood.STEMS))] for v in plants)
         print('plants', len(self.plants), {k: int((plants[0] == k).sum()) for k in sorted(set(plants[0]))}, flush=True)
+
+    def water(self, x, y):
+        """Metres to the middle of the brook."""
+        far, _ = self.land.brook.tree.query(np.stack([x, y], 1))
+        return far
 
     # how he walks there
 
