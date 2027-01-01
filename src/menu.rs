@@ -484,7 +484,9 @@ impl Panel {
         let list = matches!(self.page, Page::Pack(_));
         let reading = |b: &&Button| {
             let [x, y] = middle(b);
-            (list && b.kind == Kind::Tab, y, x)
+            // What is done is a part of its own, as behind a tab.
+            let tab = b.kind == Kind::Tab || matches!(b.action, Action::Open(Page::Pack(_)));
+            (list && tab, y, x)
         };
         let Some(start) = start else {
             return open().min_by_key(reading).map(|b| b.action);
