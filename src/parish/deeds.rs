@@ -336,6 +336,9 @@ impl Parish {
             hints: BTreeMap::new(),
             answered: None,
         });
+        if what == What::Killed {
+            self.counts_the_dead();
+        }
         self.deeds.len() - 1
     }
 

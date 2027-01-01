@@ -31,6 +31,12 @@ pub struct Story {
     pub missed: BTreeSet<String>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub told: BTreeSet<String>,
+    /// The quest that the compass follows before all others, and those that
+    /// neither it nor the map shows, as he has chosen in his book.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus: Option<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub unseen: BTreeSet<String>,
     /// They have agreed to go at each other, and do so now.
     #[serde(skip)]
     pub bout: Option<Bout>,
@@ -76,6 +82,8 @@ pub enum With {
 impl Default for Story {
     fn default() -> Self {
         Self {
+            focus: None,
+            unseen: BTreeSet::new(),
             who: PLAYER.into(),
             flags: BTreeMap::new(),
             had: BTreeMap::new(),
@@ -361,6 +369,7 @@ static TALKS: LazyLock<Vec<Talk>> = LazyLock::new(|| {
         "home-cecily",
         "seals",
         "tallies",
+        "tallies-ellen",
         "tallies-late",
         "camp-after",
         "camp-cart",
@@ -536,7 +545,8 @@ impl Parish {
 
     /// The talks that could begin now.
     pub fn who_is_due(&self) -> impl Iterator<Item = &'static Talk> + '_ {
-        talks().iter().filter(|it| it.is_due(self))
+        let due = talks().iter().filter(|it| it.is_due(self));
+        due.filter(|it| self.all_live(it))
     }
 
     /// He has said or done this.

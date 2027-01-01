@@ -7,7 +7,11 @@ use super::{
     hours, money,
     store::{self, Hand, Ink, PLAN, Ready},
 };
-use crate::menu::{Action, PackRow, PackView, Page, Rect, Shelf, Stock};
+use crate::{
+    legend::compass,
+    menu::{Action, PackRow, PackView, Page, Rect, Shelf, Stock},
+    parish::goals::Kind,
+};
 use std::cmp::Ordering;
 
 /// Heights of a small letter: the names of the list, the lines about a thing,
@@ -113,7 +117,7 @@ fn tabs(canvas: &mut Canvas, view: PackView, hover: Option<Action>) {
     for (i, &shelf) in view.shelf.beside().iter().enumerate() {
         let Rect(x, y, w, h) = view.tab(i);
         let [x, y, w, h] = [x, y, w, h].map(|v| v as f32);
-        let own = shelf == view.shelf;
+        let own = shelf == view.shelf.tab();
         let to = Action::Open(Page::Pack(PackView { shelf, first: 0 }));
         let ring = [x + 8., y + 6., x + w - 8., y + h - 2.];
         if own {
@@ -155,15 +159,113 @@ fn list(canvas: &mut Canvas, view: PackView, stock: Stock, hover: Option<Action>
         let at = [PLAN.left + 14., (y + h) as f32 - 36.];
         canvas.write(Hand::Book, view.shelf.empty(), at, NAME, Ink::Brown);
     }
+    if view.shelf.has_quests() {
+        parts(canvas, view, hover);
+    }
     for (i, row) in stock.rows.into_iter().flatten().enumerate() {
         let place = view.line(i);
-        if hover == Some(Action::Use(view.first + i as u8)) {
+        let at = view.first + i as u8;
+        if let Some(seal) = row.seal {
+            if matches!(hover, Some(Action::Use(it) | Action::Mark(it, _)) if it == at) {
+                let Rect(x, y, w, h) = place;
+                light(canvas, Rect(x + 54, y, w - 54, h));
+            }
+            quest(canvas, place, row);
+            let Rect(_, y, _, h) = place;
+            let middle = [PLAN.left + 56., y as f32 + 0.5 * h as f32];
+            let sheet = compass::seal(2.15 * canvas.unit, seal, false);
+            canvas.seal(&sheet, middle);
+            for n in (0..2).filter(|_| view.shelf == Shelf::Quests) {
+                let on = [row.shown, seal.focus][n];
+                let over = hover == Some(Action::Mark(at, n == 1));
+                tick(canvas, view.mark(i, n), ["Map", "Focus"][n], on, over);
+            }
+            continue;
+        }
+        if hover == Some(Action::Use(at)) {
             let Rect(x, y, w, h) = place;
             light(canvas, Rect(x + 54, y, w - 54, h));
             let hand = [x as f32 + 22., (y + h / 2) as f32];
             canvas.picture(Picture::named("pointer"), hand, 66.);
         }
         entry(canvas, place, row, stock.ways[i]);
+    }
+}
+
+/// What has to be done, and what is done.
+fn parts(canvas: &mut Canvas, view: PackView, hover: Option<Action>) {
+    for (i, (shelf, name)) in PackView::PARTS.into_iter().enumerate() {
+        let Rect(x, y, w, h) = view.part(i);
+        let [x, y, w, h] = [x, y, w, h].map(|v| v as f32);
+        let own = shelf == view.shelf;
+        let to = Action::Open(Page::Pack(PackView { shelf, first: 0 }));
+        let ring = [x + 10., y + 14., x + w - 10., y + h - 14.];
+        if own {
+            canvas.wash(ring, OCHRE, 0.42);
+            frame(canvas, ring, 1.9);
+        } else if hover == Some(to) {
+            canvas.wash(ring, OCHRE, 0.24);
+        }
+        let ink = if own { Ink::Red } else { Ink::Brown };
+        canvas.write_at(
+            Hand::Book,
+            name,
+            [x + 0.5 * w, y + 0.5 * h + 11.],
+            NOTE,
+            ink,
+        );
+    }
+}
+
+/// A quest in the list: its name, and where he is with it.
+fn quest(canvas: &mut Canvas, Rect(_, y, _, h): Rect, row: PackRow) {
+    let (y, h) = (y as f32, h as f32);
+    let room = PLAN.split - 12. - 152. - 12. - NAMES;
+    for (text, line, high) in [
+        (row.name, y + 45., SMALLER[0]),
+        (row.with, y + h - 19., LESS),
+    ] {
+        let long = Canvas::length(Hand::Book, text, high);
+        let high = high * (room / long.max(1.)).min(1.);
+        canvas.write(Hand::Book, text, [NAMES, line], high, Ink::Brown);
+    }
+}
+
+/// A box that he can tick, and what it is for.
+fn tick(canvas: &mut Canvas, Rect(x, y, w, h): Rect, name: &str, on: bool, over: bool) {
+    let [x, y, w, h] = [x, y, w, h].map(|v| v as f32);
+    if over {
+        canvas.wash([x, y, x + w - 4., y + h], OCHRE, 0.45);
+    }
+    let (left, side) = (x + 10., 26.);
+    let top = y + 0.5 * (h - side);
+    let [right, foot] = [left + side, top + side];
+    for (a, b) in [
+        ([left, top], [right, top]),
+        ([left, foot], [right, foot]),
+        ([left, top], [left, foot]),
+        ([right, top], [right, foot]),
+    ] {
+        canvas.line(a, b, 1.9, Ink::Brown, 0.9);
+    }
+    if on {
+        let low = [left + 11., foot - 5.];
+        canvas.line([left + 4., top + 12.], low, 3.6, Ink::Red, 0.95);
+        canvas.line(low, [right + 4., top - 4.], 3.2, Ink::Red, 0.95);
+    }
+    let ink = if on { Ink::Red } else { Ink::Brown };
+    canvas.write(Hand::Book, name, [right + 12., y + 0.5 * h + 8.], LESS, ink);
+}
+
+/// What the colours of the seals mean.
+fn colours(canvas: &mut Canvas) {
+    let (left, top) = (PLAN.left + 30., PLAN.band[1] + 58.);
+    for (n, kind) in Kind::ALL.into_iter().enumerate() {
+        let at = [left + 330. * (n % 3) as f32, top + 70. * (n / 3) as f32];
+        let sheet = compass::colour(1.15 * canvas.unit, kind);
+        canvas.seal(&sheet, at);
+        let words = [at[0] + 34., at[1] + 10.];
+        canvas.write(Hand::Book, kind.name(), words, NOTE, Ink::Brown);
     }
 }
 
@@ -274,6 +376,13 @@ fn cuts(canvas: &mut Canvas, [x, y]: [f32; 2], wide: f32, level: u8, way: u8) {
 }
 
 fn foot(canvas: &mut Canvas, view: PackView, stock: Stock, hover: Option<Action>) {
+    if view.shelf.has_quests() {
+        colours(canvas);
+        if usize::from(stock.count) > view.rows() {
+            pages(canvas, view, stock.count, hover);
+        }
+        return;
+    }
     let top = PLAN.band[1];
     let left = PLAN.left + 6.;
     money::lay(canvas, stock.counts, [left, top + 58.], 84., 540.);

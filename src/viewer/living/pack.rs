@@ -482,7 +482,7 @@ impl Mirror {
 #[derive(Default)]
 pub(super) struct Pack {
     /// He wants to see the page.
-    asked: bool,
+    asked: Option<PackView>,
     mirror: Option<Mirror>,
     /// His eyes, and the way his front looks, in radians from east.
     pub stands: Option<(Vec3, f32)>,
@@ -585,14 +585,16 @@ impl System for Pack {
     }
 
     fn press(&mut self, key: K, now: &mut Now) -> Result<bool> {
-        if key != K::KeyI {
-            return Ok(false);
-        }
+        let view = match key {
+            K::KeyI => PackView::START,
+            K::KeyJ => PackView::QUESTS,
+            _ => return Ok(false),
+        };
         let duel = now.bout.as_ref().map(|bout| &bout.duel);
         if duel.is_some_and(|duel| duel.on_guard()) {
             now.say("Not in a fight");
         } else {
-            self.asked = duel.is_none_or(|duel| !duel.down());
+            self.asked = (duel.is_none_or(|duel| !duel.down())).then_some(view);
         }
         Ok(true)
     }
@@ -658,13 +660,13 @@ impl Living {
         let Systems {
             pack, trade, home, ..
         } = &mut self.systems;
-        [
+        let others = [
             (&mut trade.asked, PackView::TRADE),
             (&mut home.asked, PackView::CHEST),
-            (&mut pack.asked, PackView::START),
         ]
         .into_iter()
-        .find_map(|(asked, view)| std::mem::take(asked).then_some(view))
+        .find_map(|(asked, view)| std::mem::take(asked).then_some(view));
+        others.or_else(|| pack.asked.take())
     }
 
     /// What the page shows of one shelf.
@@ -677,6 +679,8 @@ impl Living {
         };
         let (who, all) = match view.shelf {
             Shelf::Today => (ME, today.rows()),
+            Shelf::Quests => (ME, self.quests(false)),
+            Shelf::Done => (ME, self.quests(true)),
             Shelf::Debts => (ME, self.debts()),
             Shelf::Service => (ME, self.trades()),
             Shelf::Skills => (ME, self.skills()),
@@ -774,6 +778,9 @@ impl Live {
         {
             let ready = if view.shelf == Shelf::Service {
                 living.choose_trade(row.into())
+            } else if view.shelf == Shelf::Quests {
+                living.marks_quest(row.into(), true);
+                false
             } else if view.shelf.is_told() {
                 false
             } else if view.shelf.trades() {
@@ -789,6 +796,13 @@ impl Live {
             }
             // Two like things may have become one heap.
             self.scroll_pack(0);
+        }
+    }
+
+    /// He ticks one of the boxes of a quest.
+    pub(in crate::viewer) fn mark_quest(&mut self, row: u8, follows: bool) {
+        if let Some(living) = &mut self.living {
+            living.marks_quest(row.into(), follows);
         }
     }
 
@@ -866,8 +880,14 @@ impl Live {
                 return true;
             }
             K::KeyQ => {
-                if let (Some(Action::Use(row)), false) = (from, repeat) {
-                    self.drop_thing(row);
+                match from.filter(|_| !repeat) {
+                    Some(Action::Use(row) | Action::Mark(row, _))
+                        if view.shelf == Shelf::Quests =>
+                    {
+                        self.mark_quest(row, false);
+                    }
+                    Some(Action::Use(row)) => self.drop_thing(row),
+                    _ => {}
                 }
                 return true;
             }
@@ -1401,6 +1421,21 @@ mod tests {
             });
         }
         man.purse = money::Purse::of(163);
+        // He has done all that there was to do in Spain and a part at home.
+        for id in "adam-bout camp-after take-pay lie-down camp-morning fetch-water camp-stephen \
+                   camp-cart march home-richard home-margaret home-table first-night first-work"
+            .split_whitespace()
+        {
+            it.parish.has_had(id);
+        }
+        let new = parish::favour::Promise {
+            who: "maud".into(),
+            since: it.parish.now,
+            step: 0,
+            done: 0,
+            ways: vec![],
+        };
+        it.parish.favours.taken.insert("faggots".into(), new);
         it.parish.folk.insert(
             "nicholas".into(),
             parish::Person {

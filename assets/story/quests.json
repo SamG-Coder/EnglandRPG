@@ -1,0 +1,92 @@
+{
+ "about": "What he has to do, one stage after the other. The compass, the map and the book count the stages from here, so a number means the same everywhere. 'of' are the talks, deeds, scenes and steps that belong to a stage, 'done' those with which it is over if not with each of them, and 'job' a work of work.json that ends it. No quest has more than nine. 'kind' gives the seal its colour: story for what the story needs, favour for what one can leave, and activity for sport. 'letter' stands on the seal before the number, and nobody who is played has the same one twice. What a line says must be known to him by then.",
+ "basis": "C",
+ "quests": [
+  {"id": "spain", "by": "william", "kind": "story", "letter": "C", "name": "The camp in Spain", "stages": [
+   {"do": "Practise with Adam", "of": ["camp", "camp-lesson"], "done": ["adam-bout"]},
+   {"do": "Talk with Adam and the others", "of": ["camp-after"]},
+   {"do": "Get your pay from the clerk", "of": ["take-pay"]},
+   {"do": "Lie down beside Adam", "of": ["lie-down"]},
+   {"do": "See how Adam is", "of": ["camp-morning"]},
+   {"do": "Fetch water from the well", "of": ["fetch-water", "look-shoe"], "done": ["fetch-water"]},
+   {"do": "Lift Adam and carry him", "of": ["lift-adam", "camp-stephen"], "done": ["camp-stephen"]},
+   {"do": "Take the purse, and answer Adam", "of": ["take-purse", "camp-cart"], "done": ["camp-cart"]},
+   {"do": "Go after the others", "of": ["march"]}
+  ]},
+  {"id": "home", "by": "william", "kind": "story", "letter": "B", "name": "Back home", "stages": [
+   {"do": "Speak with Richard Dobson", "of": ["home-richard"]},
+   {"do": "Find your mother", "of": ["home-margaret"]},
+   {"do": "Sit down with your mother", "of": ["home-table"]},
+   {"do": "Go to bed", "of": ["first-night"]},
+   {"do": "Hear what Cecily wants to ask", "of": ["home-cecily"]}
+  ]},
+  {"id": "reapers", "by": "william", "kind": "favour", "letter": "R", "name": "Reapers' bread", "stages": [
+   {"do": "Hear what Alan wants", "of": ["first-work"]},
+   {"do": "Fetch the dough", "of": ["dough"], "job": "carry"},
+   {"do": "Take the bread to the reapers", "of": ["bread"], "job": "carry"}
+  ]},
+  {"id": "sticks", "by": "william", "kind": "activity", "letter": "A", "name": "A bout with Alan", "stages": [
+   {"do": "Show Alan how to fight", "of": ["first-fight"], "done": ["first-bout"]},
+   {"do": "Talk with Alan about it", "of": ["first-bout-after"]}
+  ]},
+  {"id": "sword", "by": "william", "kind": "favour", "letter": "G", "name": "The loose grip", "stages": [
+   {"do": "Speak with the smith", "of": ["first-sword"]}
+  ]},
+  {"id": "night", "by": "william", "kind": "favour", "letter": "D", "name": "After dark", "stages": [
+   {"do": "Hear what Henry Rogerson wants", "of": ["first-law"]}
+  ]},
+  {"id": "bay", "by": "william", "kind": "favour", "letter": "P", "name": "To the pond and back", "stages": [
+   {"do": "Help John Carter", "of": ["first-horse"]}
+  ]},
+  {"id": "snails", "by": "william", "kind": "favour", "letter": "Q", "name": "Questions about Spain", "stages": [
+   {"do": "Answer them at the cart", "of": ["first-cart"]}
+  ]},
+  {"id": "threshing", "by": "william", "kind": "story", "letter": "T", "name": "Threshing for Sir Thomas", "stages": [
+   {"do": "Speak with Sir Thomas", "of": ["threshing", "thresh"]},
+   {"do": "Thresh in the tithe barn", "of": ["flail"]},
+   {"do": "Count the sacks", "of": ["count-sacks"]},
+   {"do": "Tell Sir Thomas how many there are", "of": ["sixteen"]}
+  ]},
+  {"id": "market", "by": "william", "kind": "story", "letter": "M", "name": "The market at York", "stages": [
+   {"do": "Hear what your mother wants", "of": ["market-wool"]},
+   {"do": "Get a seat on John Carter's cart", "of": ["market-seat", "market"]},
+   {"do": "Talk with Agnes about York", "of": ["market-agnes"]},
+   {"do": "Sell the wool", "of": ["market-sell"]},
+   {"do": "Help Agnes at the market", "of": ["market-palmer"]},
+   {"do": "Answer the man of the market", "of": ["market-sheet"]},
+   {"do": "Talk with Stephen on the way home", "of": ["market-road"]},
+   {"do": "Give your mother her money", "of": ["market-home"]}
+  ]},
+  {"id": "asking", "by": "william", "kind": "story", "letter": "U", "name": "Until Michaelmas", "stages": [
+   {"do": "Talk with your mother", "of": ["asking", "ask-margaret"]},
+   {"do": "Talk with Richard Dobson", "of": ["asking-richard", "ask-richard"]},
+   {"do": "Talk with Walter Colynson", "of": ["asking-walter", "ask-walter"]},
+   {"do": "Talk with Maud at the oven", "of": ["asking-maud", "ask-maud"]},
+   {"do": "Talk with Sir Thomas after Mass", "of": ["asking-thomas", "ask-thomas"]},
+   {"do": "Talk with Agnes", "of": ["asking-agnes", "ask-agnes"]},
+   {"do": "Talk with Magota", "of": ["asking-magota", "ask-magota"]}
+  ]},
+  {"id": "court", "by": "william", "kind": "story", "letter": "K", "name": "Keeper of the tallies", "stages": [
+   {"do": "Go to the manor court", "of": ["chosen", "court"]},
+   {"do": "Speak with Master Gilbert", "of": ["terms"]},
+   {"do": "Get the tallies for the rent", "of": ["tallies", "tallies-late", "tallies-ellen"]},
+   {"do": "See who is at the tithe barn", "of": ["seals"]},
+   {"do": "Hang up the tallies at home", "of": ["hang-tallies"]},
+   {"do": "Spend the evening at home", "of": ["evening"]}
+  ]},
+  {"id": "robert", "by": "william", "kind": "favour", "letter": "O", "name": "One stick too many", "stages": [
+   {"do": "Ask Richard about the stick", "of": ["robert"]}
+  ]},
+  {"id": "carrier", "by": "william", "kind": "story", "letter": "I", "name": "Into the north", "stages": [
+   {"do": "Speak with the carter", "of": ["carrier"]},
+   {"do": "Go up to the cart", "of": ["cart", "on-the-seat"], "done": ["on-the-seat"]}
+  ]},
+  {"id": "pardon", "by": "martin", "kind": "story", "letter": "T", "name": "Three lines", "stages": [
+   {"do": "Read to the soldier", "of": ["bench"]},
+   {"do": "Look in on your master", "of": ["quills"]},
+   {"do": "Hear what the clerk offers you", "of": ["hired"]},
+   {"do": "Speak with Richard Dobson", "of": ["eggs"]},
+   {"do": "Listen to the man with the wax", "of": ["wax"]}
+  ]}
+ ]
+}

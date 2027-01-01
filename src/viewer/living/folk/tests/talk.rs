@@ -319,3 +319,44 @@ fn alan_can_be_asked_in_the_rain() {
     }
     assert_eq!(stage.living.hint, "X   Talk to Alan");
 }
+
+#[test]
+fn nobody_talks_to_the_dead_or_hears_where_they_are() {
+    let mut stage = stage(FAR_AWAY);
+    stage.living.go_on_to(12.);
+    stage.put(["stand", "stack"]);
+    before(&mut stage, 2);
+    assert_eq!(stage.living.hint, "X   Talk to Thomas Rede");
+    let at = stage.frames[2].root;
+    let parish = &mut stage.living.parish;
+    parish.did(parish::What::Killed, Some("thomas-rede"), None, at);
+    stage.draw(1. / 30.);
+    assert!(!stage.living.hint.contains("Talk to"));
+}
+
+#[test]
+fn without_his_mother_the_day_ends_and_begins_again() {
+    let mut stage = stage(Vec2::new(4., 4.));
+    stage.run(30., 2.);
+    let morning = stage.living.parish.morning.as_ref().unwrap().now;
+    assert!(!stage.living.ends_here());
+    let parish = &mut stage.living.parish;
+    parish.did(parish::What::Killed, Some("margaret"), None, Vec3::ZERO);
+    stage.run(30., 1.);
+    assert!(stage.living.ends_here() && stage.living.is_dead());
+    // He sees first what he has done.
+    assert!(stage.living.dark() < 0.1);
+    stage.run(30., 5.);
+    assert_eq!(stage.living.dark(), 1.);
+    let line = stage.living.fallen();
+    assert!(line.starts_with("Your mother is dead") && line.contains("R   Go back to"));
+    stage.living.goes_back();
+    assert!(!stage.living.ends_here());
+    assert!(!stage.living.parish.is_dead("margaret") && stage.living.parish.now == morning);
+    // Of the others nobody ends it.
+    stage.run(30., 1.);
+    let parish = &mut stage.living.parish;
+    parish.did(parish::What::Killed, Some("walter"), None, Vec3::ZERO);
+    stage.run(30., 2.);
+    assert!(!stage.living.ends_here());
+}

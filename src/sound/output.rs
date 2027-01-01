@@ -196,6 +196,8 @@ pub struct Output {
     pub hour: f32,
     /// What music would suit it.
     pub mood: Mood,
+    /// No longer than this is it quiet between two pieces, in seconds.
+    pub rest: f32,
     score: Score,
     /// The device on which the music plays, as `Controls` counts them.
     device: u32,
@@ -252,6 +254,7 @@ impl Output {
             blow: None,
             hour: 12.,
             mood: Mood::Quiet,
+            rest: f32::INFINITY,
             score: Score::default(),
             device: 0,
             speaker: None,
@@ -358,7 +361,7 @@ impl Output {
         }
         while self.controls.said.pop().is_some() {}
         if self.player.is_some()
-            && let Some(order) = self.score.update(self.mood, self.motion.seconds)
+            && let Some(order) = self.score.update(self.mood, self.rest, self.motion.seconds)
         {
             self.controls.orders.force_push(order);
         }

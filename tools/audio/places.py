@@ -36,6 +36,10 @@ def line(points, step, high=0.):
     return [[round(float(np.interp(q, s, p[:, k])), 1) for k in (0, 1)]+[high] for q in t]
 
 
+# the gable of Santa María, see tools/camp/village.py
+CAMP_BELL = [19.5, 32., 8.5]
+
+
 def call(file, **row):
     return dict(file=file, takes=[[max(0, a)*RATE, b*RATE] for a, b in TAKES[file]['takes_ms']], **row)
 
@@ -123,9 +127,34 @@ def village():
         ])
 
 
+def camp():
+    fire, square = [1.3, -13.3, 1.2], [1.5, 0., 1.4]
+    roofs = [[-16., -24., 3.], [18., 2., 3.], [-12., 26., 3.], [16., 24., 3.]]
+    return dict(
+        beds=[
+            # Wind over the dry fields, and men who talk by the fire and where they are paid.
+            dict(file='fields', level=.50, hours=[4.5, 20.5], rain=.15, gusts=.55),
+            town_night(.50),
+            dict(file='alehouse', level=.34, near=3.2, hours=[16., 22.], **{'from': [fire]}),
+            dict(file='market', level=.30, near=5., hours=[16., 20.2], rain=.3, **{'from': [square]}),
+        ],
+        calls=[
+            call('parish-bell', level=.95, every=[2.3, 2.3], metres=[25, 900], tolls=[[6, 9], [12.05, 6], [19., 9], [21, 12]], **{'from': [CAMP_BELL]}),
+            call('crows', level=.50, every=[35, 150], metres=[40, 220], hours=[5., 19.5], rain=.3, gusts=.3),
+            call('cock', level=.60, every=[25, 110], metres=[25, 200], hours=[3.5, 9.], **{'from': roofs}),
+            call('dog', level=.52, every=[60, 220], metres=[35, 240], **{'from': roofs}),
+        ])
+
+
+def country():
+    return dict(
+        beds=[dict(file='fields', level=.52, hours=[4.5, 20.5], rain=.15, gusts=.5), town_night(.50)],
+        calls=[call('crows', level=.55, every=[30, 150], metres=[30, 220], hours=[5.5, 19.5], rain=.3, gusts=.3)])
+
+
 def main():
     out = ROOT/'assets/audio/places'
-    for name, plan_ in (('york', york()), ('way', ways()), ('village', village())):
+    for name, plan_ in (('york', york()), ('way', ways()), ('village', village()), ('camp', camp()), ('country', country())):
         (out/f'{name}.json').write_text(json.dumps(plan_, separators=(',', ':'))+'\n', encoding='utf8', newline='\n')
         print(name, len(plan_['beds']), 'steady', len(plan_['calls']), 'single')
 

@@ -116,29 +116,30 @@ impl Living {
         use goals::{Aim, Kind};
         let all = self.parish.goals().into_iter();
         // What he has promised stands there with what it needs (`promises`).
-        let own = |kind| matches!(kind, Kind::Story);
-        all.filter(move |it| own(it.kind)).map(|it| {
-            let (who, picture) = match &it.aim {
-                Aim::Who(id) => (known(id), pack::face_name(id)),
-                Aim::At(_) => (String::new(), "promise"),
-            };
-            let speaks = who.starts_with(&it.name);
-            Entry {
-                matter: if speaks {
-                    Matter::Word
-                } else {
-                    Matter::Promise
-                },
-                what: if speaks {
-                    format!("Speak with {}", it.name)
-                } else {
-                    it.name
-                },
-                with: if speaks { String::new() } else { who },
-                picture: picture.into(),
-                ..Entry::default()
-            }
-        })
+        let own = |kind| !matches!(kind, Kind::Work | Kind::Law | Kind::Home);
+        all.filter(move |it| it.id.is_some() && own(it.kind))
+            .map(|it| {
+                let (who, picture) = match &it.aim {
+                    Aim::Who(id) => (known(id), pack::face_name(id)),
+                    Aim::At(_) => (String::new(), "promise"),
+                };
+                let speaks = who.starts_with(&it.name);
+                Entry {
+                    matter: if speaks {
+                        Matter::Word
+                    } else {
+                        Matter::Promise
+                    },
+                    what: if speaks {
+                        format!("Speak with {}", it.name)
+                    } else {
+                        it.name
+                    },
+                    with: if speaks { String::new() } else { who },
+                    picture: picture.into(),
+                    ..Entry::default()
+                }
+            })
     }
 
     /// What he has told people that he would do, and what they say to it.

@@ -23,12 +23,14 @@ mod horses;
 mod journey;
 mod keep;
 mod lock;
+mod loss;
 mod lying;
 mod man;
 pub mod meets;
 pub mod money;
 mod people;
 mod place;
+pub mod quests;
 mod road;
 mod rounds;
 pub mod route;
@@ -384,6 +386,7 @@ impl Parish {
     /// talked to each other, and whoever stood before him has gone.
     pub fn pass(&mut self, seconds: f64, asleep: bool) {
         let before = self.now;
+        let seconds = seconds.min(self.can_pass());
         self.now = before.after(seconds);
         self.man.body.pass(seconds, asleep);
         self.man.dries(seconds);

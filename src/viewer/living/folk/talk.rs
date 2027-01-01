@@ -74,7 +74,11 @@ impl Village {
             let sells = sells && !speaks;
             let busy = sells || sent || waits || matches!(man.goes, Goes::Through(_));
             let it = now.parish.folk.get(&man.who)?;
+            // Nobody speaks who is dead or lies on the ground.
+            let down = |bout: &&mut Bout| bout.duel.lies(i + 1);
+            let down = now.bout.as_ref().is_some_and(down) || now.parish.is_dead(&man.who);
             let hears = it.awake() && it.called.is_none() && !now.parish.hidden.contains(&man.who);
+            let hears = hears && !down;
             (hears && !busy).then(|| Offer {
                 at: at.extend(now.floor.ground_height(at) + FACE),
                 reach: NEAR,
@@ -238,6 +242,9 @@ impl Village {
         let place = |k: usize| &self.rounds.places[self.all[k].place];
         let knows = |k: usize| {
             let man = &self.all[k];
+            if now.parish.is_dead(&man.who) {
+                return None;
+            }
             let (there, ..) = self.stand(k, now)?;
             let [own, his] = [self.all[i].round?, man.round?].map(|n| &self.rounds.rounds[n].home);
             let due = (self.rounds).due_in(&self.days, man.round?, now.parish.now, man.wet);

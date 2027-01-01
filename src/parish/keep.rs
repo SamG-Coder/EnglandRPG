@@ -82,6 +82,8 @@ impl Parish {
         }
         it.man.put_girdle_on(kinds);
         it.check(kinds)?;
+        it.counts_the_dead();
+        it.begins_the_day_again();
         it.furnish();
         if let Some(morning) = &mut it.morning {
             morning.check(kinds)?;

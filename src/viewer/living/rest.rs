@@ -416,6 +416,7 @@ impl System for Rest {
         match id {
             GET_UP => self.goal = Goal::Up,
             SLEEP if now.is_held_up() => {}
+            SLEEP if now.is_needed(self.sleeps.until(now).since(now.parish.now)) => {}
             SLEEP => self.goal = Goal::Sleep,
             _ => {
                 let seat = &self.seats[id];

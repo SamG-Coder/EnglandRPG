@@ -178,6 +178,9 @@ impl System for Trade {
         self.sellers.clear();
         for house in traders() {
             let frame = now.cast.iter().position(|who| who == house.seller());
+            // Nobody sells anything who lies on the ground.
+            let down = |k: &usize| now.bout.as_ref().is_some_and(|bout| bout.duel.lies(*k));
+            let frame = frame.filter(|k| !down(k));
             if let Some(frame) = frame.filter(|_| now.parish.trades(house))
                 && let Some(body) = frames.get(frame)
             {

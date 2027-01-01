@@ -390,6 +390,10 @@ mod tests {
             walk.speaks(&mut frame, &how, 0.);
             let off = walk.faces(&frame).angle_between(way);
             assert!(off < 0.45, "{side}: {off}");
+            if side == 0. {
+                // Straight ahead is straight ahead.
+                assert!(off < 0.06, "he looks past the other one by {off}");
+            }
             let moved = walk.gaze_of(&frame).distance(eyes);
             assert!(moved < 0.13, "his head leaves his neck by {moved}");
             // Whatever is below his collar stays as it was.

@@ -18,7 +18,7 @@ mod today;
 pub use canvas::{Picture, Wears};
 #[cfg(test)]
 pub use page::LEVELS;
-pub use store::{PLAN, Sign};
+pub use store::{Hand, Letter, PLAN, Sign, advance, written};
 pub use today::{Day, Entry, Heading, Matter, Today};
 
 /// From the left edge of the picture to the leaf.

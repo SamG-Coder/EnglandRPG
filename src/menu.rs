@@ -10,7 +10,9 @@ mod scale;
 pub use fight::{Edit as FightEdit, Man, Pair, Part, Sheet};
 pub use graphics::Graphics;
 pub use neural::{Edit as NeuralEdit, Editor, Field};
-pub use pack::{COINS, ROWS as PACK_ROWS, Row as PackRow, Shelf, Stock, View as PackView};
+pub use pack::{
+    COINS, ROWS as PACK_ROWS, Row as PackRow, Shelf, Stage as PackStage, Stock, View as PackView,
+};
 mod art;
 pub mod book;
 mod chart;
@@ -104,6 +106,9 @@ pub enum Action {
     RestartFight,
     /// Puts on or takes off the thing in this row of the whole shelf.
     Use(u8),
+    /// The quest in this row is followed before all others, or else it is shown
+    /// on the map, and the other way round.
+    Mark(u8, bool),
     Scroll(i8),
     Readout(Field),
     Sensitivity(i16),
@@ -414,7 +419,8 @@ impl Panel {
     }
 
     /// Look ahead in a right angle. Use the width of a long row so that
-    /// both buttons below it can be reached.
+    /// both buttons below it can be reached. The boxes of a quest have keys of
+    /// their own.
     pub fn neighbour(self, from: Action, [dx, dy]: [i32; 2]) -> Option<Action> {
         let buttons = self.buttons();
         let start = buttons.iter().find(|b| b.action.same(from))?;
@@ -425,7 +431,7 @@ impl Panel {
                 if !b.enabled
                     || matches!(
                         b.action,
-                        Action::Fight(FightEdit::Step(..)) | Action::Scroll(_)
+                        Action::Fight(FightEdit::Step(..)) | Action::Scroll(_) | Action::Mark(..)
                     )
                 {
                     return None;
@@ -468,9 +474,10 @@ impl Panel {
         let buttons = self.buttons();
         let start = from.and_then(|a| buttons.iter().find(|b| b.action.same(a)));
         let open = || {
-            use Action::{Fight, Scroll};
+            use Action::{Fight, Mark, Scroll};
             (buttons.iter()).filter(|b| {
-                b.enabled && !matches!(b.action, Fight(FightEdit::Step(..)) | Scroll(_))
+                let aside = matches!(b.action, Fight(FightEdit::Step(..)) | Scroll(_) | Mark(..));
+                b.enabled && !aside
             })
         };
         // In the pack the list comes first and then the tabs above it.

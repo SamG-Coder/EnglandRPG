@@ -217,7 +217,7 @@ impl Live {
         if change.pressed(LEFT) {
             let down = self.bout.as_ref().is_some_and(|bout| bout.duel.down());
             let living = self.living.as_ref();
-            if living.is_some_and(|it| !down && !it.has_drowned()) {
+            if living.is_some_and(|it| !down && !it.ends_here()) {
                 // Whoever stands looks at his map.
                 self.press(K::KeyM, o);
                 return Ok(());

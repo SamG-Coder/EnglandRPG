@@ -45,7 +45,16 @@ pub(super) struct Scenes {
     /// Where he is when it gets light again.
     comes: Option<[Vec2; 2]>,
     round: Option<Round>,
+    /// Somebody is dead without whom there is no story: why, and seconds since
+    /// then.
+    lost: Option<(&'static str, f32)>,
+    /// How many were dead in which place when that was looked up last.
+    dead: Option<(parish::Place, usize)>,
 }
+
+/// Seconds in which he sees what he has done, and in which it gets dark then.
+const SEES: f32 = 2.5;
+const DARKENS: f32 = 2.;
 
 /// How far a bout has come.
 #[derive(Default)]
@@ -224,6 +233,47 @@ impl Scenes {
     }
 }
 
+/// Whoever is missing in the story.
+impl Scenes {
+    /// Why there is no way on from here.
+    pub fn lost(&self) -> Option<&'static str> {
+        self.lost.map(|(why, _)| why)
+    }
+
+    pub fn dark(&self) -> f32 {
+        let since = self.lost.map_or(0., |(_, since)| since);
+        ((since - SEES) / DARKENS).clamp(0., 1.)
+    }
+
+    /// It is another morning, and nobody is missing.
+    pub fn forget(&mut self) {
+        (self.lost, self.dead, self.round) = (None, None, None);
+    }
+
+    /// Somebody has died. He reads what becomes of the story without that one.
+    fn mourns(&mut self, now: &mut Now) {
+        if let Some((_, since)) = &mut self.lost {
+            *since += now.dt;
+            return;
+        }
+        let killed = |it: &&parish::Deed| it.what == parish::What::Killed;
+        let count = now.parish.deeds.iter().filter(killed).count();
+        // Another place has its own.
+        let (here, old) = (now.parish.place, self.dead);
+        self.dead = Some((here, count));
+        if old.is_none_or(|(place, old)| place != here || count <= old) {
+            return;
+        }
+        self.lost = now.parish.is_lost().map(|why| (why, 0.));
+        let who = now.parish.deeds.iter().rfind(killed);
+        let who = who.and_then(|it| it.to.clone());
+        let line = who.and_then(|who| now.parish.goes_without(&who));
+        if let Some(line) = line.filter(|_| self.lost.is_none()) {
+            now.reads(&line);
+        }
+    }
+}
+
 impl System for Scenes {
     fn offers(&self, now: &Now) -> Vec<Offer> {
         if !now.at_peace() {
@@ -264,6 +314,7 @@ impl System for Scenes {
         if !now.parish.speaks {
             self.fights(now);
         }
+        self.mourns(now);
         if now.parish.place == parish::Place::Wharram {
             now.floor.doors.clone_from(&self.shut);
         }

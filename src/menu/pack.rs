@@ -7,6 +7,10 @@ use super::{
     Action, Button, Kind, Page, Rect,
     book::{Heading, PLAN, Picture},
 };
+use crate::parish::{
+    goals::Seal,
+    quests::{STAGES, State},
+};
 
 /// As many things as a page shows at the most.
 pub const ROWS: usize = 8;
@@ -23,6 +27,10 @@ pub enum Shelf {
     Rest,
     /// The day by its hours.
     Today,
+    /// What he has to do, one stage after the other, and what is done. Both are
+    /// on one page, below the same tab.
+    Quests,
+    Done,
     /// The trade that he follows, and those that he could.
     Service,
     Debts,
@@ -47,6 +55,7 @@ impl Shelf {
         Self::Arms,
         Self::Rest,
         Self::Today,
+        Self::Quests,
         Self::Service,
         Self::Debts,
         Self::Skills,
@@ -66,7 +75,7 @@ impl Shelf {
 
     /// Whether one can only look at what it says.
     pub fn is_told(self) -> bool {
-        matches!(self, Self::Today | Self::Debts | Self::Skills)
+        matches!(self, Self::Today | Self::Done | Self::Debts | Self::Skills)
     }
 
     /// Whether the days of the next two weeks stand below the list.
@@ -80,7 +89,23 @@ impl Shelf {
             // The way of the sun stands above it.
             Self::Today => [2, 5],
             Self::Debts => [0, 7],
+            // The two parts stand above it.
+            Self::Quests | Self::Done => [1, 7],
             _ => [0, ROWS],
+        }
+    }
+
+    /// What has to be done, or what is done.
+    pub fn has_quests(self) -> bool {
+        matches!(self, Self::Quests | Self::Done)
+    }
+
+    /// The one whose tab is open.
+    pub(super) fn tab(self) -> Self {
+        if self.has_quests() {
+            Self::Quests
+        } else {
+            self
         }
     }
 
@@ -100,6 +125,7 @@ impl Shelf {
             Self::Arms => "his arms",
             Self::Rest => "his things",
             Self::Today => "this day",
+            Self::Quests | Self::Done => "his quests",
             Self::Service => "his work",
             Self::Debts => "what he owes",
             Self::Skills => "what he can do",
@@ -118,6 +144,7 @@ impl Shelf {
             Self::Arms => "Arms",
             Self::Rest => "Things",
             Self::Today => "Today",
+            Self::Quests | Self::Done => "Quests",
             Self::Buy => "Buy",
             Self::Sell => "Sell",
             Self::Work | Self::Service => "Work",
@@ -135,6 +162,7 @@ impl Shelf {
             Self::Arms => "arms",
             Self::Rest | Self::Outside => "scrip",
             Self::Today => "noon",
+            Self::Quests | Self::Done => "promise",
             Self::Service | Self::Work => "anvil",
             Self::Debts | Self::Owed => "tally",
             Self::Skills => "hand",
@@ -150,6 +178,8 @@ impl Shelf {
             Self::Arms => "No weapons and no armour",
             Self::Rest => "Nothing else",
             Self::Today => "Nothing waits for you today",
+            Self::Quests => "Nobody wants anything from you",
+            Self::Done => "Nothing is done yet",
             Self::Buy => "Nothing for sale",
             Self::Sell => "You have nothing to sell",
             Self::Work => "No work today",
@@ -176,6 +206,10 @@ impl Shelf {
             Self::Today => [
                 "The sun shows how far the day has gone.",
                 "A red day is a feast, and nobody works.",
+            ],
+            Self::Quests | Self::Done => [
+                "Letter and number are those on the compass and on the map.",
+                "",
             ],
             Self::Service => [
                 "Look at a trade to see who teaches it.",
@@ -220,6 +254,18 @@ pub struct Row {
     pub done: bool,
     /// How far he has come in it. Only a skill has a level.
     pub level: u8,
+    /// Only a quest has a seal, and is on the map or not.
+    pub seal: Option<Seal>,
+    pub shown: bool,
+    /// Only a quest has stages. Without them there is nothing.
+    pub stages: [Option<Stage>; STAGES],
+}
+
+/// One stage of a quest: what there is to do, and how it stands with that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stage {
+    pub todo: &'static str,
+    pub state: State,
 }
 
 /// One shelf, as the page sees it, with his purse.
@@ -258,6 +304,10 @@ impl View {
         shelf: Shelf::Clothes,
         first: 0,
     };
+    pub const QUESTS: Self = Self {
+        shelf: Shelf::Quests,
+        first: 0,
+    };
     pub const TRADE: Self = Self {
         shelf: Shelf::Buy,
         first: 0,
@@ -285,7 +335,8 @@ impl View {
     /// The next shelf, or the one before.
     pub fn beside(self, next: bool) -> Self {
         let all = self.shelf.beside();
-        let at = all.iter().position(|shelf| *shelf == self.shelf);
+        let own = self.shelf.tab();
+        let at = all.iter().position(|shelf| *shelf == own);
         let to = at.unwrap_or(0) + if next { 1 } else { all.len() - 1 };
         Self {
             shelf: all[to % all.len()],
@@ -322,16 +373,36 @@ impl View {
 
     pub(super) fn controls(self, stock: Stock, out: &mut Vec<Button>) {
         for (i, &shelf) in self.shelf.beside().iter().enumerate() {
-            let own = shelf == self.shelf;
+            let own = shelf == self.shelf.tab();
             let view = if own { self } else { Self { shelf, first: 0 } };
             let open = Action::Open(Page::Pack(view));
             out.push(Button::new(open, self.tab(i), shelf.name(), Kind::Tab).checked(own));
         }
+        if self.shelf.has_quests() {
+            for (i, (shelf, name)) in Self::PARTS.into_iter().enumerate() {
+                let open = Action::Open(Page::Pack(Self { shelf, first: 0 }));
+                // The tab above does the same as the part that is open.
+                if shelf != self.shelf {
+                    out.push(Button::new(open, self.part(i), name, Kind::Choice));
+                }
+            }
+        }
         for (i, row) in stock.rows.into_iter().flatten().enumerate() {
-            let choose = Action::Use(self.first + i as u8);
+            let at = self.first + i as u8;
+            if self.shelf == Shelf::Quests {
+                for (n, name) in ["Map", "Focus"].into_iter().enumerate() {
+                    let on = [row.shown, row.seal.is_some_and(|it| it.focus)][n];
+                    let mark = Action::Mark(at, n == 1);
+                    out.push(Button::new(mark, self.mark(i, n), name, Kind::Choice).checked(on));
+                }
+            }
+            // The two boxes are beside it.
+            let Rect(x, y, w, h) = self.line(i);
+            let aside = if self.shelf == Shelf::Quests { 156 } else { 0 };
+            let bounds = Rect(x, y, w - aside, h);
+            let choose = Action::Use(at);
             out.push(
-                Button::new(choose, self.line(i), row.name, Kind::Thing)
-                    .checked(!row.place.is_empty()),
+                Button::new(choose, bounds, row.name, Kind::Thing).checked(!row.place.is_empty()),
             );
         }
         if usize::from(stock.count) > self.rows() {
@@ -342,6 +413,23 @@ impl View {
                 );
             }
         }
+    }
+
+    /// What is open and what is done, above the list of the quests.
+    pub(super) const PARTS: [(Shelf, &str); 2] =
+        [(Shelf::Quests, "Pending"), (Shelf::Done, "Completed")];
+
+    pub(super) fn part(self, i: usize) -> Rect {
+        let (left, y) = (PLAN.left as i32, PLAN.rows as i32);
+        let wide = (PLAN.split as i32 - 12 - left) / 2;
+        Rect(left + wide * i as i32, y, wide, PLAN.row as i32)
+    }
+
+    /// The two boxes of a quest: whether it is on the map, and whether he
+    /// follows it.
+    pub(super) fn mark(self, i: usize, n: usize) -> Rect {
+        let Rect(x, y, w, h) = self.line(i);
+        Rect(x + w - 152, y + 3 + (h / 2 - 2) * n as i32, 152, h / 2 - 3)
     }
 
     /// The two arrows for a list that is longer than the page.
@@ -355,10 +443,12 @@ impl View {
         Rect(PLAN.right as i32 - 236, PLAN.band[1] as i32 + 158, 236, 74)
     }
 
-    /// The row of the page that he looks at.
+    /// The row of the page that he looks at. The first quest is open anyway.
     pub(super) fn chosen(self, stock: Stock, hover: Option<Action>) -> Option<(usize, Row)> {
-        let Some(Action::Use(at)) = hover else {
-            return None;
+        let at = match hover {
+            Some(Action::Use(at) | Action::Mark(at, _)) => at,
+            _ if self.shelf.has_quests() => self.first,
+            _ => return None,
         };
         let i = usize::from(at.checked_sub(self.first)?);
         Some((i, (*stock.rows.get(i)?)?))

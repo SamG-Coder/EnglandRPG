@@ -2,11 +2,15 @@
 //! something to say to him in the story, his work, what he owes, and the way
 //! home.
 use super::{
-    DAY, Job, Lock, PEOPLE, Parish, Place, Rounds, deeds::HIM, money::written, story::Talk,
+    DAY, Job, Lock, PEOPLE, Parish, Place, Rounds, deeds::HIM, money::written, quests::Stage,
+    story::Talk,
 };
 use glam::Vec2;
 use serde::Deserialize;
-use std::{collections::VecDeque, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::LazyLock,
+};
 
 /// He hears of his work so many hours before it begins, and of a debt so many
 /// days before it is due.
@@ -30,6 +34,8 @@ pub enum Kind {
     Favour,
     /// The work that he has taken on.
     Work,
+    /// Something that he does for the sport of it.
+    Activity,
     /// Somebody wants money or an answer from him for what he has done.
     Law,
     /// His bed.
@@ -37,26 +43,49 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 5] = [Self::Story, Self::Favour, Self::Work, Self::Law, Self::Home];
+    pub const ALL: [Self; 6] = [
+        Self::Story,
+        Self::Favour,
+        Self::Work,
+        Self::Activity,
+        Self::Law,
+        Self::Home,
+    ];
 
+    /// What the book and the map call it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Story => "Main quest",
+            Self::Favour => "Side quest",
+            Self::Work => "Job",
+            Self::Activity => "Activity",
+            Self::Law => "Debt",
+            Self::Home => "Home",
+        }
+    }
+
+    /// Every quest has one of its own. This stands where there is none, as with
+    /// somebody who wants something and has not said yet what.
     pub fn letter(self) -> char {
         match self {
-            Self::Story => 'M',
-            Self::Favour => 'F',
+            Self::Story => '!',
+            Self::Favour => '?',
             Self::Work => 'J',
+            Self::Activity => '+',
             Self::Law => 'L',
             Self::Home => 'H',
         }
     }
 
-    /// As the screen shows it: gold, blue, green, red and linen.
+    /// The paints of the maps: ochre, blue, green, violet, red, and bare skin.
     pub fn colour(self) -> [f32; 3] {
         match self {
-            Self::Story => [0.76, 0.56, 0.17],
-            Self::Favour => [0.22, 0.42, 0.64],
-            Self::Work => [0.30, 0.50, 0.24],
-            Self::Law => [0.66, 0.18, 0.14],
-            Self::Home => [0.86, 0.80, 0.68],
+            Self::Story => [0.80, 0.58, 0.20],
+            Self::Favour => [0.20, 0.34, 0.60],
+            Self::Work => [0.36, 0.51, 0.30],
+            Self::Activity => [0.50, 0.30, 0.46],
+            Self::Law => [0.78, 0.20, 0.14],
+            Self::Home => [0.91, 0.86, 0.75],
         }
     }
 
@@ -81,6 +110,33 @@ pub struct Goal {
     pub name: String,
     pub place: Place,
     pub aim: Aim,
+    /// The talk, the deed, the step or the scene of the story that it is.
+    pub id: Option<String>,
+    /// The quest to which it belongs, and how far that has gone.
+    pub stage: Option<Stage>,
+}
+
+/// What stands on the seal for it, on the compass, the map and in the book.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seal {
+    pub kind: Kind,
+    pub letter: char,
+    /// Which stage of its quest it is.
+    pub number: Option<u8>,
+    /// He follows it before all others.
+    pub focus: bool,
+}
+
+impl Seal {
+    /// For everything of this kind that has no letter of its own.
+    pub fn of(kind: Kind) -> Self {
+        Self {
+            kind,
+            letter: kind.letter(),
+            number: None,
+            focus: false,
+        }
+    }
 }
 
 /// Something to do in the story at which nobody waits to speak with him
@@ -88,8 +144,7 @@ pub struct Goal {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
-    #[serde(rename = "id")]
-    _id: String,
+    id: String,
     #[serde(rename = "basis")]
     _basis: super::Basis,
     /// Whom one plays for it.
@@ -128,6 +183,12 @@ static STEPS: LazyLock<Vec<Step>> = LazyLock::new(|| {
     let book: Book = serde_json::from_str(text).expect("the steps of the story");
     book.steps
 });
+
+/// The talk in which he hears of a step.
+pub(super) fn step_after(id: &str) -> Option<&'static str> {
+    let step = STEPS.iter().find(|it| it.id == id);
+    step.map(|it| it.after.as_str())
+}
 
 impl Step {
     fn is_open(&self, parish: &Parish) -> bool {
@@ -181,6 +242,9 @@ impl Parish {
         all.extend(self.work_waits());
         all.extend(self.law_waits());
         all.extend(self.bed_waits());
+        for it in &mut all {
+            it.kind = it.stage.as_ref().map_or(it.kind, |it| it.kind);
+        }
         all.sort_by_key(|it| it.kind);
         // Somebody may have two things to say. One sign is enough for him.
         let mut seen = vec![];
@@ -192,16 +256,45 @@ impl Parish {
         all
     }
 
+    /// The same with one sign for each quest and not for all that is open in it:
+    /// what is over first, and of several such things the first stage.
+    fn led_to(&self, mut all: Vec<Goal>) -> Vec<Goal> {
+        all.retain(|it| !it.id.as_ref().is_some_and(|id| self.is_past(id)));
+        let unseen = |it: &Stage| self.story.unseen.contains(&it.id);
+        all.retain(|it| !it.stage.as_ref().is_some_and(unseen));
+        let rank = |it: &Goal| {
+            let ends = it.id.as_ref().and_then(|id| self.over_at(id));
+            let ends = ends.map_or(i64::MAX, |it| it.day_number());
+            (ends, it.stage.as_ref().map_or(0, |it| it.number))
+        };
+        let quest = |it: &Goal| it.stage.as_ref().map(|it| it.quest.clone());
+        let mut first: BTreeMap<String, (usize, _)> = BTreeMap::new();
+        for (n, it) in all.iter().enumerate() {
+            let Some(quest) = quest(it) else { continue };
+            let own = (n, rank(it));
+            let best = first.entry(quest).or_insert(own);
+            if own.1 < best.1 {
+                *best = own;
+            }
+        }
+        let shown = |n: usize, it: &Goal| quest(it).is_none_or(|it| first[&it].0 == n);
+        let all = all.into_iter().enumerate();
+        all.filter(|(n, it)| shown(*n, it))
+            .map(|(_, it)| it)
+            .collect()
+    }
+
     /// Whoever has something to say to him now, where that one lives. Nobody
     /// is shown before he can know of it: somebody has told him, or he sees him.
     fn talks_wait(&self, eye: Option<Vec2>) -> impl Iterator<Item = Goal> + '_ {
-        let open = self.who_is_due().filter(|it| !self.is_dead(&it.with));
+        let open = self.who_is_due();
         // On the seat of a cart he has the driver beside him.
         let open = open.filter(|_| !self.sits_on_the_way());
         open.filter_map(move |talk| {
             let who = PEOPLE.get(&talk.with)?;
             let lives = |place: &Place| Rounds::at(*place).number(&who.id).is_some();
-            let place = Place::ALL.into_iter().find(lives);
+            // Whoever is at home in two places waits where the story needs him.
+            let place = talk.place.or_else(|| Place::ALL.into_iter().find(lives));
             let seen = eye.is_some_and(|eye| self.has_before_him(&who.id, eye));
             let place = match place {
                 _ if seen => self.place,
@@ -216,6 +309,8 @@ impl Parish {
                 name: name.unwrap_or_else(|| who.known().into()),
                 place,
                 aim: Aim::Who(who.id.clone()),
+                id: Some(talk.id.clone()),
+                stage: Stage::of(&talk.id),
             })
         })
     }
@@ -250,6 +345,8 @@ impl Parish {
                 name: it.name.clone(),
                 place: it.place,
                 aim: it.aim()?,
+                id: Some(it.id.clone()),
+                stage: Stage::of(&it.id),
             })
         })
     }
@@ -263,6 +360,8 @@ impl Parish {
             name: calling.name.clone(),
             place: Place::Wharram,
             aim: Aim::Who(calling.master.clone()),
+            id: None,
+            stage: Some(Stage::job(calling)),
         })
     }
 
@@ -284,6 +383,8 @@ impl Parish {
                     name: format!("Pay {}", written(sum)),
                     place: Place::Wharram,
                     aim,
+                    id: None,
+                    stage: None,
                 });
             }
         }
@@ -300,13 +401,32 @@ impl Parish {
             name: "Home".into(),
             place,
             aim: Aim::At(bed),
+            id: None,
+            stage: None,
         })
     }
 
-    /// All of it for a map, each thing in its own place.
-    pub fn all_there(&self) -> Vec<(Kind, Place, Vec2)> {
-        let there = |goal: Goal| Some((goal.kind, goal.place, self.lies(&goal)?));
-        self.goals().into_iter().filter_map(there).collect()
+    /// What stands on the seal for it, with the letters that the open quests
+    /// have now (`letters`).
+    pub fn seal(&self, goal: &Goal, letters: &BTreeMap<String, char>) -> Seal {
+        let Some(stage) = &goal.stage else {
+            return Seal::of(goal.kind);
+        };
+        let letter = stage.letter.or_else(|| letters.get(&stage.id).copied());
+        Seal {
+            kind: goal.kind,
+            letter: letter.unwrap_or(goal.kind.letter()),
+            number: (stage.all > 1).then_some(stage.number),
+            focus: self.story.focus.as_ref() == Some(&stage.id),
+        }
+    }
+
+    /// All of it for a map, each thing in its own place, with its seal.
+    pub fn all_there(&self) -> Vec<(Seal, Place, Vec2)> {
+        let letters = self.letters();
+        let there = |goal: Goal| Some((self.seal(&goal, &letters), goal.place, self.lies(&goal)?));
+        let all = self.led_to(self.goals());
+        all.into_iter().filter_map(there).collect()
     }
 
     /// The point in its own place, if anybody can tell.
@@ -316,8 +436,16 @@ impl Parish {
             Aim::Who(who) if self.is_dead(who) => return None,
             Aim::Who(who) => who,
         };
-        let seen = self.folk.get(who).filter(|_| goal.place == self.place);
-        seen.map(|it| Vec2::from(it.at)).or_else(|| {
+        let here = goal.place == self.place;
+        let seen = self.folk.get(who).filter(|_| here);
+        // Nobody has set him down yet, as after a night, but the story has a
+        // spot for him.
+        let stands = || {
+            let mut all = self.who_stands().into_iter().filter(|_| here);
+            all.find(|(own, ..)| own == who).map(|(_, [at, _], _)| at)
+        };
+        let seen = seen.map(|it| Vec2::from(it.at)).or_else(stands);
+        seen.or_else(|| {
             let rounds = Rounds::at(goal.place);
             let days = rounds.days(self.now);
             let number = rounds.number(who)?;
@@ -337,7 +465,7 @@ impl Parish {
     /// The same with how far it is, for somebody who stands at this point.
     pub fn signs(&self, from: Vec2) -> Vec<(Goal, Vec2)> {
         let mut all = vec![];
-        for mut goal in self.goals_seen_from(Some(from)) {
+        for mut goal in self.led_to(self.goals_seen_from(Some(from))) {
             let Some((at, here)) = self.leads_to(&goal) else {
                 continue;
             };
@@ -347,6 +475,9 @@ impl Parish {
             }
             // Nobody reads single metres from afar.
             let step = if far < 50. { 5. } else { 10. };
+            if let Some(stage) = &goal.stage {
+                goal.name = stage.line();
+            }
             goal.name = if here {
                 format!("{}   {} m", goal.name, (far / step).round() * step)
             } else {

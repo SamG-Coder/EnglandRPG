@@ -81,9 +81,16 @@ fn every_thing_in_the_pack_can_be_reached_with_the_mouse_and_with_keys() {
         let first = pack(count, view);
         assert!(view.first == 0 && view.step(first.scene.stock.unwrap(), at, false).is_none());
         let from = if count > 0 { at } else { Back };
+        // Above the quests that are open stand those that are done.
+        let shelf = if view.shelf == Shelf::Quests {
+            Shelf::Done
+        } else {
+            view.shelf
+        };
+        let above = PackView { shelf, ..view };
         assert_eq!(
             first.travel(Some(from), [0, -1]),
-            Some(Open(Page::Pack(view)))
+            Some(Open(Page::Pack(above)))
         );
     }
 }
@@ -112,6 +119,7 @@ fn the_shelves_follow_each_other_in_a_circle() {
         Shelf::Arms,
         Shelf::Rest,
         Shelf::Today,
+        Shelf::Quests,
         Shelf::Service,
         Shelf::Debts,
         Shelf::Skills,

@@ -1,0 +1,32 @@
+{
+ "id": "tallies-ellen",
+ "arc": "chosen",
+ "basis": "C",
+ "kind": "story",
+ "known": {"why": "Everybody knows that Richard had the tallies, and that his daughter keeps the house now."},
+ "with": "ellen",
+ "if": ["dead.richard=yes", "tallies!=taken"],
+ "days": ["1368-10-03", "1368-10-09"],
+ "parts": {
+  "start": [
+   {"who": "ellen", "say": "They're all here. He kept them in order, from the north end down, so don't mix them up.", "shot": "hands"},
+   {"who": "ellen", "say": "Master Gilbert says that they go to you now. Nobody else wanted them."},
+   {"ask": [{"say": "I'm sorry about your father.", "then": "sorry"}, {"say": "What do I do with them?", "then": "sticks"}, {"say": "(Take the bundle.)", "gives": {"tally-bundle": 1}, "sets": {"tallies": "taken"}, "then": "take"}]}
+  ],
+  "sorry": [
+   {"wait": 1.3, "who": "ellen", "shot": "close", "looks": "down"},
+   {"who": "ellen", "say": "He went round with these for nine years, and he never once came back short."},
+   {"go": "last"}
+  ],
+  "sticks": [
+   {"who": "ellen", "say": "There's one for every house. A long notch is a shilling, a short one's a penny, and you cut it across when they pay you."},
+   {"go": "last"}
+  ],
+  "last": [
+   {"ask": [{"say": "(Take the bundle.)", "gives": {"tally-bundle": 1}, "sets": {"tallies": "taken"}, "then": "take"}]}
+  ],
+  "take": [
+   {"who": "ellen", "say": "Hang them up somewhere dry. He always did."}
+  ]
+ }
+}

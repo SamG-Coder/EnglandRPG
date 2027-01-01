@@ -3,7 +3,10 @@
 //! what it is (`parish::goals`). The ring is painted once for each size of the
 //! picture and only turns afterwards, see `compassAt` in legend.glsl.
 use super::{length, *};
-use crate::parish::goals::Kind;
+use crate::{
+    menu::book::{Hand, Letter, advance, written},
+    parish::goals::{Kind, Seal},
+};
 
 /// Signs that find room at once, as in frame.glsl.
 pub const SIGNS: usize = 8;
@@ -13,24 +16,30 @@ const FIRST: usize = WIDTH * HEIGHT;
 const TALL: f32 = 1440.;
 const DEGREE: f32 = 6.2;
 const RING: f32 = 42.;
-const CELL: f32 = 36.;
+const CELL: f32 = 46.;
 const TOP: f32 = 24.;
 /// He sees so many degrees to each side of the middle.
 const SEEN: f32 = 62.;
 /// A sign so near the middle, in degrees, says its name.
 const NAMED: f32 = 4.5;
-/// How strong the sign of something is that lies farther round.
+/// How strong the sign of something is that lies farther round, and that of
+/// anything else while he follows one of them.
 const ASIDE: f32 = 0.6;
+const BEFORE: f32 = 0.5;
 const NAME: [usize; 2] = [900, 44];
 
 const PALE: [f32; 3] = [1., 0.957, 0.864];
 const GOLD: [f32; 3] = [0.895, 0.745, 0.464];
 const DARK_INK: [f32; 3] = [0.075, 0.058, 0.040];
+/// Skin, the pen and the red of the maps.
+const SKIN: [f32; 3] = [0.935, 0.895, 0.800];
+const PEN: [f32; 3] = [0.215, 0.125, 0.075];
+const RUBRIC: [f32; 3] = [0.730, 0.130, 0.085];
 
 /// Something that waits for him somewhere.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sign {
-    pub kind: Kind,
+    pub seal: Seal,
     /// Degrees from north, to the right.
     pub bearing: f32,
     pub name: String,
@@ -66,6 +75,8 @@ pub struct Words {
 pub(super) struct Painted {
     size: [u32; 2],
     name: String,
+    /// The seals, each in a place of its own.
+    seals: [Option<Seal>; SIGNS],
     words: Words,
 }
 
@@ -98,6 +109,17 @@ impl Sheet {
             let share = share.min(1.);
             let [r, g, b] = ink.map(|c| c * share);
             *cell = Vec4::new(r, g, b, share) + *cell * (1. - share);
+        }
+    }
+
+    /// A letter of the book in this colour, from its corner on.
+    fn stroke(&mut self, it: &Letter, [left, top]: [i32; 2], ink: [f32; 3], share: f32) {
+        for (i, thick) in it.ink.iter().enumerate() {
+            let [x, y] = [i % it.size[0], i / it.size[0]].map(|v| v as i32);
+            let covers = (1. - (-3.2 * thick).exp()).min(1.) * share;
+            if (0..self.w as i32).contains(&(left + x)) {
+                self.paint(left + x, top + y, ink, covers);
+            }
         }
     }
 
@@ -200,63 +222,139 @@ fn ring(font: &Font, unit: f32) -> Sheet {
     sheet
 }
 
-/// A round sign with its letter, as a seal of wax has one.
-pub(crate) fn seal(font: &Font, unit: f32, kind: Kind) -> Sheet {
+/// A round sign as somebody would paint it on the map: a wash of colour that says
+/// what it is, a ring of the pen that is not quite round, and the letter of the
+/// quest with the number of its stage in the hand of the book. A red ring is round
+/// the one that he follows. Over the land something dark lies behind it.
+pub(crate) fn seal(unit: f32, it: Seal, shade: bool) -> Sheet {
     let side = (CELL * unit) as usize;
     let mut sheet = Sheet::new(side, side);
     let middle = 0.5 * side as f32;
-    let radius = 13.5 * unit;
-    let wax = kind.colour();
+    let radius = 16.4 * unit;
+    let wash = it.kind.colour();
+    // Each is drawn a little differently, and always in the same way.
+    let seed = u32::from(it.letter) as f32 * 1.7 + it.kind as u8 as f32 * 2.3;
+    let wave = |a: f32, more: f32| {
+        let a = a + more;
+        0.020 * (2. * a + seed).sin()
+            + 0.016 * (3. * a - 1.3 * seed).sin()
+            + 0.008 * (7. * a + 2.1 * seed).sin()
+    };
+    let grain = |x: f32, y: f32| {
+        let p = Vec2::new(x, y) / unit;
+        let soft = (0.31 * p.x + 0.9 * (0.23 * p.y + seed).sin()).sin()
+            * (0.27 * p.y + 1.1 * (0.19 * p.x - seed).sin()).cos();
+        let n = (p.x.floor() * 12.9898 + p.y.floor() * 78.233 + seed).sin() * 43758.547;
+        0.6 * soft + 0.4 * (2. * n.fract().abs() - 1.)
+    };
     for y in 0..side {
         for x in 0..side {
-            let d = Vec2::new(x as f32 + 0.5 - middle, y as f32 + 0.5 - middle);
-            let r = d.length();
-            let shade = 1. - ((r - radius) / (3.6 * unit)).clamp(0., 1.);
-            sheet.paint(x as i32, y as i32, DARK_INK, 0.62 * shade * shade);
-            // Light from above on a rim that stands up.
-            let up = -d.y / radius.max(1.);
-            let rim = inside((r - radius + 1.3 * unit).abs() - 0.9 * unit);
-            let light = 1. + 0.10 * up + rim * (0.10 + 0.22 * up);
-            let ink = wax.map(|c| (c * light).clamp(0., 1.));
-            sheet.paint(x as i32, y as i32, ink, inside(r - radius));
+            let at = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
+            let d = at - middle;
+            let (r, a) = (d.length(), d.y.atan2(d.x));
+            let edge = radius * (1. + wave(a, 0.));
+            let out = if it.focus { edge + 4.6 * unit } else { edge };
+            let (x, y) = (x as i32, y as i32);
+            if shade {
+                let soft = 1. - ((r - out) / (4. * unit)).clamp(0., 1.);
+                sheet.paint(x, y, DARK_INK, 0.62 * soft * soft);
+            }
+            let skin = SKIN.map(|c| c * (1. + 0.03 * grain(at.x, at.y)));
+            sheet.paint(x, y, skin, inside(r - out));
+            // The brush has not met the line everywhere, and paint is darker where
+            // it has dried last.
+            let d = d - Vec2::new(-0.045, 0.035) * radius;
+            let full = radius * (0.965 + wave(d.y.atan2(d.x), 0.5));
+            let dried = ((d.length() / full - 0.72) / 0.28).clamp(0., 1.);
+            let tone = 1. + 0.07 * grain(at.x, at.y) - 0.16 * dried * dried;
+            let paint = wash.map(|c| (c * tone).clamp(0., 1.));
+            sheet.paint(x, y, paint, 0.94 * inside(d.length() - full));
+            let thick = (0.95 + 0.32 * (a + seed).sin()) * unit;
+            sheet.paint(x, y, PEN, 0.92 * inside((r - edge).abs() - thick));
+            if it.focus {
+                let ring = edge + (3.4 + 0.3 * (3. * a + seed).sin()) * unit;
+                sheet.paint(x, y, RUBRIC, 0.95 * inside((r - ring).abs() - 0.95 * unit));
+            }
         }
     }
-    let size = 19. * unit;
-    let mut letter = [0; 4];
-    let row = kind.letter().encode_utf8(&mut letter);
-    // Its feet, so that the height of a capital lies in the middle.
-    let (metrics, _) = font.rasterize(kind.letter(), size);
-    let feet = Vec2::new(middle, middle + 0.5 * metrics.height as f32);
-    let ink = if kind.is_pale() { DARK_INK } else { PALE };
-    if kind.is_pale() {
-        // Dark letters need no shade.
-        let left = (middle - 0.5 * metrics.advance_width).round() as i32 + metrics.xmin;
-        let top = feet.y.round() as i32 - metrics.height as i32;
-        let (_, mask) = font.rasterize(kind.letter(), size);
-        for (i, byte) in mask.into_iter().enumerate() {
-            let to = [i % metrics.width, i / metrics.width].map(|v| v as i32);
-            sheet.paint(left + to[0], top + to[1], ink, f32::from(byte) / 255.);
+    let number = it.number.and_then(|it| char::from_digit(it.into(), 10));
+    let high = if number.is_some() { 13.8 } else { 16.5 } * unit;
+    let row = [(Some(it.letter), high), (number, 0.82 * high)];
+    let row = row
+        .into_iter()
+        .filter_map(|(sign, high)| written(Hand::Book, sign?, 0, high));
+    let row: Vec<_> = row.collect();
+    let gap = 0.5 * unit;
+    let wide = row.iter().map(|it| it.size[0] as f32).sum::<f32>() + gap * (row.len() as f32 - 1.);
+    let Some(first) = row.first() else {
+        return sheet;
+    };
+    // The letter stands in the middle, and the number on the same line.
+    let line = (middle + first.up as f32 - 0.5 * first.size[1] as f32).round() as i32;
+    let mut left = middle - 0.5 * wide;
+    for it_ in &row {
+        let corner = [left.round() as i32, line - it_.up];
+        if it.kind.is_pale() {
+            sheet.stroke(it_, corner, PEN, 1.);
+        } else {
+            let soft = unit.max(1.).round() as i32;
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (1, 1)] {
+                let at = [corner[0] + dx * soft, corner[1] + dy * soft];
+                sheet.stroke(it_, at, PEN, 0.62);
+            }
+            sheet.stroke(it_, corner, SKIN, 1.);
         }
-    } else {
-        sheet.letters(font, row, size, feet, ink);
+        left += it_.size[0] as f32 + gap;
     }
     sheet
+}
+
+/// The same without a letter, to say what its colour means.
+pub(crate) fn colour(unit: f32, kind: Kind) -> Sheet {
+    let bare = Seal {
+        letter: ' ',
+        ..Seal::of(kind)
+    };
+    seal(unit, bare, false)
+}
+
+/// Words in the hand of the book for a dark ground, and how far their feet are
+/// below the upper edge.
+pub(crate) fn words(text: &str, high: f32) -> (Sheet, i32) {
+    let feet = (1.6 * high) as i32;
+    let long: f32 = (text.chars())
+        .map(|sign| advance(Hand::Book, sign, 0, high))
+        .sum();
+    let mut sheet = Sheet::new(long as usize + 8, (2.4 * high) as usize);
+    let mut at = 2.;
+    for sign in text.chars() {
+        if let Some(it) = written(Hand::Book, sign, 0, high) {
+            let corner = [at as i32 + it.left, feet - it.up];
+            sheet.stroke(&it, corner, SKIN, 1.);
+        }
+        at += advance(Hand::Book, sign, 0, high);
+    }
+    (sheet, feet)
 }
 
 /// Where each sign stands, in pixels to the right of the middle, so that none
 /// covers another one, and how strong it is.
 fn stands(compass: &Compass, degree: f32, cell: f32) -> Vec<[f32; 2]> {
     let most = SEEN * degree - 0.5 * cell;
+    let follows = compass.signs.iter().any(|it| it.seal.focus);
     let mut all: Vec<_> = compass
         .signs
         .iter()
         .take(SIGNS)
         .map(|it| {
             let x = turn(compass.heading, it.bearing) * degree;
-            [
-                x.clamp(-most, most),
-                if x.abs() > most { ASIDE } else { 1. },
-            ]
+            let strong = match it.seal.focus {
+                true => 1.,
+                false if follows => BEFORE,
+                false => 1.,
+            };
+            let aside = if x.abs() > most { ASIDE } else { 1. };
+            [x.clamp(-most, most), strong * aside]
         })
         .collect();
     let mut order: Vec<_> = (0..all.len()).collect();
@@ -307,27 +405,34 @@ impl Painted {
         let ringed = [(360. * degree).round() as usize, (RING * unit) as usize];
         let side = (CELL * unit) as usize;
         let seals = FIRST + ringed[0] * ringed[1];
-        let named = seals + Kind::ALL.len() * side * side;
+        let named = seals + SIGNS * side * side;
         if self.size != size {
-            let mut all: Vec<_> = ring(font, unit).packed().collect();
-            for kind in Kind::ALL {
-                all.extend(seal(font, unit, kind).packed());
-            }
-            write(FIRST, &all)?;
+            write(FIRST, &ring(font, unit).packed().collect::<Vec<_>>())?;
             (self.size, self.name) = (size, String::new());
+            self.seals = [None; SIGNS];
+        }
+        for (n, it) in compass.signs.iter().take(SIGNS).enumerate() {
+            let own = Some(it.seal);
+            if self.seals[n] != own {
+                let sheet = seal(unit, it.seal, true);
+                write(seals + n * side * side, &sheet.packed().collect::<Vec<_>>())?;
+                self.seals[n] = own;
+            }
         }
         let top = (TOP * unit) as u32;
         let stands = stands(compass, degree, side as f32);
         let mut signs = [Vec4::ZERO; SIGNS];
-        for (i, ([x, strong], it)) in stands.iter().zip(&compass.signs).enumerate() {
-            signs[i] = Vec4::new(*x, it.kind as u8 as f32, 0., *strong);
+        for (i, [x, strong]) in stands.iter().enumerate() {
+            signs[i] = Vec4::new(*x, i as f32, 0., *strong);
         }
-        // The one that he looks at says what it is.
+        // The one that he looks at says what it is, and the one that he follows
+        // does so wherever he looks.
         let near = compass.signs.iter().take(SIGNS).min_by(|a, b| {
             let far = |it: &Sign| turn(compass.heading, it.bearing).abs();
             far(a).total_cmp(&far(b))
         });
         let near = near.filter(|it| turn(compass.heading, it.bearing).abs() < NAMED);
+        let near = near.or_else(|| compass.signs.iter().take(SIGNS).find(|it| it.seal.focus));
         let [w, h] = NAME.map(|it| (it as f32 * unit) as usize);
         let mut name = UVec4::ZERO;
         if let Some(it) = near {
@@ -365,7 +470,7 @@ mod tests {
 
     fn sign(kind: Kind, bearing: f32) -> Sign {
         Sign {
-            kind,
+            seal: Seal::of(kind),
             bearing,
             name: format!("{kind:?}"),
         }
@@ -391,6 +496,18 @@ mod tests {
     }
 
     #[test]
+    fn the_one_that_he_follows_is_stronger_than_the_others() {
+        let mut compass = Compass {
+            heading: 0.,
+            signs: vec![sign(Kind::Story, 40.), sign(Kind::Favour, 1.)],
+            share: 1.,
+        };
+        compass.signs[0].seal.focus = true;
+        let at = stands(&compass, 6., 46.);
+        assert!(at[0][1] == 1. && at[1][1] == BEFORE);
+    }
+
+    #[test]
     fn signs_in_one_direction_stand_side_by_side() {
         let compass = Compass {
             heading: 0.,
@@ -411,7 +528,7 @@ mod tests {
             let mut writes = 0;
             let compass = Compass {
                 heading: 90.,
-                signs: vec![sign(Kind::Story, 91.)],
+                signs: vec![sign(Kind::Story, 91.); SIGNS],
                 share: 1.,
             };
             for _ in 0..2 {
@@ -429,7 +546,20 @@ mod tests {
             }
             assert!(most as u64 * 4 <= BYTES, "{size:?} needs {most} words");
             // Nothing is painted twice.
-            assert_eq!(writes, 2);
+            assert_eq!(writes, 2 + SIGNS);
+            // The next stage is another seal and nothing else.
+            let mut next = compass.clone();
+            next.signs[0].seal.number = Some(3);
+            let mut fresh = vec![];
+            let keeps = |from, all: &[[u8; 4]]| {
+                fresh.push((from, all.to_vec()));
+                Ok(())
+            };
+            painted.show(Some(&next), size, keeps).unwrap();
+            assert_eq!(fresh.len(), 1);
+            let unit = (size[1] as f32 / TALL).min(2.);
+            let letter = seal(unit, Seal::of(Kind::Story), true);
+            assert_ne!(fresh[0].1, letter.packed().collect::<Vec<_>>());
             assert!(painted.words().ring.y > 0 && painted.words().name.y > 0);
             painted.show(None, size, |_, _| unreachable!()).unwrap();
             assert_eq!(painted.words(), Words::default());

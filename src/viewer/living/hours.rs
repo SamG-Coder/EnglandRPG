@@ -172,7 +172,10 @@ impl System for Hours {
 
     fn take(&mut self, _id: usize, now: &mut Now) -> Result<()> {
         if let Some((mark, _)) = self.waits.take() {
-            now.let_pass(mark.ahead(now.parish.now, now.parish.place), false);
+            let seconds = mark.ahead(now.parish.now, now.parish.place);
+            if !now.is_needed(seconds) {
+                now.let_pass(seconds, false);
+            }
         }
         Ok(())
     }

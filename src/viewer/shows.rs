@@ -28,6 +28,7 @@ impl Live {
                 audio.hour = living.parish.now.hour() as f32;
                 let fights = (self.bout.as_ref()).is_some_and(|bout| bout.duel.on_guard());
                 audio.mood = living.mood(fights);
+                audio.rest = living.rest();
                 audio.flame = living.heard(control);
                 audio.speaker = living.says();
                 let (swish, blow) = living.strikes(control);
@@ -130,7 +131,7 @@ impl Live {
                 }
             }
             let duel = self.bout.as_ref().map(|bout| &bout.duel);
-            let drowned = living.is_some_and(living::Living::has_drowned);
+            let drowned = living.is_some_and(living::Living::ends_here);
             let fallen = drowned || duel.is_some_and(|duel| duel.down());
             if let Some(living) = living.filter(|_| fallen) {
                 // Most of the time he gets up by himself.

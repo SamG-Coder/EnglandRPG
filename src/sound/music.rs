@@ -1,6 +1,6 @@
 //! Music of the time, played by few hands. A piece begins when it suits what he
-//! does, is heard to its end, and then it is quiet for minutes. Only a fight
-//! takes over at once. The pieces are read beside the game, one at a time.
+//! does, is heard to its end, and then it is quiet for minutes, or for less
+//! where the story wants it. Only a fight takes over at once. The pieces are read beside the game, one at a time.
 use super::mix::{SCALE, smoothing};
 use anyhow::{Context, Result, ensure};
 use glam::Vec2;
@@ -46,7 +46,7 @@ static PIECES: [Piece; 6] = [
 
 /// Seconds of quiet between two pieces, and before the first one.
 const RESTS: [f32; 2] = [170., 390.];
-const FIRST: f32 = 25.;
+const FIRST: f32 = 3.;
 /// Seconds that a fight is over before its music goes.
 const AFTER: f32 = 5.;
 /// Seconds in which music comes and goes, and in a fight.
@@ -102,8 +102,9 @@ impl Default for Score {
 }
 
 impl Score {
-    /// Another place or hour. What plays goes on to its end.
-    pub fn update(&mut self, mood: Mood, dt: f32) -> Option<Order> {
+    /// Another place or hour. What plays goes on to its end. It is never quiet
+    /// for longer than so many seconds.
+    pub fn update(&mut self, mood: Mood, most: f32, dt: f32) -> Option<Order> {
         let fights = mood == Mood::Fight;
         self.calm = if fights { 0. } else { self.calm + dt };
         self.mood = mood;
@@ -124,7 +125,7 @@ impl Score {
         if fights && !battle && self.reads.as_ref().is_none_or(|it| !self.is_battle(it.0)) {
             self.asks(Mood::Fight);
         } else if self.plays.is_none() && self.reads.is_none() {
-            self.wait -= dt;
+            self.wait = self.wait.min(most) - dt;
             if self.wait <= 0. {
                 self.asks(mood);
             }
@@ -311,9 +312,12 @@ pub(super) fn slews(rate: u32) -> f32 {
 mod tests {
     use super::*;
 
+    /// Nothing but its own rests.
+    const LONG: f32 = f32::INFINITY;
+
     fn waits(score: &mut Score, mood: Mood) -> Option<Order> {
         for _ in 0..4000 {
-            if let Some(order) = score.update(mood, 0.) {
+            if let Some(order) = score.update(mood, LONG, 0.) {
                 return Some(order);
             }
             thread::sleep(std::time::Duration::from_millis(5));
@@ -339,7 +343,7 @@ mod tests {
     fn it_is_quiet_between_pieces_and_a_fight_takes_over_at_once() {
         let mut score = Score::default();
         assert!(
-            score.update(Mood::Town, 1.).is_none(),
+            score.update(Mood::Town, LONG, 1.).is_none(),
             "not in the first moment"
         );
         score.hurry();
@@ -348,15 +352,33 @@ mod tests {
             Some(Order::Play(.., false))
         ));
         // It goes on to its end wherever he goes.
-        assert!(score.update(Mood::Road, 30.).is_none() && score.plays.is_some());
+        assert!(score.update(Mood::Road, LONG, 30.).is_none() && score.plays.is_some());
         assert!(matches!(
             waits(&mut score, Mood::Fight),
             Some(Order::Play(.., true))
         ));
-        assert!(score.update(Mood::Road, 2.).is_none(), "it may go on yet");
-        assert!(matches!(score.update(Mood::Road, 4.), Some(Order::Fade(_))));
+        assert!(
+            score.update(Mood::Road, LONG, 2.).is_none(),
+            "it may go on yet"
+        );
+        assert!(matches!(
+            score.update(Mood::Road, LONG, 4.),
+            Some(Order::Fade(_))
+        ));
         assert!(score.wait > 60. && score.plays.is_none());
-        assert!(score.update(Mood::Quiet, 500.).is_none() && score.reads.is_none());
+        assert!(score.update(Mood::Quiet, LONG, 500.).is_none() && score.reads.is_none());
+    }
+
+    #[test]
+    fn while_people_speak_the_next_piece_comes_soon() {
+        let mut score = Score::default();
+        score.wait = RESTS[1];
+        score.update(Mood::Village, LONG, 1.);
+        assert!(score.reads.is_none() && score.wait > RESTS[0]);
+        score.update(Mood::Village, 2., 1.);
+        assert!(score.reads.is_none());
+        score.update(Mood::Village, 2., 1.5);
+        assert!(score.reads.is_some());
     }
 
     #[test]
@@ -369,7 +391,7 @@ mod tests {
         assert!(score.plays.is_none() && score.wait == AFTER);
         score.plays = Some((0, 60., true));
         score.is_lost();
-        score.update(Mood::Fight, 0.);
+        score.update(Mood::Fight, LONG, 0.);
         assert!(score.reads.is_some());
     }
 

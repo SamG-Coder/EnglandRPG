@@ -171,6 +171,29 @@ struct Manner {
     nod: f32,
     /// Seconds since he last nodded.
     nodded: f32,
+    /// The side that his body has before him, among more than two.
+    front: Option<Vec2>,
+}
+
+/// As far to one side, in radians, somebody looks without turning round, and so
+/// far he still looks to that side when he has turned.
+const BESIDE: f32 = 0.70;
+const ASLANT: f32 = 0.35;
+
+/// Which way his body goes, who has had `front` before him until now: to the
+/// middle between all of them as long as he can look from there at the one he
+/// minds, or else on to that one, so that his neck does not have to do it alone.
+fn front(front: Option<Vec2>, middle: Vec2, whom: Vec2) -> Vec2 {
+    if middle.angle_to(whom).abs() < BESIDE {
+        return middle;
+    }
+    let before = front.unwrap_or(middle);
+    let aside = before.angle_to(whom);
+    if aside.abs() < BESIDE {
+        before
+    } else {
+        Vec2::from_angle(-ASLANT * aside.signum()).rotate(whom)
+    }
 }
 
 /// What somebody holds out to the others.
@@ -654,6 +677,34 @@ impl Scene {
         }
     }
 
+    /// To whom somebody speaks or listens.
+    fn minds(&self, k: usize) -> usize {
+        match &self.doing {
+            Doing::Says(says) if says.who == k => says.to,
+            Doing::Says(says) => says.who,
+            _ if self.last == k => usize::from(k == 0),
+            _ => self.last,
+        }
+    }
+
+    /// The side that each of them has before him.
+    fn fronts(&mut self, frames: &[Frame], middle: Vec2) -> Vec<Vec2> {
+        let at = |k: usize| match k {
+            0 => self.stands,
+            _ => frames[self.cast[k].1].root.truncate(),
+        };
+        let fronts: Vec<_> = (0..self.cast.len())
+            .map(|k| {
+                let to = |p: Vec2| (p - at(k)).normalize_or(self.faces_to);
+                front(self.manners[k].front, to(middle), to(at(self.minds(k))))
+            })
+            .collect();
+        for (it, front) in self.manners.iter_mut().zip(&fronts) {
+            it.front = Some(*front);
+        }
+        fronts
+    }
+
     /// What everybody does with head, mouth and hands.
     fn moves(&mut self, walks: &[Arc<Walk>], frames: &mut [Frame], now: &Now) {
         let (_, faces) = self.faces(walks, frames);
@@ -668,28 +719,34 @@ impl Scene {
         // Whoever goes with a load or a torch keeps his hands to himself.
         let free = [now.at_peace() && now.parish.man.shoulder.is_none(), true];
         for (k, (_, body)) in self.cast.iter().enumerate() {
+            let whom = self.minds(k);
             let it = &mut self.manners[k];
             let speaks = says.filter(|says| says.who == k && says.at > 0.);
-            let whom = match says {
-                Some(says) if says.who == k => says.to,
-                Some(says) => says.who,
-                None if self.last == k => usize::from(k == 0),
-                None => self.last,
-            };
             let mut looks = faces[whom].eyes;
             let own = faces[k].eyes;
             let way = (looks - own).normalize_or(Vec3::Y);
             let aside = way.cross(Vec3::Z).normalize_or(Vec3::X);
             // Nobody looks into the eyes of the other one all the time. When
-            // he thinks of what to say he looks past him.
-            let mark = 0.37 * k as f32 + 0.11 * (self.count as f32);
-            let beat = ((self.clock + 3.1 * k as f32) / 4.7 + mark).fract();
-            if speaks.is_some_and(|it| it.line.seconds > 2.4 && it.at < 0.9) || beat > 0.86 {
-                let side = if k % 2 == 0 { 0.34 } else { -0.34 };
-                looks += aside * side - Vec3::Z * 0.10;
+            // he thinks of a long answer he looks down for a moment, and now
+            // and then a little past him, each time to another side.
+            let beats = (self.clock + 3.1 * k as f32) / 7.3 + 0.37 * k as f32;
+            let to = |n: u32| {
+                if (n + k as u32).is_multiple_of(2) {
+                    1.
+                } else {
+                    -1.
+                }
+            };
+            if speaks.is_some_and(|it| it.line.seconds > 3.6 && it.at < 0.6) {
+                looks += aside * 0.05 * to(self.count as u32) - Vec3::Z * 0.20;
+            } else if beats.fract() > 0.93 {
+                looks += aside * 0.09 * to(beats as u32) - Vec3::Z * 0.07;
             }
             match averts {
-                Some((of, Looks::Away)) if of == k => looks = own + way * 8. + aside * 5.,
+                Some((of, Looks::Away)) if of == k => {
+                    let side = 3. * to(self.count as u32);
+                    looks = own + way * 8. + aside * side - Vec3::Z * 0.6;
+                }
                 Some((of, Looks::Down)) if of == k => looks = own + way * 0.7 - Vec3::Z * 0.8,
                 _ => {}
             }
@@ -1241,13 +1298,21 @@ impl System for Speech {
             return Ok(());
         };
         let him = now.view.eye.truncate();
-        // Two people turn to each other, and three to the middle between them.
-        let turns = scene.middle(frames).unwrap_or(him);
-        for (who, _) in scene.cast.iter().skip(1) {
-            now.parish.call(who, turns, MINDS);
-        }
-        if turns != him && !scene.rides {
-            scene.faces_to = (turns - scene.stands).normalize_or(scene.faces_to);
+        // Two people turn to each other, and three to the middle between them or
+        // to whoever speaks with them beside them.
+        if let Some(middle) = scene.middle(frames) {
+            let fronts = scene.fronts(frames, middle);
+            for ((who, k), front) in scene.cast.iter().zip(&fronts).skip(1) {
+                let at = frames[*k].root.truncate();
+                now.parish.call(who, at + 2. * *front, MINDS);
+            }
+            if !scene.rides {
+                scene.faces_to = fronts[0];
+            }
+        } else {
+            for (who, _) in scene.cast.iter().skip(1) {
+                now.parish.call(who, him, MINDS);
+            }
         }
         scene.steps_back(frames, now.floor);
         if scene.steps_up(him, now.dt) {

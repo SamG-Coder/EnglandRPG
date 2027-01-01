@@ -6,6 +6,7 @@ use super::{
     Basis, MORNING, Moment, Parish, Place, Purse, Thing,
     goals::{Aim, Goal, Kind},
     money::PENNY,
+    quests::Stage,
     story::{Day, meets},
 };
 use glam::Vec2;
@@ -55,6 +56,9 @@ pub struct Scene {
     over: Vec<String>,
     #[serde(default)]
     missed: Option<Missed>,
+    /// Days that do not go by without him.
+    #[serde(default)]
+    holds: Vec<Hold>,
     #[serde(default)]
     stands: Vec<Stands>,
     /// What is open to him that is shut otherwise.
@@ -78,6 +82,25 @@ struct There {
     who: Option<String>,
     #[serde(default)]
     at: Option<[f32; 2]>,
+}
+
+/// A day on which the story cannot go on without him, in the place of its
+/// scene. Until he has done something the clock stops there, and he can neither
+/// wait nor sleep any longer than that.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hold {
+    day: Day,
+    /// The hour at which the day begins for him, and the one at which the clock
+    /// stops.
+    hours: [f64; 2],
+    until: String,
+}
+
+impl Hold {
+    fn hour(&self, n: usize) -> Moment {
+        self.day.starts().after(3600. * self.hours[n])
+    }
 }
 
 /// What comes of it if the day goes by without him.
@@ -124,7 +147,7 @@ enum Shuts {
 #[derive(Debug, Deserialize)]
 pub struct Does {
     pub id: String,
-    place: Place,
+    pub(super) place: Place,
     at: [f32; 2],
     /// Metres above the ground, and how near he has to be.
     #[serde(default = "waist")]
@@ -270,6 +293,41 @@ impl When {
     }
 }
 
+impl Does {
+    /// The end of its last day.
+    pub(super) fn ends(&self) -> Option<Moment> {
+        self.when.days.as_ref().map(|(_, last)| last.ends())
+    }
+
+    /// What he has to do before it.
+    pub(super) fn comes_after(&self) -> impl Iterator<Item = &String> {
+        self.when.after.iter()
+    }
+
+    /// Something that he has done leads to it.
+    pub(super) fn follows(&self, had: &BTreeMap<String, Moment>) -> bool {
+        let after = &self.when.after;
+        !after.is_empty() && after.iter().all(|it| had.contains_key(it))
+    }
+}
+
+/// What he does himself in the story, by its name there.
+pub(super) fn deed(id: &str) -> Option<&'static Does> {
+    SCENES.iter().flat_map(|it| &it.acts).find(|it| it.id == id)
+}
+
+pub(super) fn is_scene(id: &str) -> bool {
+    SCENES.iter().any(|it| it.id == id)
+}
+
+/// Those to which the compass leads.
+#[cfg(test)]
+pub(super) fn deeds_with_a_name() -> impl Iterator<Item = (&'static str, &'static str)> {
+    let all = (SCENES.iter()).flat_map(|it| it.acts.iter().map(|act| (it.by.as_str(), act)));
+    let all = all.filter(|(_, it)| it.name.is_some());
+    all.map(|(by, it)| (by, it.id.as_str()))
+}
+
 impl Scene {
     fn strange(&self) -> impl Iterator<Item = &String> {
         let rest = (self.stands.iter().map(|it| &it.rest))
@@ -320,6 +378,38 @@ impl Parish {
     fn scenes(&self) -> impl Iterator<Item = &'static Scene> + Clone + use<> {
         let who = self.story.who.clone();
         SCENES.iter().filter(move |it| it.by == who)
+    }
+
+    /// The days that wait for him in this place.
+    fn held(&self) -> impl Iterator<Item = (&'static Scene, &'static Hold)> + '_ {
+        let here = |it: &&Scene| it.there.as_ref().is_some_and(|it| it.place == self.place);
+        let all = self.scenes().filter(here);
+        let all = all.flat_map(|it| it.holds.iter().map(move |hold| (it, hold)));
+        all.filter(|(_, hold)| !self.story.had.contains_key(&hold.until))
+    }
+
+    /// How many seconds can still go by until the story needs him. Without an
+    /// end there are as many as he likes.
+    pub fn can_pass(&self) -> f64 {
+        let today = self.held().filter(|(_, it)| it.day.starts() <= self.now);
+        let left = today.map(|(_, it)| it.hour(1).since(self.now).max(0.));
+        left.fold(f64::INFINITY, f64::min)
+    }
+
+    /// Such a day has gone by all the same, in a game from before there were
+    /// any. It begins again, and he has missed nothing.
+    pub(super) fn begins_the_day_again(&mut self) {
+        let gone = self.held().find(|(_, it)| it.day.ends() <= self.now);
+        let Some((scene, day)) = gone else {
+            return;
+        };
+        self.now = day.hour(0);
+        self.story.missed.remove(&scene.id);
+        for flag in scene.missed.iter().flat_map(|it| it.sets.keys()) {
+            self.story.flags.remove(flag);
+        }
+        self.folk.clear();
+        self.errands.clear();
     }
 
     /// The next day on which something of the story is, from tomorrow on.
@@ -443,6 +533,12 @@ impl Parish {
         let own = all.clone().filter(named(true));
         let own = own.filter(move |it| it.who.iter().any(|it| it == who));
         let all = own.chain(all.filter(named(false)));
+        // Nobody says that somebody waits for him who is dead.
+        let names = |say: &str| {
+            let dead = super::PEOPLE.values().filter(|it| self.is_dead(&it.id));
+            dead.into_iter().any(|it| say.contains(it.known()))
+        };
+        let all = all.filter(move |it| !names(&it.say));
         all.filter(|it| !self.story.told.contains(&it.id) && it.when.holds(self))
     }
 
@@ -492,6 +588,8 @@ impl Parish {
                 name: it.name.clone(),
                 place: there.place,
                 aim: who.or(there.at.map(|at| Aim::At(at.into())))?,
+                id: Some(it.id.clone()),
+                stage: Stage::of(&it.id),
             })
         });
         let deeds = self.scenes().flat_map(|it| &it.acts);
@@ -501,6 +599,8 @@ impl Parish {
                 name: it.name.clone()?,
                 place: it.place,
                 aim: Aim::At(it.at.into()),
+                id: Some(it.id.clone()),
+                stage: Stage::of(&it.id),
             })
         });
         all.chain(deeds)

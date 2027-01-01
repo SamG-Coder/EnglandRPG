@@ -42,6 +42,7 @@ mod law;
 mod lying;
 pub(super) mod objects;
 mod pack;
+mod quests;
 mod rest;
 pub(super) mod review;
 mod road;
@@ -241,6 +242,15 @@ impl Now<'_> {
         let line = holds_up(self.parish);
         line.into_iter().for_each(|line| self.say(line));
         line.is_some()
+    }
+
+    /// So many seconds cannot go by, for the story needs him before. Says so.
+    fn is_needed(&mut self, seconds: f64) -> bool {
+        let needed = self.parish.can_pass() < seconds;
+        if needed {
+            self.say("Not now. There is something that you have to do first");
+        }
+        needed
     }
 
     /// He fights, or would have to.
@@ -902,6 +912,16 @@ impl Living {
         self.passage.map_or(0., Passage::dark).max(self.ways.dark())
     }
 
+    /// The longest time without music, in seconds. While people speak, and in the
+    /// days with which the story begins, it is never quiet for long.
+    pub fn rest(&self) -> f32 {
+        match self.parish.place {
+            _ if self.systems.speech.is_on() => 2.,
+            Place::Camp => 20.,
+            _ => f32::INFINITY,
+        }
+    }
+
     /// What music would suit where he is and what he does.
     pub fn mood(&self, fights: bool) -> crate::sound::Mood {
         use crate::sound::Mood;
@@ -921,7 +941,9 @@ impl Living {
     pub fn dark(&self) -> f32 {
         let wakes = (self.wakes / LIGHT).min(1.);
         let ends = self.systems.doom.dark().max(self.systems.law.dark());
-        let ends = ends.max(self.systems.swim.dark());
+        let ends = ends
+            .max(self.systems.swim.dark())
+            .max(self.systems.scenes.dark());
         self.quiet().max(wakes).max(ends)
     }
 
@@ -948,7 +970,10 @@ impl Living {
 
     /// Whether this key does something here that it does not do elsewhere.
     pub fn takes(k: K) -> bool {
-        matches!(k, K::KeyI | K::KeyL | K::KeyM | K::KeyN | K::KeyT | K::KeyZ)
+        matches!(
+            k,
+            K::KeyI | K::KeyJ | K::KeyL | K::KeyM | K::KeyN | K::KeyT | K::KeyZ
+        )
     }
 
     pub fn press(&mut self, k: K, around: Around) -> bool {
@@ -994,13 +1019,15 @@ impl Living {
                 .is_some_and(|it| it.duel.on_guard() || it.duel.down());
             if fights {
                 now.say("Not in a fight");
+            } else if !menu::Chart::shows(now.parish.place) {
+                now.say("You have no map of this country. The compass shows the way");
             } else {
                 self.looks = true;
             }
             return Ok(true);
         }
         let sits = self.systems.horses.holds_up();
-        let other = matches!(k, K::KeyI | K::KeyL | K::KeyT | K::KeyZ);
+        let other = matches!(k, K::KeyI | K::KeyJ | K::KeyL | K::KeyT | K::KeyZ);
         if let Some(why) = sits.filter(|_| other) {
             now.say(why);
             return Ok(true);
@@ -1301,11 +1328,18 @@ impl Living {
     /// What waits for him, as the compass shows it to somebody who is here.
     pub fn signs(&self, eye: Vec3) -> Vec<Sign> {
         let here = eye.truncate();
-        let all = self.parish.signs(here).into_iter();
+        let all = self.parish.signs(here);
+        // Only what neighbours ask for has to look for a letter.
+        let looks = |(goal, _): &(parish::goals::Goal, Vec2)| {
+            goal.stage.as_ref().is_some_and(|it| it.letter.is_none())
+        };
+        let letters = (all.iter().any(looks)).then(|| self.parish.letters());
+        let letters = letters.unwrap_or_default();
+        let all = all.into_iter();
         all.map(|(goal, at)| {
             let way = at - here;
             Sign {
-                kind: goal.kind,
+                seal: self.parish.seal(&goal, &letters),
                 bearing: way.x.atan2(way.y).to_degrees().rem_euclid(360.),
                 name: goal.name,
             }
@@ -1410,7 +1444,13 @@ impl Living {
     /// He has lost his head or drowned, or those who were after him have killed
     /// him, and there is no way on from here.
     pub fn is_dead(&self) -> bool {
-        self.systems.doom.is_dead() || self.systems.law.is_slain() || self.has_drowned()
+        self.systems.doom.is_dead() || self.systems.law.is_slain() || self.ends_here()
+    }
+
+    /// He has drowned, or somebody is dead without whom there is no story. He
+    /// need not lie on the ground for that.
+    pub fn ends_here(&self) -> bool {
+        self.has_drowned() || self.systems.scenes.lost().is_some()
     }
 
     /// He goes on where he stood last, and not at the beginning of the place.
@@ -1441,7 +1481,8 @@ impl Living {
         }
         let morning = self.parish.morning.as_ref();
         let day = morning.map_or_else(String::new, |it| it.now.day_name());
-        legend::kept(format!("You are dead     /     R   Go back to {day}"))
+        let why = self.systems.scenes.lost().unwrap_or("You are dead");
+        legend::kept(format!("{why}     /     R   Go back to {day}"))
     }
 
     /// Nothing of it has happened yet. It is the last morning again.
@@ -1466,6 +1507,7 @@ impl Living {
         self.systems.horses.forget();
         self.systems.watching.anew();
         self.systems.swim.forget();
+        self.systems.scenes.forget();
     }
 
     /// Nothing that happens from now on is written to the file.

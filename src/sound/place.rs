@@ -17,6 +17,8 @@ const CLIPS: usize = 12;
 const BEAT: u32 = 256;
 /// Seconds in which the wind changes its mind, slowly and quickly.
 const WIND: [f32; 2] = [6.8, 2.3];
+/// Scenes that share one plan.
+const NORTH: [&str; 7] = ["vale", "wear", "tweed", "tay", "mounth", "ness", "urquhart"];
 /// Nothing is heard from one side alone out of doors.
 const WIDE: f32 = 0.72;
 
@@ -183,10 +185,16 @@ impl Place {
                 [$(($name, include_bytes!(concat!("../../assets/audio/places/", $name, $end)) as &[u8])),+]
             };
         }
-        let plans = table![".json": "york", "way", "village"];
+        let plans = table![".json": "york", "way", "village", "camp", "country"];
         let files = table![".ogg":
             "market", "street", "river", "night", "fields", "wood", "alehouse", "minster-bell",
             "parish-bell", "cock", "dog", "crows", "cart", "alehouse-dance", "minster"];
+        // The land along the road to the north has its wind and its birds.
+        let name = if NORTH.contains(&name) {
+            "country"
+        } else {
+            name
+        };
         let Some((_, plan)) = plans.iter().find(|it| it.0 == name) else {
             return Ok(None);
         };

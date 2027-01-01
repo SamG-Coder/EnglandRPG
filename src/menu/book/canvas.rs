@@ -107,6 +107,25 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// A seal as the compass has it, round this place.
+    pub fn seal(&mut self, sheet: &crate::legend::compass::Sheet, middle: [f32; 2]) {
+        let [w, h] = self.ready.size;
+        let half = [sheet.w, sheet.h].map(|v| 0.5 * v as f32);
+        let left = (middle[0] * self.unit - half[0]).round() as i32;
+        let top = (middle[1] * self.unit - half[1]).round() as i32;
+        for (i, cell) in sheet.cells.iter().enumerate() {
+            let x = left + (i % sheet.w) as i32;
+            let y = top + (i / sheet.w) as i32;
+            if x < 0 || y < 0 || x as usize >= w || y as usize >= h {
+                continue;
+            }
+            let pixel = &mut self.pixels[y as usize * w + x as usize];
+            for (below, over) in pixel.iter_mut().zip(cell.to_array()).take(3) {
+                *below = (f32::from(*below) * (1. - cell.w) + 255. * over + 0.5) as u8;
+            }
+        }
+    }
+
     /// A picture that hides whatever lies below its paint.
     pub fn cover(&mut self, it: Picture, middle: [f32; 2], high: f32) {
         let cut = self.ready.picture(it.sign, high * self.unit);

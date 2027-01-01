@@ -7,6 +7,7 @@ use super::{
     Basis, Kinds, Moment, PEOPLE, Parish, Place, Purse, Rounds, Thing,
     goals::{Aim, Goal, Kind},
     money::{PENNY, written},
+    quests::{STAGES, Stage},
     rounds::{chance, seed},
     story::{Asks, Choice, PLAYER, START, Talk, Turn},
 };
@@ -165,6 +166,15 @@ impl Favours {
         TRUST * good.clamp(0, MOST) as u32
     }
 
+    /// What he has done for whom, and when.
+    pub(super) fn finished(&self) -> impl Iterator<Item = (&'static Favour, &'static str, Moment)> {
+        let all = self.done.iter();
+        all.filter_map(|(id, at)| {
+            let favour = Favour::of(id)?;
+            Some((favour, favour.turn(*at).0, *at))
+        })
+    }
+
     pub(super) fn is_sound(&self) -> bool {
         let begun = self.taken.values().map(|it| &it.since);
         begun.chain(self.done.values()).all(|it| it.is_sound())
@@ -199,6 +209,36 @@ impl Favour {
         ALL.iter().find(|it| it.id == id)
     }
 
+    /// "A favour for Maud"
+    pub(super) fn title(&self, who: &str) -> String {
+        format!("A favour for {}", known(who))
+    }
+
+    /// What there is to do for it, one line for each step. Unless he hands the
+    /// last thing over himself he goes back and says that it is done.
+    pub(super) fn lines(&self, who: &str) -> Vec<String> {
+        let steps = self.steps.iter().take(STAGES - 1);
+        let mut all: Vec<_> = steps.map(|step| step.line(who, 0).0).collect();
+        if !matches!(self.steps.last(), Some(Step::Bring(_))) {
+            all.push(format!("Go back to {}", known(who)));
+        }
+        all
+    }
+
+    /// Where he is with it.
+    fn stage(&self, it: &Promise) -> Option<Stage> {
+        let lines = self.lines(&it.who);
+        Some(Stage {
+            id: self.id.clone(),
+            kind: Kind::Favour,
+            letter: None,
+            quest: self.title(&it.who),
+            number: it.step as u8 + 1,
+            all: lines.len() as u8,
+            todo: lines.into_iter().nth(it.step)?,
+        })
+    }
+
     /// Whether somebody could ask for it on this day of the year, by month and
     /// day.
     fn is_time(&self, day: &str) -> bool {
@@ -216,6 +256,33 @@ impl Favour {
         let turn = (now.day_number() + apart).div_euclid(every);
         let who = (chance(seed, turn, 1) * self.who.len() as f64) as usize;
         (&self.who[who], turn * every - apart)
+    }
+}
+
+fn known(who: &str) -> String {
+    PEOPLE
+        .get(who)
+        .map_or("somebody", |it| it.known())
+        .to_owned()
+}
+
+impl Step {
+    /// What he has to do for this one, who has had so much of it already, and
+    /// the picture that goes with it.
+    fn line(&self, who: &str, done: u32) -> (String, String) {
+        match self {
+            Self::Bring(bring) => {
+                let name = bring.bring.replace('-', " ");
+                let what = match bring.count.saturating_sub(done) {
+                    1 => format!("Bring {} a {name}", known(who)),
+                    n => format!("Bring {} {n} {name}s", known(who)),
+                };
+                (what.replace("loafs", "loaves"), bring.bring.clone())
+            }
+            Self::Work(work) => (work.line.clone(), work.work.clone()),
+            Self::Water { .. } => (format!("Water for {}", known(who)), "pail".into()),
+            Self::Tell(tell) => (format!("Speak with {}", known(&tell.tell)), "word".into()),
+        }
     }
 }
 
@@ -533,25 +600,10 @@ impl Parish {
 
     /// What he has promised, as he would tell it himself.
     pub fn promised(&self) -> Vec<Promised> {
-        let known = |who: &str| PEOPLE.get(who).map_or("them", |it| it.known()).to_owned();
         let tell = |(favour, it): (&'static Favour, &Promise)| {
             let who = known(&it.who);
             let (what, picture) = match favour.steps.get(it.step) {
-                Some(Step::Bring(bring)) => {
-                    let left = bring.count.saturating_sub(it.done);
-                    let name = bring.bring.replace('-', " ");
-                    let what = match left {
-                        1 => format!("Bring {who} a {name}"),
-                        n => format!("Bring {who} {n} {name}s"),
-                    };
-                    (what.replace("loafs", "loaves"), bring.bring.clone())
-                }
-                Some(Step::Work(work)) => (work.line.clone(), work.work.clone()),
-                Some(Step::Water { .. }) => (format!("Water for {who}"), "pail".into()),
-                Some(Step::Tell(tell)) => {
-                    let line = format!("Speak with {}", known(&tell.tell));
-                    (line, "word".into())
-                }
+                Some(step) => step.line(&it.who, it.done),
                 None => (format!("Go back to {who}"), "word".into()),
             };
             Promised {
@@ -605,7 +657,7 @@ impl Parish {
             let has = |place: &Place| Rounds::at(*place).number(who).is_some();
             Place::ALL.into_iter().find(has).unwrap_or(Place::Wharram)
         };
-        let goal = |name: String, aim: Aim| Goal {
+        let goal = |name: String, aim: Aim, stage: Option<Stage>| Goal {
             kind: Kind::Favour,
             name,
             place: match &aim {
@@ -613,12 +665,8 @@ impl Parish {
                 Aim::At(_) => Place::Wharram,
             },
             aim,
-        };
-        let known = |who: &str| {
-            PEOPLE
-                .get(who)
-                .map_or("Somebody", |it| it.known())
-                .to_owned()
+            id: None,
+            stage,
         };
         let mut all = vec![];
         for (favour, it) in self.promises() {
@@ -638,10 +686,10 @@ impl Parish {
                 }),
                 Some(Step::Bring(_)) | None => Some((known(&it.who), back)),
             };
-            all.extend(aim.map(|(name, aim)| goal(name, aim)));
+            all.extend(aim.map(|(name, aim)| goal(name, aim, favour.stage(it))));
         }
         let open = self.asks().into_iter().filter(|(_, who)| sees(who));
-        all.extend(open.map(|(_, who)| goal(known(who), Aim::Who(who.into()))));
+        all.extend(open.map(|(_, who)| goal(known(who), Aim::Who(who.into()), None)));
         all
     }
 }

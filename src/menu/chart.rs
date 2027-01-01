@@ -32,8 +32,8 @@ const INK: [f32; 3] = [0.16, 0.10, 0.06];
 /// One of them, on the skin in shares of its sides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mark {
-    /// Nothing for himself.
-    pub kind: Option<goals::Kind>,
+    /// Nothing for himself. The same seal as on the compass.
+    pub kind: Option<goals::Seal>,
     at: [u16; 2],
     /// Where he looks, in degrees from the top to the right.
     turn: u16,
@@ -96,7 +96,7 @@ impl Grid {
 impl Mark {
     /// Where somebody or something lies, and the skin on which that is.
     fn new(
-        kind: Option<goals::Kind>,
+        kind: Option<goals::Seal>,
         place: Place,
         at: Vec2,
         looks: Option<Vec2>,
@@ -117,16 +117,21 @@ impl Mark {
 }
 
 impl Chart {
+    /// Whether anybody has drawn this place. Of Spain he has no map.
+    pub fn shows(place: Place) -> bool {
+        SKINS.iter().any(|it| it.places.contains_key(&place))
+    }
+
     /// He is at this point of a place and looks this way. The others are what
     /// waits for him, each in its own place.
     pub fn new(
         him: (Place, Vec2, Vec2),
-        waits: impl IntoIterator<Item = (goals::Kind, Place, Vec2)>,
+        waits: impl IntoIterator<Item = (goals::Seal, Place, Vec2)>,
     ) -> Self {
         let (place, at, looks) = him;
         let own = Mark::new(None, place, at, Some(looks));
         let rest = (waits.into_iter())
-            .filter_map(|(kind, place, at)| Mark::new(Some(kind), place, at, None));
+            .filter_map(|(seal, place, at)| Mark::new(Some(seal), place, at, None));
         let mut marks = [None; MARKS];
         for (slot, mark) in marks.iter_mut().zip(own.into_iter().chain(rest)) {
             *slot = Some(mark);
@@ -221,7 +226,7 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
             }
             continue;
         };
-        let seal = compass::seal(font, unit, kind);
+        let seal = compass::seal(1.12 * unit, kind, false);
         let corner = (at - 0.5 * seal.w as f32).round();
         for (i, cell) in seal.cells.iter().enumerate() {
             let [x, y] = [i % seal.w, i / seal.w].map(|v| v as i32);
@@ -233,6 +238,25 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
     } else {
         HINTS
     };
+    // What the colours mean stands on the left below it.
+    let row = sh as f32 + 0.62 * foot as f32;
+    let mut at = 0.01 * sw as f32;
+    for kind in goals::Kind::ALL {
+        let (small, high) = (0.72 * unit, 20. * unit);
+        let dot = compass::colour(small, kind);
+        let corner = Vec2::new(at, row - 0.34 * high - 0.5 * dot.h as f32).round();
+        for (i, cell) in dot.cells.iter().enumerate() {
+            let [x, y] = [i % dot.w, i / dot.w].map(|v| v as i32);
+            put(corner.x as i32 + x, corner.y as i32 + y, *cell);
+        }
+        at += dot.w as f32 + 3. * unit;
+        let (name, feet) = compass::words(kind.name(), high);
+        for (i, cell) in name.cells.iter().enumerate() {
+            let [x, y] = [i % name.w, i / name.w].map(|v| v as i32);
+            put(at as i32 + x, row as i32 - feet + y, *cell);
+        }
+        at += name.w as f32 + 20. * unit;
+    }
     let size = 28. * unit;
     let mut cells = vec![];
     let mut wide = 0;
@@ -244,7 +268,7 @@ pub(super) fn raster(chart: Chart, [w, h]: [u32; 2]) -> Result<(Vec<[u8; 4]>, UV
         });
         wide += (APART * size) as i32;
     }
-    let left = (sw as i32 - wide + (APART * size) as i32) / 2;
+    let left = sw as i32 - wide;
     for (x, y, ink) in cells {
         let pale = Vec4::new(1., 0.957, 0.864, 1.) * ink;
         put(left + x, sh as i32 + (0.58 * foot as f32) as i32 + y, pale);
@@ -290,8 +314,7 @@ mod tests {
     #[test]
     fn every_place_lies_on_one_of_the_skins() {
         for place in Place::ALL {
-            let on = SKINS.iter().filter(|it| it.places.contains_key(&place));
-            assert!(on.count() > 0, "{place:?} is on no map");
+            assert_eq!(Chart::shows(place), place != Place::Camp, "{place:?}");
         }
         for skin in SKINS.iter() {
             for (place, grid) in &skin.places {
@@ -323,10 +346,32 @@ mod tests {
         assert!((45..135).contains(&west.turn), "{west:?}");
     }
 
+    /// Wherever he is, a mark stays where its own place lies.
+    #[test]
+    fn the_marks_keep_their_place_when_he_goes_to_another_one() {
+        let waits = [
+            (goals::Seal::of(goals::Kind::Story), Place::York, Vec2::ZERO),
+            (
+                goals::Seal::of(goals::Kind::Home),
+                Place::Wharram,
+                Vec2::ZERO,
+            ),
+        ];
+        let marks = |place| Chart::new((place, Vec2::ZERO, Vec2::Y), waits).marks;
+        let first = marks(Place::Wharram);
+        for place in Place::ALL.into_iter().filter(|it| Chart::shows(*it)) {
+            let all = marks(place);
+            assert!(all[0].unwrap().1.kind.is_none(), "his own comes first");
+            assert_eq!(all[1..], first[1..], "seen from {place:?}");
+        }
+        assert_ne!(first[1].unwrap().1.at, first[2].unwrap().1.at);
+    }
+
     #[test]
     fn a_skin_fits_into_every_picture() {
         let him = (Place::Wharram, Vec2::ZERO, Vec2::Y);
-        let waits = [(goals::Kind::Story, Place::York, Vec2::ZERO)];
+        let story = goals::Seal::of(goals::Kind::Story);
+        let waits = [(story, Place::York, Vec2::ZERO)];
         let chart = Chart::new(him, waits);
         for size in [[1280, 720], [2560, 1440], [3440, 1440]] {
             for chart in [chart, chart.turned(), chart.turned().turned()] {

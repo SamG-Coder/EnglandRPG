@@ -9,6 +9,7 @@
  "others": ["stephen", "john-dune"],
  "place": "camp",
  "after": "adam-bout",
+ "hint": "J   Your quests and what to do next",
  "days": ["1367-07-29", "1367-07-29"],
  "comes": 9,
  "parts": {

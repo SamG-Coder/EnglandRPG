@@ -143,6 +143,8 @@
   {"place": "ford", "who": "anybody", "does": ["pail"]},
   {"place": "alehouse", "who": "anybody", "does": ["ale"]},
   {"place": "baulk", "who": "anybody", "does": ["bread", "ale"]},
+  {"place": "camp-eats", "who": "anybody", "does": ["bread", "ale", "bread"]},
+  {"place": "camp-well", "who": "anybody", "does": ["pail"]},
   {"place": "corner-south", "who": "old-woman", "does": ["spin"]},
   {"place": "corner-south", "who": "woman", "does": ["nothing", "spin", "nothing"]},
   {"place": "corner-lane", "who": "old-woman", "does": ["spin"]},
@@ -159,6 +161,7 @@
  "brings": [
   {"from": "ford", "does": "pail"},
   {"from": "pond", "does": "pail"},
+  {"from": "camp-well", "does": "pail"},
   {"from": "common-oven", "does": "basket"},
   {"from": "oven-wait", "does": "basket"},
   {"from": "sheaves", "to": "rick", "does": "sheaf"}

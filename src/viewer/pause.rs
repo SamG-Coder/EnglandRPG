@@ -793,6 +793,7 @@ impl Live {
             }
             Fight(edit) => self.edit_fight(edit),
             Use(row) => self.use_thing(row),
+            Mark(row, follows) => self.mark_quest(row, follows),
             Scroll(rows) => self.scroll_pack(rows),
             RestartFight => match self.begin_again() {
                 Ok(()) => self.resume(true),

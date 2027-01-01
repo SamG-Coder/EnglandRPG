@@ -31,6 +31,11 @@ Talks and acts have their names in common. Once he has had a talk or done an act
 - `when` is the day and the hour at which he should be there. He can let the days go by until then. Without it the scene has no hour of its own. `until` is the last day on which he can still come, if it is another one.
 - `where` is a person or a point, `"at": [east, north]` in metres.
 - `over` are the talks and acts of which one ends the scene. If the day has gone by without it, `missed` happens once: what it `sets` and `gives`, and the line that he reads if he knew of the scene.
+- `holds` are days that do not go by without him: `{ "day": "1367-07-30", "hours": [5.3, 11.0], "until": "march" }`. Until he has done that the clock stops at the second hour, and he can neither wait nor sleep any longer. Only for scenes without which the story cannot go on, such as the two days in Spain.
+
+## Quests and their stages
+
+[`quests.json`](../../assets/story/quests.json) puts talks, acts and steps into an order: a quest with at most nine stages, each with what there is to do. The seal on the compass and on the map has the number of the stage, and the page *Quests* of his book (J) has all of them, to do and completed. Every talk and every act with a `name` belongs to one stage, and a test says which one is missing there. What a neighbour asks for is a quest of its own and needs no line in the file. The compass shows one sign for each quest: what ends first, then the lowest number.
 
 ## Who stands where
 

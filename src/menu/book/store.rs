@@ -305,6 +305,26 @@ pub fn is_known(sign: char) -> bool {
     sign == ' ' || ways(Hand::Book, sign).is_some()
 }
 
+/// One letter of a hand, so high, for whatever is not a page of the book.
+pub fn written(hand: Hand, sign: char, turn: usize, high: f32) -> Option<Letter> {
+    let all = ways(hand, sign)?;
+    let share = high / STORE.index.letter.high;
+    let Way(x, y, w, h, left, up, _) = all[turn % all.len()];
+    let size = [w, h].map(|n| ((n as f32 * share).ceil() as usize).max(1));
+    let sheet = &STORE.letters[hand as usize];
+    // The cells begin on a whole pixel, and so does the letter.
+    let cells = scaled([w, h], size, |i, j| {
+        glam::Vec4::splat(sheet.at(x + i, y + j).x)
+    });
+    let thick = STORE.index.ink;
+    Some(Letter {
+        size,
+        ink: cells.into_iter().map(|v| v.x * thick).collect(),
+        left: (left * share).round() as i32,
+        up: (up * share).round() as i32,
+    })
+}
+
 impl Ready {
     pub fn letter(
         &mut self,
@@ -318,26 +338,9 @@ impl Ready {
         } else {
             Hand::Book
         };
-        let all = ways(hand, sign)?;
-        let turn = turn % all.len();
+        let turn = turn % ways(hand, sign)?.len();
         let key = Key::Letter(hand, one(sign), turn as u8, (high * 16.) as u32);
-        let make = || {
-            let share = high / STORE.index.letter.high;
-            let Way(x, y, w, h, left, up, _) = all[turn];
-            let size = [w, h].map(|n| ((n as f32 * share).ceil() as usize).max(1));
-            let sheet = &STORE.letters[hand as usize];
-            // The cells begin on a whole pixel, and so does the letter.
-            let cells = scaled([w, h], size, |i, j| {
-                glam::Vec4::splat(sheet.at(x + i, y + j).x)
-            });
-            let thick = STORE.index.ink;
-            Arc::new(Letter {
-                size,
-                ink: cells.into_iter().map(|v| v.x * thick).collect(),
-                left: (left * share).round() as i32,
-                up: (up * share).round() as i32,
-            })
-        };
+        let make = || Arc::new(written(hand, sign, turn, high).expect("a letter"));
         Some(self.letters.entry(key).or_insert_with(make).clone())
     }
 
