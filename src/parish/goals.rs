@@ -478,8 +478,12 @@ impl Parish {
             if let Some(stage) = &goal.stage {
                 goal.name = stage.line();
             }
-            goal.name = if here {
-                format!("{}   {} m", goal.name, (far / step).round() * step)
+            let far = (far / step).round() * step;
+            goal.name = if here && far == 0. {
+                // He stands before it.
+                goal.name
+            } else if here {
+                format!("{}   {far} m", goal.name)
             } else {
                 format!("{}, {}", goal.name, goal.place.name())
             };
