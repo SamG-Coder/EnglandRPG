@@ -72,9 +72,9 @@ class Table(unittest.TestCase):
                 self.assertLess(abs(look.years - np.interp(p.age, (24, 65), (0, 1))), 0.36)
                 self.assertIn(p.head, self.heads)
 
-    def test_only_shapes_of_grown_women_are_read(self):
+    def test_only_shapes_of_grown_people_are_read(self):
         shapes = makehuman.Shapes.__new__(makehuman.Shapes)
-        for name in ("macrodetails/caucasian-female-child", "macrodetails/caucasian-male-young", "macrodetails/caucasian-female-baby"):
+        for name in ("macrodetails/caucasian-female-child", "macrodetails/caucasian-male-child", "macrodetails/caucasian-female-baby"):
             with self.subTest(name), self.assertRaises(ValueError):
                 shapes.target(name)
 
@@ -97,16 +97,6 @@ class Eyes(unittest.TestCase):
 
 
 class Skins(unittest.TestCase):
-    def test_a_steep_face_on_the_cheek_goes_and_the_rest_stays(self):
-        p, t = sheet()
-        spot = np.argmin(np.hypot(p[:, 0] - 40, p[:, 2] - 1540))
-        p[spot, 1] -= 2.0
-        soft = type("Soft", (), dict(mouth=(0.0, 0.0), nose=0.0))
-        q = features.even(p, t, soft, 20.0)
-        self.assertLess(-100.0 - q[spot, 1], 1.0)
-        far = np.hypot(p[:, 0] - 40, p[:, 2] - 1540) > 20
-        np.testing.assert_allclose(q[far], p[far], atol=1e-9)
-
     def test_skin_that_the_map_splits_moves_as_one(self):
         p, t = sheet(9)
         q = np.concatenate((p, p[:9]))

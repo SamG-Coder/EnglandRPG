@@ -60,5 +60,14 @@ class Linen(unittest.TestCase):
         self.assertTrue((np.unique(edges, axis=0, return_counts=True)[1] == 2).all())
 
 
+class Tangled(unittest.TestCase):
+    def test_a_tangled_cloth_is_told_from_one_that_lies_well(self):
+        a, b = np.meshgrid(np.linspace(0, 200, 60), np.linspace(0, 200, 60), indexing="ij")
+        well = np.stack((a, b, 12 * np.sin(a / 14)), -1)
+        self.assertLess(linen.folded({"left": well}), linen.SMOOTH)
+        rough = well + np.random.default_rng(3).normal(0, 6, well.shape) * (b > 150)[..., None]
+        self.assertGreater(linen.folded({"left": well, "right": rough}), linen.SMOOTH)
+
+
 if __name__ == "__main__":
     unittest.main()

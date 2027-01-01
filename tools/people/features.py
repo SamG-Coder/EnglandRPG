@@ -10,25 +10,28 @@ over the sole of the first resident. Her face looks along -y.
 import lids
 import numpy as np
 from front import depth, opening, rims
-from scipy.interpolate import RegularGridInterpolator
-from scipy.ndimage import gaussian_filter
+from scipy.interpolate import CubicSpline, LinearNDInterpolator, RegularGridInterpolator
+from scipy.ndimage import gaussian_filter, grey_opening
+from scipy.spatial import cKDTree
 from skull import ramp
-from weld import Skin, capped
+from weld import Skin
 
 #: The brows: places outward from the middle, their height, half their breadth,
 #: how steeply the hairs rise there in degrees, and how long they are.
 BROW = (12.5, 17.0, 24.0, 32.0, 40.0, 47.0, 53.0)
-HEIGHT = np.array((1617.0, 1618.4, 1620.0, 1621.5, 1622.2, 1620.9, 1617.8))
-LEVEL = 1618.6  # of the brow of whom has no arch
-HALF = 2.3, 3.5, 3.7, 3.3, 2.6, 1.7, 0.8
+HEIGHT = np.array((1617.4, 1618.7, 1620.3, 1621.8, 1622.4, 1621.0, 1618.1))
+LEVEL = 1619.0  # of the brow of whom has no arch
+HALF = 2.4, 3.3, 3.4, 3.0, 2.4, 1.7, 1.0
 LEAN = 75.0, 55.0, 32.0, 16.0, 6.0, 2.0, 0.0
-LENGTH = 5.0, 6.0, 7.0, 7.0, 6.5, 5.5, 4.5
+LENGTH = 5.5, 6.8, 7.8, 7.8, 7.0, 6.0, 4.6
 LASH = 0.030, 0.017, 0.011  # linear colour
 #: Rows and columns of the map: the corner of the mouth and the base of the nose,
 #: and where they lie on the maid, for whom the places below were found.
 MOUTH, BASE = (312.0, 120.0), (360.0, 0.0)
 MAID = 20.0, 1538.5, 1557.6
 SHORT = 22.0  # longer hairs belong to the head
+ABOVE = 1645.0  # no brow reaches so high, also not when a new forehead has raised it
+CORNER_UP = 1.8  # millimetres that the corners of a calm mouth lie above those of the men
 
 
 def unit(q):
@@ -55,7 +58,6 @@ class Softened:
         self.mouth = spots[0][0] - MAID[0], spots[0][1] - MAID[1]
         self.nose = spots[1][1] - MAID[2]
         self.below = below(body.p, body.skin, cast.years)
-        self.lips = None
 
 
 def skin(body, cast, soft, full):
@@ -66,15 +68,116 @@ def skin(body, cast, soft, full):
     add[front] = soft.below(p[front][:, [2, 0]])
     add[body.eyes()] = 0
     p[:, 1] += add
-    p = even(calm(p, t, soft, 60 if full else 14), t, soft, 24.0 if full else 20.0)
-    p = lids.cleared(p, body.item["sections"], body.t, t, cast.heavy)
-    if soft.lips is None:
-        soft.lips = lips(p, t, soft)
-    own = np.zeros(len(p), bool)
-    own[np.unique(t)] = True
-    own &= p[:, 1] < -88
-    p[own, 1] += soft.lips(p[own][:, [2, 0]]) * ramp(-88, -98, p[own, 1])
-    body.p = p
+    if cast.lines and not body.far:
+        p += creased(body, p, cast.lines)
+    p = unfolded(cornered(p, t, soft), t)
+    p = lids.cleared(p, body.item["sections"], body.t, t, 0.7 * cast.heavy)
+    turning = body.turning()
+    body.p = lids.evened(p, t, np.flatnonzero(body.eyes() & ~turning))
+
+
+#: The two folds that years make in the shape of a face, as columns and rows of the
+#: map: from the wing of the nose past the mouth, and from its corner down. With
+#: how much the cheek rolls over them, how deep they are and how broad, in mm.
+CREASES = (
+    (((60, 398), (72, 376), (92, 350), (112, 318), (124, 288), (127, 262)), 1.5, 1.5, 2.3),
+    (((112, 300), (118, 282), (120, 258), (114, 236)), 0.8, 0.8, 1.9),
+)
+
+
+def creased(body, p, lines):
+    """How far her skin goes for the folds beside her mouth. A line in the map of
+    the skin is a scratch. A fold is the edge of a cheek that lies on the lip."""
+    rows, columns = body.at()
+    own = np.flatnonzero(body.mapped)
+    k = np.flatnonzero((rows > 200) & (rows < 440) & (abs(columns) < 260))
+    at = LinearNDInterpolator(np.column_stack((rows[k], columns[k])), p[own[k]])
+    mesh = Skin(p, body.skin)
+    n, move = mesh.ways(), np.zeros_like(p)
+    ways = np.zeros_like(p)
+    ways[mesh.own] = n * np.sign(-n[:, 1:2] + 1e-9)
+    skin = np.unique(body.skin)
+    skin = skin[(p[skin][:, 1] < -55) & (p[skin][:, 2] > 1490) & (p[skin][:, 2] < 1585)]
+    for side in (1, -1):
+        for points, roll, deep, wide in CREASES:
+            c, r = np.array(points, float).T
+            u = np.linspace(0, 1, 60)
+            v = np.linspace(0, 1, len(c))
+            way = at(np.column_stack((CubicSpline(v, r)(u), side * CubicSpline(v, c)(u))))
+            way, u = way[np.isfinite(way[:, 0])], u[np.isfinite(way[:, 0])]
+            far, who = cKDTree(way).query(p[skin])
+            course = np.gradient(way, axis=0)[who]
+            off = p[skin] - way[who]
+            # Outward of the fold lies the cheek.
+            out = np.sign((course[:, 2] * off[:, 0] - course[:, 0] * off[:, 2]) * -side) * far
+            share = ramp(0.0, 0.18, u[who]) * ramp(1.0, 0.62, u[who])
+            h = roll * np.exp(-(((out - 6.0) / 5.0) ** 2)) - deep * np.exp(-((out / wide) ** 2))
+            move[skin] += (lines * share * h)[:, None] * ways[skin]
+    return move
+
+
+def unfolded(p, t, most=30.0, rounds=80):
+    """Below the chin the map folds, and single faces lie on their backs there. They
+    show as dark slits. Their corners go to the middle of those around them until
+    none stands more than `most` degrees against the skin beside it."""
+    mesh = Skin(p, t)
+    q = mesh.p
+    free = (q[:, 2] > 1445) & (q[:, 2] < 1516) & (q[:, 1] < -35) & (q[:, 1] > -112) & (abs(q[:, 0]) < 68)
+    faces = mesh.t[free[mesh.t].all(1)]
+    if not len(faces):
+        return p
+    for _ in range(rounds):
+        a, b, c = (q[faces[:, k]] for k in range(3))
+        flat = np.cross(b - a, c - a)
+        around = np.zeros_like(q)
+        for k in range(3):
+            np.add.at(around, faces[:, k], flat)
+        for _ in range(4):
+            around = mesh.mean(around) + around / 3
+        lean = np.degrees(np.arccos(np.clip((unit(flat) * unit(unit(around)[faces].mean(1))).sum(1), -1, 1)))
+        if not (lean > most).any():
+            break
+        w = np.zeros(len(q))
+        w[faces[lean > most].ravel()] = 1.0
+        w = np.maximum(w, 0.7 * mesh.mean(w))
+        q = q + (0.6 * w * free)[:, None] * (mesh.mean(q) - q)
+    return mesh.moved(p, q)
+
+
+def cornered(p, t, soft, rise=CORNER_UP):
+    """The corners of her mouth. The gap between the lips of the generator runs on
+    for some millimetres beyond their red and bends down there, which looks like a
+    moustache or like grief. Seen from the front it is filled, and the corners rise
+    a little."""
+    s, wide, high = 0.5, MAID[0] + soft.mouth[0], MAID[1] + soft.mouth[1]
+    x0, z0 = wide - 14.0, high - 18.0
+    x, z = x0 + (np.arange(64) + 0.5) * s, z0 + (np.arange(72) + 0.5) * s
+    across, up = np.meshgrid(x - wide, z - high)
+    # Above the corner the end of the upper lip lies in a pit, which begins farther in.
+    inner = -2.5 - 3.5 * ramp(0.5, 2.0, up)
+    share = ramp(inner, inner + 4.0, across) * ramp(13, 8, across) * ramp(-13, -8, up) * ramp(9, 5, up)
+    new = p.copy()
+    skin = np.unique(t)
+    for side in (1, -1):
+        d = depth(p * [side, 1, 1], t, x0, x0 + 32.0, z0, z0 + 36.0, s)
+        known = np.isfinite(d)
+        d = np.where(known, d, np.max(d[known]))
+        level = gaussian_filter(grey_opening(d, size=(15, 5)), (2.2, 2.0))
+        field = [RegularGridInterpolator((z, x), k, bounds_error=False, fill_value=v) for k, v in ((share * np.minimum(level - d, 0), 0.0), (d, -1e3))]
+        q = p[skin] * [side, 1, 1]
+        at = q[:, [2, 0]]
+        # What lies deeper is the inside of the lips and stays.
+        new[skin, 1] += field[0](at) * ramp(3.5, 0.8, q[:, 1] - field[1](at)) * (q[:, 0] > 0)
+        near = np.exp(-(((q[:, 0] - wide - 1.0) / 6.5) ** 2) - ((q[:, 2] - high + 1.5) / 7.0) ** 2) * ramp(-70, -80, q[:, 1])
+        new[skin, 2] += rise * near * (q[:, 0] > 0)
+    mesh = Skin(new, t)
+    q = mesh.p
+    x, z = abs(q[:, 0]) - wide, q[:, 2] - high
+    inner = 0.5 - 4.0 * ramp(1.0, 2.5, z)
+    last = (ramp(inner, inner + 2.5, x) * ramp(12, 7, x) * ramp(-12, -7, z) * ramp(9, 5, z) * ramp(-70, -80, q[:, 1]))[:, None]
+    for _ in range(4):
+        q = q + 0.6 * last * (mesh.mean(q) - q)
+    return mesh.moved(new, q)
 
 
 def below(p, t, years, deep=25.0):
@@ -100,96 +203,13 @@ def below(p, t, years, deep=25.0):
     return RegularGridInterpolator((z, x), add, bounds_error=False, fill_value=0)
 
 
-def calm(p, t, soft, rounds=14):
-    """Small lumps go: below the nose, beside the mouth, under the lids and at
-    the edge of the jaw. A fold stays, for every second step swells again."""
-    mesh = Skin(p, t)
-    q = mesh.p
-    x, y, z = abs(q[:, 0]), q[:, 1], q[:, 2]
-    front = y < -60
-    xm, zm, zn = x - soft.mouth[0], z - soft.mouth[1], z - soft.nose
-    rim = rims(p, t).query(q[:, [0, 2]])[0]
-    nose = np.exp(-((x / 9) ** 4)) * ramp(1586, 1574, zn) * ramp(1548, 1552, zn) * (y < -108) * (0.4 + 0.6 * ramp(1569, 1564, zn))
-    corner = 0.8 * np.exp(-(((xm - 25) / 4.5) ** 2) - ((zm - 1538.5) / 4) ** 2) * (xm > 21.5) * (y < -95)
-    lid = ramp(1.0, 3.5, rim) * ramp(26, 15, rim) * (z < 1599) * (x > 12) * (x < 62) * front
-    hole = 0.8 * np.exp(-(((x - 9.5) / 7) ** 4)) * ramp(1545, 1549, zn) * ramp(1571, 1566, zn) * (y < -99)
-    jaw = ramp(1516, 1508, z) * ramp(1478, 1488, z) * ramp(-20, -32, y)
-    crease = 0.9 * ramp(33, 40, x) * ramp(1519, 1527, z) * ramp(1582, 1572, z) * ramp(-62, -74, y)
-    beside = ramp(26, 29, xm) * ramp(57, 49, xm) * ramp(1511, 1520, zm) * ramp(1558, 1551, zm) * (y < -66)
-    share = 0.6 * np.clip(nose + corner + lid + hole + jaw + crease + beside, 0, 1)[:, None]
-    for k in range(rounds):
-        q = q + share * (mesh.mean(q) - q) * (1 if k % 2 == 0 else -0.72)
-    return mesh.moved(p, mesh.p + capped(q - mesh.p, 1.3 + 1.3 * beside[:, None]))
-
-
-def even(p, t, soft, most, rounds=60):
-    """Single faces of cheeks and chin that stand more than `most` degrees
-    against the skin around them would be dark specks in low sun. They go."""
-    mesh = Skin(p, t)
-    q = mesh.p
-    x, y, z = abs(q[:, 0]), q[:, 1], q[:, 2]
-    s = 0.5
-    d = depth(p, t, -75, 75, 1485, 1600, s)
-    d = np.where(np.isfinite(d), d, 1e3)
-    row, column = ((z - 1485) / s).astype(int), ((q[:, 0] + 75) / s).astype(int)
-    seen = y < d[np.clip(row, 0, d.shape[0] - 1), np.clip(column, 0, d.shape[1] - 1)] + 2.5
-    free = seen & (y < -28) & (z < 1590) & (z > 1503) & (x < 60)
-    free &= ((x / (26 + soft.mouth[0])) ** 2 + ((z - soft.mouth[1] - 1538) / 11) ** 2 > 1) & ~((x < 24) & (z > 1546)) & ~((z > 1583) & (x < 58))
-    faces = mesh.t[free[mesh.t].all(1)]
-    if not len(faces):
-        return p
-    for _ in range(rounds):
-        a, b, c = (q[faces[:, k]] for k in range(3))
-        flat = np.cross(b - a, c - a)
-        around = np.zeros_like(q)
-        for k in range(3):
-            np.add.at(around, faces[:, k], flat)
-        for _ in range(3):
-            around = mesh.mean(around) + around / 3
-        lean = np.degrees(np.arccos(np.clip((unit(flat) * unit(unit(around)[faces].mean(1))).sum(1), -1, 1)))
-        if not (lean > most).any():
-            break
-        w = np.zeros(len(q))
-        w[faces[lean > most].ravel()] = 1.0
-        for _ in range(2):
-            w = np.maximum(w, 0.6 * mesh.mean(w))
-        q = q + (0.6 * w * free)[:, None] * (mesh.mean(q) - q)
-    return mesh.moved(p, mesh.p + capped(q - mesh.p, 2.2))
-
-
-def lips(p, t, soft, round_=2.4, back=1.0):
-    """How far each place of her mouth comes forward: the red of the upper lip is
-    round, and the step below the lower one is soft."""
-    s, wide, up = 0.5, soft.mouth[0], soft.mouth[1]
-    d = depth(p, t, -36, 36, 1500 + up, 1567 + up, s)
-    z, x = 1500 + (np.arange(d.shape[0]) + 0.5) * s, -36 + (np.arange(d.shape[1]) + 0.5) * s
-    line, top = np.full(len(x), np.nan), np.full(len(x), np.nan)
-    for i in np.flatnonzero(abs(x) <= 21 + wide):
-        rows = np.flatnonzero((z > 1531) & (z < 1544))
-        line[i] = up + z[rows[np.argmax(d[rows, i])]]
-        rows = np.flatnonzero((z + up > line[i] + 3) & (z + up < line[i] + 13))
-        top[i] = up + z[rows[np.argmin(d[rows, i])]]
-    known = np.isfinite(line)
-    line, top = (np.interp(x, x[known], gaussian_filter(k[known], 3)) for k in (line, top))
-    across, high = np.meshgrid(x, z + up)
-    across = abs(across)
-    u = np.clip((high - line) / np.maximum(top - line, 3), 0, 1.6)
-    fade = ramp(21 + wide, 13 + wide, across)
-    by = -round_ * fade * np.where(u < 1, np.sin(np.pi * np.clip(u, 0, 1) ** 0.62), 0) + back * fade * np.exp(-(((high - top) / 2.6) ** 2))
-    chin = (high < line - 6) & (high > line - 20) & (across < 20 + wide) & np.isfinite(d)
-    smooth = gaussian_filter(np.where(np.isfinite(d), d, 0), (5, 2))
-    share = 0.8 * ramp(20 + wide, 12 + wide, across) * ramp(0, 3, line - 5.5 - high) * ramp(20, 15, line - high)
-    by = by + np.where(chin, np.clip(smooth - d, -1.6, 1.6), 0) * share
-    return RegularGridInterpolator((z + up, x), gaussian_filter(by, 1.0), bounds_error=False, fill_value=0)
-
-
 # The short hairs of her face.
 
 
 def browed(root, size, rim):
     """Which hairs belong to the brows, by where they begin and how long they are."""
     x, y, z = abs(root[:, 0]), root[:, 1], root[:, 2]
-    return (size < SHORT) & (y < -60) & (z > 1603) & (z < 1632) & (x < 58) & (x > 4) & (rim.query(root[:, [0, 2]])[0] > 2.5)
+    return (size < SHORT) & (y < -60) & (z > 1603) & (z < ABOVE) & (x < 58) & (x > 4) & (rim.query(root[:, [0, 2]])[0] > 2.5)
 
 
 def hairs(body, cast, rim, full):
@@ -231,11 +251,11 @@ def brows(body, cast, lo, hi, which, thin, seed=1):
         n = len(k)
         u = ((np.argsort(rng.permutation(n)) + rng.uniform(0, 1, n)) / n) ** 0.95
         x = BROW[0] + u * 40.5
-        off = np.clip(rng.normal(0, 0.5, n), -1, 1)
+        off = np.clip(rng.normal(0, 0.52, n), -1.5, 1.5)
         z = np.interp(x, BROW, high) + cast.lift + off * np.interp(x, BROW, HALF) * cast.wide
         slope = np.interp(x + 0.5, BROW, high) - np.interp(x - 0.5, BROW, high)
         lean = np.degrees(np.arctan(slope)) + np.interp(x, BROW, LEAN) * np.where(off > 0, 0.55, 1.0)
-        lean = np.radians(lean - 14 * np.clip(off, 0, 1) + rng.normal(0, 7, n))
+        lean = np.radians(lean - 14 * np.clip(off, 0, 1) + rng.normal(0, 13, n))
         right, up = np.cos(lean), np.sin(lean)
         out = x + cast.apart
         y, further = at(np.column_stack((z, out * side))), at(np.column_stack((z + 2 * up, (out + 2 * right) * side)))
@@ -326,7 +346,7 @@ def lashes(body, lo, hi, rim, seed=4):
                 place = edge(at, high, 0.35)
                 first = np.column_stack((0.55 * fan + stray(0.08), -np.ones(n), -0.12 + stray(0.08)))
                 last = np.column_stack((0.75 * fan + stray(0.12), -0.62 + stray(0.1), 0.80 + stray(0.1)))
-                long = np.interp(u, (0, 0.3, 0.7, 1), (4.2, 6.6, 8.2, 7.6)) * rng.uniform(0.45, 1.08, n)
+                long = np.interp(u, (0, 0.3, 0.7, 1), (4.2, 6.6, 8.2, 7.6)) * rng.uniform(0.40, 0.95, n)
                 place[:, 2] += rng.uniform(-0.25, 0.45, n)
             else:
                 place = edge(at, low, -0.35)
@@ -335,7 +355,7 @@ def lashes(body, lo, hi, rim, seed=4):
                 long = rng.uniform(1.8, 3.8, n)
             for w in (place, first, last):
                 w[:, 0] *= side
-            bent(p, lo, hi, k, place, first, last, long, 1.05 if up else 0.7)
+            bent(p, lo, hi, k, place, first, last, long, 0.55 if up else 0.45)
     return own
 
 
@@ -346,9 +366,12 @@ def coloured(body, cast, brow, lash):
     lo, hi = heads.hairs(body.hair[-1])
     long = np.linalg.norm(body.p[lo] - body.p[hi], axis=1) > 60
     tone = np.minimum(np.median(body.v[lo[long], 8:11], 0) * cast.shade, 0.9)
-    for table, colour in ((brow, tone), (lash, LASH)):
-        for a, b in table:
-            body.v[a : b + 1, 8:11] = colour
+    rng = np.random.default_rng(3)
+    for a, b in brow:
+        # No two hairs of a brow are equally dark, and plucked ones grow again.
+        body.v[a : b + 1, 8:11] = np.minimum(tone * np.exp(rng.normal(0, 0.28)), 0.9)
+    for a, b in lash:
+        body.v[a : b + 1, 8:11] = LASH
 
 
 def directed(body, old):

@@ -170,7 +170,7 @@ def laid(folder, man, body):
     # Short hairs beyond the brows would stand alone on brow and temples.
     root = body.p[lo]
     size = np.linalg.norm(root - body.p[hi], axis=1)
-    stray = (size < LONG) & (root[:, 1] < -40) & (root[:, 2] > 1634)
+    stray = (size < LONG) & (root[:, 1] < -40) & (root[:, 2] > features.ABOVE)
     stray |= cloth & (size < LONG) & (root[:, 2] > 1600) & (abs(root[:, 0]) > 58)
     for i in np.flatnonzero(stray):
         features.hidden(body.p, lo[i], hi[i])

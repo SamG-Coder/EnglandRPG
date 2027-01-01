@@ -17,33 +17,36 @@ import face
 import fair
 import features
 import hairdo
+import living
 import numpy as np
 import skin as men
 from complexion import TONES
+from grain import noise
 from PIL import Image
 from scipy.interpolate import LinearNDInterpolator
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, zoom
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, zoom
 from skull import ramp
 
 N = fair.NEUTRAL
 SKINS = Path(__file__).resolve().parent / "heads-skin.jpg"  # young, middle, old
 RED = np.array((0.52, 0.215, 0.165))  # linear colour of the lips
-NOSTRIL = np.array((0.070, 0.030, 0.024))
+NOSTRIL = np.array((0.19, 0.080, 0.062))
 LID = np.array((-0.01, 0.12, 0.0))  # the edge of a lid is a little redder
 CORNER = 312.0, 121.0  # row and column of the corner of the mouth
 #: Lines right across the brow, which run out before the temples, and two round
 #: the throat: places, depth in millimetres and breadth.
 ACROSS = (
-    (((-215, 612), (-150, 606), (-75, 600), (0, 594), (80, 601), (150, 607), (208, 615)), 0.24, 0.75),
-    (((-222, 640), (-155, 634), (-80, 627), (4, 620), (78, 627), (160, 634), (218, 641)), 0.34, 0.85),
-    (((-212, 668), (-150, 661), (-70, 653), (-6, 648), (72, 654), (148, 661), (206, 667)), 0.30, 0.8),
-    (((-190, 694), (-120, 686), (-50, 679), (10, 676), (74, 681), (130, 687), (184, 694)), 0.20, 0.75),
-    (((-230, 168), (-110, 150), (0, 144), (120, 152), (240, 172)), 0.34, 1.2),
-    (((-220, 104), (-100, 90), (0, 86), (104, 92), (214, 108)), 0.28, 1.2),
+    (((-215, 612), (-150, 606), (-75, 600), (0, 594), (80, 601), (150, 607), (208, 615)), 0.12, 1.27),
+    (((-222, 640), (-155, 634), (-80, 627), (4, 620), (78, 627), (160, 634), (218, 641)), 0.17, 1.44),
+    (((-212, 668), (-150, 661), (-70, 653), (-6, 648), (72, 654), (148, 661), (206, 667)), 0.15, 1.36),
+    (((-190, 694), (-120, 686), (-50, 679), (10, 676), (74, 681), (130, 687), (184, 694)), 0.10, 1.27),
+    (((-230, 168), (-110, 150), (0, 144), (120, 152), (240, 172)), 0.17, 2.04),
+    (((-220, 104), (-100, 90), (0, 86), (104, 92), (214, 108)), 0.14, 2.04),
 )
-#: The folds of skin.py without the one that would lie below a cloth, and
-#: without the two between the brows, which make a box with a line across.
-FOLDS = tuple(f for f in men.FOLDS if f[0][0][0] not in (15, 172))
+#: The folds of skin.py, shallower and broader. Not the one that would lie below a
+#: cloth, nor the two between the brows, which make a box with a line across, nor
+#: those beside the mouth: they are in her shape, see features.py.
+FOLDS = tuple((p, 0.55 * deep, 1.7 * wide) for p, deep, wide in men.FOLDS if p[0][0] not in (15, 172, 68, 90))
 
 
 def even(d, w, wide):
@@ -72,6 +75,8 @@ def coloured(years):
     d = density((1 - years) * young + years * 0.5 * (middle + old)) @ fair.UNMIX.T
     d = d.reshape(512, 512, 3)
     d = 0.3 * d + 0.7 * (d + d[:, ::-1]) / 2
+    # Every other row of the sheets is a little darker.
+    d = gaussian_filter1d(d, 1.0, axis=0)
     r, c = places()
     plain = (r > 380) & (r < 440) & (abs(c) > 150) & (abs(c) < 230) | (r > 620) & (r < 700) & (abs(c) < 120)
     return d - np.median(d[plain], 0)
@@ -106,6 +111,14 @@ def folded(years, seed, brow=0.7):
     return gaussian_filter(h, 0.8).reshape(512, 2, 512, 2).mean((1, 3))
 
 
+def calmed(planes, seams=0.35):
+    """The slopes that somebody had in the map before, with a share of the lines
+    that skin.py cut into them. Pores are finer and stay."""
+    s = slope(planes[1, :512])
+    lines = np.stack([gaussian_filter(s[..., k], 0.9) for k in (0, 1)], -1)
+    planes[1, :512, :, :3] = steps(s - (1 - seams) * lines)
+
+
 def pressed(planes, height, at, where):
     """Lines pressed into the slopes of the map. `at` gives the place of a texel
     on her."""
@@ -136,7 +149,7 @@ def brow_ink(q, cast):
     x, z = abs(q[:, 0]) - cast.apart, q[:, 2] - cast.lift
     high, half = np.interp(x, features.BROW, features.arch(cast)), np.interp(x, features.BROW, features.HALF)
     ink = np.exp(-(((z - high) / (0.95 * half)) ** 2)) * ramp(10, 17, x) * ramp(55, 47, x)
-    return 0.42 * cast.ink * ink * (q[:, 1] < -75)
+    return 0.12 * cast.ink * ink * (q[:, 1] < -75)
 
 
 def saved(path, raw):
@@ -156,59 +169,76 @@ def paint(folder, cast, tone, seed, fine_corners=False):
     bare = -np.log(np.array(TONES[tone]) * N) @ fair.UNMIX.T
     d, own, (r, c) = coloured(cast.years), sheet[:512], places()
     x = abs(c)
+    body = forms[0]
+    rows, columns = body.at()
+    k = (rows > 190) & (rows < 770) & (abs(columns) < 345)
+    at = LinearNDInterpolator(np.column_stack((rows, columns))[k], body.p[body.mapped][k])
     lip = fair.lip_red(r.astype("f4"), (c + 512).astype("f4"))
     eye = np.hypot((x - 150) / 85, (r - 508) / 52)
     ear = ramp(322, 340, x) * ramp(385, 415, r) * ramp(612, 590, r)
     hairy, neck = ramp(-25, 15, r - hairdo.line(c)), ramp(205, 150, r)
     free = (1 - lip) * (1 - ear) * ramp(1.05, 1.25, eye) * (1 - hairy) * (1 - neck) * ramp(20, 60, x + abs(r - 385)) + 1e-4
-    # The broad colour is one tone, with a little more blood on cheeks, nose and
-    # chin.
-    skin = np.clip(d - even(d, free, 7), -0.10, 0.10) * (0.35, 0.95, 0.35) * (free > 0.5)[..., None]
-    skin += (-0.03, 0.05, 0.0)
-    blood = np.clip(even(d[..., 1:2], free, 20)[..., 0], -0.12, 0.22)
-    rosy = 0.20 * np.exp(-(((x - 172) / 62) ** 2) - ((r - 415) / 50) ** 2)
-    rosy += 0.13 * np.exp(-((c / 34) ** 2) - ((r - 405) / 30) ** 2) + 0.08 * np.exp(-((c / 50) ** 2) - ((r - 235) / 30) ** 2)
-    skin[..., 1] += 0.51 * blood + cast.cheeks * rosy
+    p = placed(at, r, c)
+    own_ = living.drawn(seed, cast.age, 0.6 if tone == "weathered" else 0.25, **cast.skin)
+    parts = living.laid(p, r.ravel(), c.ravel(), bare[1], own_, seed)
+    skin = np.stack([k.reshape(r.shape) for k in parts], -1)
+    # The tone of her face is that of her neck: what is added evens out.
+    skin -= np.minimum(np.median(skin[free > 0.5], 0), 0.04)
+    skin *= 1 - 0.75 * neck[..., None]
     folds = lined(cast.years) * gaussian_filter((free > 0.5) * 1.0, 1.5)
     aged = 0 * r
     if cast.lines:
         aged = folded(cast.lines, seed) * gaussian_filter((free > 0.3) * 1.0, 1.0)
-    skin += cast.lines * folds[..., None] * (0.25, 0.55, 0.2)
-    skin += np.clip(-aged, 0, 0.5)[..., None] * (0.10, 0.35, 0.12)
+    skin += cast.lines * gaussian_filter(folds, 1.0)[..., None] * (0.12, 0.30, 0.10)
+    skin += np.clip(-aged, 0, 0.5)[..., None] * (0.05, 0.18, 0.06)
     # Ears, the edges of the lids and the scalp.
     there = np.clip(d - np.median(d[ear > 0.9], 0), -0.12, 0.25) * (0.3, 0.6, 0.3) + (0, 0.14, 0)
     skin += ear[..., None] * (there - skin)
-    skin += ramp(1.25, 0.9, eye)[..., None] * (LID - skin)
+    edge = np.hypot((x - 150) / 84, (r - 508) / 30)
+    skin += 0.6 * ramp(1.2, 0.8, edge)[..., None] * (LID - skin)
     skin *= 1 - hairy[..., None]
-    soft = (gaussian_filter(lip, 1.3) * ramp(126, 104, x))[..., None]
-    red = (-np.log(RED) @ fair.UNMIX.T - bare) * (1 - 0.42 * ramp(306, 322, r)[..., None])
+    # The red has no edge like a drawn line: it frays by half a millimetre and is
+    # weakest at the corners and along the lower border.
+    frays = noise(p, 2.2, seed + 81).reshape(r.shape) + 0.6 * noise(p, 1.0, seed + 82).reshape(r.shape)
+    lip = fair.lip_red((r + 2.2 * frays).astype("f4"), (c + 512 + 2.0 * frays).astype("f4"))
+    soft = (np.where(r > 309, gaussian_filter(lip, (1.8, 1.5)), gaussian_filter(lip, (3.6, 2.0))) * ramp(130, 112, x) * (0.94 + 0.06 * frays).clip(0.7, 1.05))[..., None]
+    red = (-np.log(RED) @ fair.UNMIX.T - bare) * (1 - 0.12 * ramp(306, 322, r)[..., None])
     grain = np.clip(d - even(d, lip + 1e-4, 5), -0.06, 0.06) * (lip > 0.6)[..., None]
-    skin += soft * (red * (0.75, 0.80, 0.45) + 0.5 * grain - skin)
+    skin += soft * (red * np.array((0.62, 0.72, 0.34)) * cast.lips + 0.5 * grain - 0.6 * skin)
     whole = np.ones(own.shape[:2])
     fine = np.clip(own - even(own, whole, 2.2), -0.07, 0.07)
-    body = forms[0]
-    rows, columns = body.at()
-    k = (rows > 190) & (rows < 770) & (abs(columns) < 345)
-    at = LinearNDInterpolator(np.column_stack((rows, columns))[k], body.p[body.mapped][k])
+    calmed(planes)
     if cast.lines:
-        pressed(planes, -1.6 * cast.lines * folds + aged, at, (free > 0.02) & (r > 215) & (r < 745) & (x < 330))
+        pressed(planes, -0.4 * cast.lines * gaussian_filter(folds, 1.6) + aged, at, (free > 0.02) & (r > 215) & (r < 745) & (x < 330))
     high = (r > 520) & (r < 720) & (x < 300)
     ink = np.zeros(r.shape)
     ink[high] = np.nan_to_num(brow_ink(np.nan_to_num(at(np.column_stack((r[high], c[high])))), cast))
     flat = -np.log(N) * np.array((0, 0, 1.0))
-    skin += 0.45 * fine * (1 - soft) * (1 - hairy[..., None])
+    skin += 0.8 * fine * (1 - soft) * (1 - hairy[..., None])
     skin += (ink[..., None] * (0.55, 0.75, 0.95)) @ fair.UNMIX.T
     low = flat + 0.6 * fine + 0.15 * np.clip(even(own, whole, 10) - flat, -0.1, 0.1)
     low += ramp(26, 4, r)[..., None] * (own - low)
     new = skin + flat + neck[..., None] * (low - skin - flat)
     if len(cast.iris):
-        fair.tinted(planes[0, 512:640], cast.iris)
+        # Even a blue iris is mostly grey.
+        iris = np.array(cast.iris)
+        fair.tinted(planes[0, 512:640], iris.mean() + 0.6 * (iris - iris.mean()))
     planes[0, :512, :, :3] = seen(new)
     saved(path, raw)
     corner = None if fine_corners else at(np.array(((CORNER[0], CORNER[1]), (CORNER[0], -CORNER[1]))))
     for body in forms:
         corners(body, np.array(TONES[tone]), corner)
         body.save()
+
+
+def placed(at, r, c):
+    """Where each texel lies on her, also where the map shows nothing."""
+    p = at(np.column_stack((r.ravel(), c.ravel())))
+    gone = distance_transform_edt(np.isnan(p[:, 0]).reshape(r.shape), return_indices=True)[1]
+    p = p.reshape(*r.shape, 3)[gone[0], gone[1]]
+    # Beyond the edge the same place would come again and again.
+    far = np.stack((c - c[gone[0], gone[1]], 0 * r, r - r[gone[0], gone[1]]), -1)
+    return (p + 0.3 * far).reshape(-1, 3)
 
 
 def seen(d):
@@ -240,7 +270,7 @@ def corners(body, tone, corner):
     for q in corner:
         far = ((p[:, 0] - q[0]) / 2.0) ** 2 + ((p[:, 2] - q[2]) / 1.8) ** 2
         k = skin & (far < 6) & (p[:, 1] < -92) & (v[:, 8] > 0.3)
-        v[k, 8:11] *= 1 - np.exp(-far[k])[:, None] * (0.50, 0.72, 0.75)
+        v[k, 8:11] *= 1 - np.exp(-far[k])[:, None] * (0.18, 0.34, 0.36)
 
 
 def openness(p, t, ids, rays=70, reach=14.0):

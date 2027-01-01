@@ -22,6 +22,7 @@ import complexion
 import face
 import heads
 import linen
+import men
 import numpy as np
 import skull
 import tuck
@@ -103,6 +104,8 @@ class Person:
     head: str = ""
     seed: int = 1
     kerchief: bool = False
+    #: What is known of a man's looks. men.py draws the rest from his name.
+    looks: dict = field(default_factory=dict)
     #: One of the shades of linen.py, and how long her veil is.
     shade: str = ""
     long: float = 1.0
@@ -122,35 +125,11 @@ def dyed(v, old, new):
     return v
 
 
-def trimmed(v, t, style, stature):
-    """His hair with the beard cut short or taken off. A strand is a tube of
-    rings of three corners, and its faces come in order from the root."""
-    first = t[::6, 0]
-    begins = np.r_[True, first[1:] != first[:-1] + 3]
-    strand = np.cumsum(begins) - 1
-    root = first[begins]
-    x, y, z = v[root, :3].T
-    beard = (z < BEARD + stature) & (z > THROAT + stature) & (y < EARS) & (np.abs(x) < 0.095)
-    if style == "gone":
-        return v, t[~np.repeat(beard[strand], 6)]
-    rows = np.flatnonzero(beard[strand])
-    rings = np.unique(np.concatenate([first[rows], first[rows] + 3]))
-    order = np.argsort(root)
-    whose = order[np.searchsorted(root[order], rings, side="right") - 1]
-    corner = (rings[:, None] + np.arange(3)).reshape(-1)
-    base = v[root[whose].repeat(3) + np.tile(np.arange(3), len(rings)), :3]
-    v = v.copy()
-    v[corner, :3] = base + 0.42 * (v[corner, :3] - base)
-    return v, t
-
-
-def groomed(v, t, faces, person, stature):
+def groomed(v, t, faces, person):
     """The body with other hair. It comes last in the file, after `faces`."""
     skin, hair = t[:faces], t[faces:]
     if not len(hair):
         return v, t
-    if person.beard != "whole":
-        v, hair = trimmed(v, hair, person.beard, stature)
     if person.hair:
         own = np.unique(hair)
         colour = v[own, 8:11]
@@ -177,7 +156,8 @@ def share(source, target):
         shutil.copyfile(source, target)
 
 
-def make(source, out, person):
+def make(source, out, person, plain=None):
+    """`plain` is the man against whom tuck.py measures, if he does not lie beside the source."""
     man = json.loads((source / "resident.json").read_text())
     stature = man["motion"]["stature"]
     worn = {item["slot"] for item in man["items"]}
@@ -204,7 +184,7 @@ def make(source, out, person):
                 v[own, 8:11] = np.minimum(v[own, 8:11] * times, 1.6)
             faces = sum(s["triangles"] for s in item["sections"] if s["layer"] != "hair")
             if not person.woman:
-                v, t = groomed(v, t, faces, person, stature)
+                v, t = groomed(v, t, faces, person)
             item["sections"][-1]["triangles"] = len(t) - faces
         if bend:
             v = skull.moved(v, stature, lambda p: skull.stooped(p, person.stoop), 1.0)
@@ -221,7 +201,8 @@ def make(source, out, person):
         tuck.main(out, hers=True)
     else:
         face.main(out)
-        tuck.main(out, source.parent / "apprentice")
+        men.change(out, person.name, men.of(person, person.skin or SKINS[person.rank]))
+        tuck.main(out, plain or source.parent / "apprentice")
 
 
 # What a man can be in York by his clothes. The words are those of

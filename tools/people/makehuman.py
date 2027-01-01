@@ -40,8 +40,8 @@ ROWS, COLUMNS = np.arange(60.0, 949.0, 6.0), np.arange(-504.0, 505.0, 6.0)
 #: about it, goes back, and gets a brow that stands out less.
 EYE = np.array((31.7, -95.0, 1600.0))
 SCALE, BACK, BROW, APART = 1.03, 8.3, 4.4, 28.8
-#: Never the shapes of children or of men.
-NOT = "baby", "child", "-male"
+#: Never the shapes of children.
+NOT = "baby", "child"
 #: Skins for a young woman (a mean of two), one of middle age and an old one.
 SKINS = (
     ("young_caucasian_female/young_lightskinned_female_diffuse", "young_caucasian_female2/young_lightskinned_female_diffuse2"),
@@ -79,7 +79,7 @@ class Shapes:
     def target(self, name):
         """How far one shape moves each corner."""
         if any(k in name for k in NOT):
-            raise ValueError(f"{name} is not the shape of a grown woman")
+            raise ValueError(f"{name} is not the shape of a grown person")
         text = gzip.decompress((self.data / "targets" / f"{name}.target.gz").read_bytes()).decode()
         table = np.array([line.split()[:4] for line in text.splitlines() if line and line[0] != "#"], float).reshape(-1, 4)
         move = np.zeros_like(self.v)
@@ -108,6 +108,11 @@ class Shapes:
                     p += share * much * self.target(f"macrodetails/universal-female-{age}-averagemuscle-{name}weight")
         for name, share in dict(own).items():
             p += share * self.single(name)
+        return 100.0 * np.column_stack((p[:, 0], -p[:, 2], p[:, 1]))
+
+    def man(self):
+        """A grown man like the woman of 25."""
+        p = self.v + self.target("macrodetails/caucasian-male-young") + self.target("macrodetails/universal-male-young-averagemuscle-averageweight")
         return 100.0 * np.column_stack((p[:, 0], -p[:, 2], p[:, 1]))
 
     def head(self, steps=2):

@@ -480,6 +480,49 @@ Some sheets of the generator are far darker than the men of the village. `comple
 
 Whoever shares a body would have the same face. The generator maps the skin of every head in the same way, so a place in the map is the same place on every face. `mix.py LIGHT_FOLDERS` uses that: it mixes a head for each name from all the heads that were fitted, within the range that they have themselves, both sides alike, and writes how far each place lies from the fitted head to `faces.npz`. `face.py` moves the skin by that table. Hair, beard, coif, hat and hood follow the skin nearest to them. The eyes stay in their place, because the game turns them about a fixed point, and the lower lids slide up by a millimetre, which the generator leaves too low. `seen.npz` holds what a comparison with generated photographs of the same men said about their shape. It is a second opinion and no evidence, and `mix.py` counts it in. `stoop` bends the back of an old man. It takes chest and shoulders back, and the head stays where the game has it.
 
+`men.py` then makes him somebody of his own. The fitted men are cousins with the same eyes, nose and mouth, and mixing them only gives more cousins. `traits.py` turns thirty pairs of single shapes of MakeHuman, such as a hump on the nose, a long chin or a round head, into shifts on our map. Only what is broad in them is kept, so lids and lips stay those of an undamaged head. From his name, his age and his work `men.py` draws a share of each trait, brows, hairline, bald crown, cut, one of eight beards, grey hairs, how red or tanned he is, the colour of his eyes and a belly. The same name always gives the same man. `looks` in `crowd.py` sets what is known of somebody. No map is painted for a man, because the store of maps on the card is nearly full. `traits.npz` is made once:
+
+```powershell
+python tools/people/traits.py DATA out/women/light/maid-bare
+```
+
+`likeness.py FOLDER ...` compares all pairs by the shape of the face, by hair and beard and by clothes, and prints those who are most alike. The 48 men of York differed by 2.4 mm in the middle and by 0.7 at the least before, and by about 4 and 2 since.
+
+The light men in LIGHT_FOLDERS have to have been through `lips.py`, or their lips are pale and end before the corners of the mouth.
+
+`villagers.py` holds the grown people of `assets/story/residents.json` who have no full body, with the body, the dyes and the work of each. Nobody under 18 is in it.
+
+```powershell
+python tools/people/villagers.py out/men/light out/women/york out/women/light out/people/village
+```
+
+### The strangers of the story
+
+```powershell
+python tools/people/story.py out/men/light out/people/story stephen gilbert
+python tools/people/story.py out/men/light out/people/story cecily FINISHED_WOMEN LIGHT_WOMEN
+```
+
+`story.py` makes the ten people who come into the first part of the story from outside. All light people stand in one frame, so one of them can wear the clothes of another. What is their own is sewn and hung at the end: a belt that is too long, a pen case, tears with linen behind them, straw round shoes, sleeves that are pushed up, boots for a horse. No measure of their faces is farther than two spreads from living people. Adam comes from a light form of the player's own body in shirt, hose and one shoe, which `light.py` makes. `LIGHTS` in the script is where the light men lie.
+
+Whom one talks to is seen from a metre, and there the 6000 broad strands of a light man look like wire. `strands.py FULL_MAN OUT.npz` takes the hair, the beard and the brows off a full man, 50,000 to 70,000 hairs of 0.11 mm on his head, and `planted` puts them on the same places of another head, with skin that is a little darker where they grow. `Stranger.hairs` names the donors and the colours. The near form gets 34,000 hairs, 13,000 in a beard and 2200 in the brows, and he takes about 71 MB on the card instead of 48. The form from afar gets the same hair in few strands. `smile` and `calm` in `men.py` lift the corners of the mouth and weaken the red patches of the map.
+
+A face is known by its eyes and brows first. `eye` in `men.py` gives the lids another form (`up` and `low` open them, `tilt` lifts the outer corners, `wide` makes them longer); the balls stay where the game turns them. `bags` puts pouches below the eyes, `broken` bends the nose. `shape` in the brows of `Stranger.hairs` moves, thins, bends and shortens them, and `scar` parts the left one. `keep` leaves a man the lengths of his source, as Adam, who has William's own head.
+
+Neither the light nor the full men have teeth: when they speak one sees a black hollow. `teeth` in `story.py` gives the strangers an upper row as a piece of its own that is bound to the head. The game needs nothing new for it.
+
+Every new head goes through these two first, and nobody looks at it with skin on before that:
+
+```powershell
+python tools/people/anthropometry.py FOLDER ...            # with --men for men
+python tools/people/compare.py heat OUT.png LIGHT_MEN FOLDER ...
+python tools/people/compare.py depth OUT.png FOLDER ...
+```
+
+The first prints the lengths and angles of a face beside those that are published for living women or men, and how many spreads each is off. More than 2 is a fault. The second lays each head over the measured average of `average.py`, and nothing should lie more than about 2 mm before or behind it unless that person is meant to be so. The neck and the skin under the jaw stay dark, because no measure was found for them. LIGHT_MEN is the folder of the light men of the generator. Sources and numbers stand in [women.md](../../docs/engineering/people/women.md).
+
+`relief.py OUT.png FOLDER ...` draws faces as maps of depth, form, cuts and sides. Look at it whenever a face seems stiff or a line seems scratched.
+
 `tuck.py` comes last. It puts the shirt under the gown where the coarser cloth of a light man lets it through, and the front of a hood below the chin. The skin under a hood was left away, so a hooded man gets the neck of the light man `apprentice`, laid to his own. A woman's gown also loses the turned strips at its hem and cuffs, and her cuffs of linen are drawn in below the sleeve.
 
 `light.py` leaves the stitches out of a woman's clothes, see `unsewn.py`. They took a quarter of the faces of her gown. Hair as long as a plait keeps its points where it bends, see `tresses.py`, and `hairdo.py` gives the scalp under it the colour of the hair.
@@ -508,13 +551,27 @@ python tools/people/makehuman.py DATA SKINS out/women/light/maid-bare
 python tools/people/apart.py out/women/york/maid out/women/york/wife
 ```
 
+A finished woman gets her face anew without a new fitting. Her body, clothes and linen stay, and `resident.json` with them:
+
+```powershell
+python tools/people/anew.py out/women/york out/women/light out/men/light out/women/york-2 maid wife
+```
+
 DATA is the folder `data` of the add-on MPFB for Blender or of MakeHuman, SKINS the folder of its skins. `skull.npz` is the bald head on which linen lies where hair would make it uneven, the largest of seven fitted women.
 
-The generator knows adult men only. The heads of the women take their shape from the adult female targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), its base mesh and its female skins. Never its shapes of children or men, and never its body.
+The generator knows adult men only. The heads of the women take their shape from the adult female targets of [MakeHuman](https://github.com/makehumancommunity/makehuman), its base mesh and its female skins. `traits.py` also reads its grown man, for what sets a woman apart from him. Never its shapes of children, and never its body.
 
 | Material | Terms |
 |---|---|
-| Base mesh, targets and skins of MakeHuman | [License](https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.md), read on 25 December 2026. It lists the base mesh, "Targets and modifiers" and textures as assets, "released under CC0 1.0 Universal". The [questions page](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html) dates that to September 2020. The program itself is under the AGPL, and nothing of it is used here. |
+| Base mesh, targets and skins of MakeHuman, also in `traits.npz` | [License](https://raw.githubusercontent.com/makehumancommunity/makehuman/master/LICENSE.md), read on 25 December 2026. It lists the base mesh, "Targets and modifiers" and textures as assets, "released under CC0 1.0 Universal". The [questions page](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html) dates that to September 2020. The program itself is under the AGPL, and nothing of it is used here. |
+
+### Archers of a company on the road
+
+`soldiers.py YORK_MEN OUT` puts ten archers together from the finished men of York: body and maps of one, clothes of others, other dyes, dirt, dust and faded shoulders. A street of them needs no map that York has not. Each weighs 15 MB near and 4.5 MB from afar. Three wear the quilted jack of the watch; its collar is open where the mail hung, so they need a hood. `over` lifts it off the jack smoothly, and `tucked` pulls in what still lies too far out below it. `redyed` gives a garment one colour, whatever it had before. `sick` makes a man pale with hollows round his eyes. They need fight data like everybody (`tools/combat/townsfolk.py`).
+
+### Skin that ends in sight
+
+`light.py` keeps the skin that shows while a man stands. When he lifts his hand one sees what lay behind his coat: holes of a few triangles in palm and fingers, and a wrist that ends in a jagged rim just inside the cuff. Every light body has them, York's too. `seams.py FOLDER ...` lists holes in hands and throat, arms and necks that end less than 4 cm below cuff or collar, and faces of two materials, which the game refuses. `seams.py mend ARMS.npz FOLDER ...` mends them: small holes get faces between the corners of their rim, and wrists, necks and large holes get the skin of a full man (`seams.py arms FULL_MAN ARMS.npz`), laid there by the map that all bodies share, 0.3 mm below the old skin and inside the cloth. Nothing that was there changes. A body grows by 1 to 2 MB and needs new fight data.
 
 ### Covered strands
 

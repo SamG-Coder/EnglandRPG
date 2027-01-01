@@ -50,25 +50,12 @@ class Many(unittest.TestCase):
         self.assertTrue((v[2, 8:11] > new).all())
         np.testing.assert_array_equal(v[3:], before[3:])
 
-    def test_a_beard_can_go_or_be_cut_and_the_hair_of_the_head_stays(self):
-        head = strand((0.02, 0.05, 1.70), (0.02, 0.09, 1.66), (0.1, 0.05, 0.02), 0)
-        beard = strand((0.02, -0.10, 1.50), (0.02, -0.12, 1.46), (0.1, 0.05, 0.02), 15)
-        v, t = np.concatenate((head[0], beard[0])), np.concatenate((head[1], beard[1]))
-        _, less = crowd.trimmed(v, t, "gone", 0.0)
-        np.testing.assert_array_equal(less, head[1])
-        cut_, same = crowd.trimmed(v, t, "short", 0.0)
-        np.testing.assert_array_equal(same, t)
-        np.testing.assert_array_equal(cut_[:15], v[:15])
-        np.testing.assert_allclose(cut_[15:18], v[15:18], atol=1e-6)
-        long, short = (np.linalg.norm(k[27, :3] - k[15, :3]) for k in (v, cut_))
-        self.assertAlmostEqual(short / long, 0.42, places=3)
-
     def test_no_hair_is_brighter_than_white_however_dark_its_neighbours_are(self):
         dark = [strand((x, 0.05, 1.70), (x, 0.09, 1.66), (0.1, 0.05, 0.02), 15 * k) for k, x in enumerate((0.0, 0.01, 0.02))]
         grey = strand((0.03, 0.05, 1.70), (0.03, 0.09, 1.66), (0.5, 0.48, 0.45), 45)
         v, t = (np.concatenate(k) for k in zip(*dark, grey, strict=True))
         old = crowd.Person("old", "old", "commoner", (), "", 70, {}, "white")
-        turned, _ = crowd.groomed(v, t, 0, old, 0.0)
+        turned, _ = crowd.groomed(v, t, 0, old)
         self.assertLessEqual(turned[:, 8:11].max(), 1.0)
         self.assertGreater(turned[:, 8:11].min(), 0.3)
 
@@ -81,7 +68,7 @@ class Many(unittest.TestCase):
                 for k in range(4)
             ]
             v, t = (np.concatenate(k) for k in zip(*hairs, strict=True))
-            new, _ = crowd.groomed(v, np.concatenate((faces, t)), 0, dark, 0.0)
+            new, _ = crowd.groomed(v, np.concatenate((faces, t)), 0, dark)
             still = np.abs(new[:15, 8:11] - v[:15, 8:11]).max() < 1e-6
             self.assertEqual(still, pale == 1)
             np.testing.assert_allclose(new[-1, 8:11], crowd.HAIR["dark"], rtol=0.1)
@@ -90,7 +77,7 @@ class Many(unittest.TestCase):
         white = crowd.Person("b", "a", "poor", (), "", 70, hair="white")
         hairs = [strand((0.02 * k, 0.05, 1.70), (0.02 * k, 0.09, 1.66), c, 15 * k) for k, c in enumerate(((0.1, 0.05, 0.02), (0.9, 0.9, 0.8)))]
         v, t = (np.concatenate(k) for k in zip(*hairs, strict=True))
-        new, _ = crowd.groomed(v, t, 0, white, 0.0)
+        new, _ = crowd.groomed(v, t, 0, white)
         self.assertLessEqual(new[:, 8:11].max(), 1.0)
 
     def test_each_person_is_known_by_one_name_and_differs_from_his_double(self):

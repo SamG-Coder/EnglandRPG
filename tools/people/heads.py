@@ -23,12 +23,15 @@ docs/engineering/people/women.md.
 import json
 import os
 import sys
+import zlib
 from functools import lru_cache
 from pathlib import Path
 
 import casts
+import chins
 import face
 import numpy as np
+import traits
 from front import EYE, rims
 from scipy.interpolate import LinearNDInterpolator, RectBivariateSpline, griddata
 from scipy.ndimage import gaussian_filter
@@ -38,9 +41,12 @@ from skull import ramp
 
 HERE = Path(__file__).resolve().parent
 ROWS, COLUMNS = np.arange(60.0, 949.0, 6.0), np.arange(-504.0, 505.0, 6.0)
+BROAD = 2.5  # steps of the grid, about 6 mm on her
+FORMS = 0.85  # of the forms of another face
 UNIT, FROM = 0.02, np.array((0.0, 0.0, 1600.0))  # as makehuman.py packs them
 THROAT = 1440.0, 1482.0  # below it nothing moves, above it everything
 CHIN = 205.0, 250.0  # rows in which the map goes on from the chin to the throat
+LIDS = 8.0, 11.0  # below and above, from their edge to where the skin goes the whole way
 CLOTHS = "veil", "wimple", "coif", "hood", "hat"
 SHORT = 22.0  # the hairs of a face
 
@@ -62,7 +68,20 @@ def shape(name):
         grid = mix.share * every[mix.a] + (1.0 - mix.share) * every[mix.b]
     else:
         grid = every[name]
+    # The other mesh is half a millimetre askew. Nobody's nose shall be.
+    look = casts.named(name)
+    grid = slighter((grid + grid[:, ::-1] * [-1.0, 1.0, 1.0]) / 2, look.small)
+    if look.traits:
+        grid = grid + traits.shift(look.traits)
     return np.where(there[..., None], grid, np.nan)
+
+
+def slighter(grid, small):
+    """A jaw that is narrower by this share."""
+    row, side = ROWS[:, None], abs(COLUMNS)[None]
+    grid = grid.copy()
+    grid[..., 0] *= 1 - small * ramp(355, 260, row) * ramp(110, 185, row) * ramp(40, 190, side)
+    return grid
 
 
 class Body:
@@ -177,6 +196,44 @@ def filled(move):
     return move
 
 
+def broad(move):
+    """Only what is broad in the shape of the other mesh. Its faces are 5 mm wide,
+    so the lids, the lips and the wings of the nose have no form of their own in
+    it. Hers have, and they go along as they are. Below the chin the map folds,
+    and there each place keeps its own shift."""
+    soft = gaussian_filter(move, (BROAD, BROAD, 0), mode="nearest")
+    soft = move + ramp(235, 285, ROWS)[:, None, None] * (soft - move)
+    # The ridge of the brow and the bridge of the nose tell a man from afar. They
+    # are wholly those of a woman.
+    row, side = ROWS[:, None], abs(COLUMNS)[None]
+    hers = ramp(415, 455, row) * ramp(760, 690, row) * np.maximum(ramp(78, 52, side), ramp(528, 560, row) * ramp(330, 260, side))
+    # Below the lids the generator has pouches, which nobody else shall get.
+    hers = np.maximum(hers, ramp(415, 440, row) * ramp(492, 482, row) * ramp(68, 92, side) * ramp(250, 222, side))
+    fine = gaussian_filter(move, (0.8, 0.8, 0), mode="nearest")
+    return soft + hers[..., None] * (fine - soft)
+
+
+def told_apart(grid):
+    """The forms of a face between 3 and 15 mm: cheeks, the hollow that runs from
+    the nose round the mouth, the lips and the chin."""
+    return gaussian_filter(grid, (1.0, 1.0, 0), mode="nearest") - gaussian_filter(grid, (5.5, 5.5, 0), mode="nearest")
+
+
+def lower():
+    """Where these forms come from another head: the lower face without the nose,
+    and only a little of the lips and the chin, or she would look like a man."""
+    row, side = ROWS[:, None], abs(COLUMNS)[None]
+    share = ramp(205, 250, row) * ramp(470, 410, row) * ramp(265, 195, side)
+    share = share * (1 - ramp(100, 62, side) * ramp(332, 350, row))
+    share = share * (1 - 0.85 * ramp(175, 130, side) * ramp(262, 280, row) * ramp(352, 336, row))
+    return (share * (1 - 0.85 * ramp(290, 265, row)))[..., None]
+
+
+def on_grid(body):
+    grid = np.meshgrid(ROWS, COLUMNS, indexing="ij")
+    return LinearNDInterpolator(np.column_stack(body.at()), body.p[body.mapped])(*grid)
+
+
 class Beside:
     """From the ears backward the head moves as one smooth whole, and each ear as
     one piece. Else its front would go with the map, its back with the nearest
@@ -218,11 +275,20 @@ class Shift:
     """How the skin of one form goes from her head to the head of a cast, and
     everything on it."""
 
-    def __init__(self, body, name):
+    def __init__(self, body, name, like=None, light=None):
         p, rows, columns = body.p[body.mapped], *body.at()
-        grid = np.meshgrid(ROWS, COLUMNS, indexing="ij")
-        now = LinearNDInterpolator(np.column_stack((rows, columns)), p)(*grid)
-        self.fields = [RectBivariateSpline(ROWS, COLUMNS, k) for k in np.moveaxis(filled(shape(name) - now), -1, 0)]
+        now, goal = on_grid(body), shape(name)
+        if light is not None:
+            import average
+
+            goal = average.shared(goal, str(light))
+        move = broad(filled(goal - now))
+        if like is not None:
+            # The other mesh has a smooth plate from the temple to the jaw. The
+            # head of `like` lends her the forms that a living face has there.
+            new = filled(now) + move
+            move += FORMS * lower() * (told_apart(filled(like)) - told_apart(new))
+        self.fields = [RectBivariateSpline(ROWS, COLUMNS, k) for k in np.moveaxis(move, -1, 0)]
         self.edge = rims(body.p, body.skin)
         move = self.chin(p, self.by_map(rows, columns), rows)
         self.beside = Beside(p, move, rows, columns)
@@ -260,8 +326,7 @@ class Shift:
         """Nothing at the edges of the lids and in the neck."""
         far = self.edge.query(p[:, [0, 2]])[0]
         near = ramp(-78, -86, p[:, 1])
-        wide = np.where(p[:, 2] < 1599, 9.0, 6.5)
-        return ramp(*THROAT, p[:, 2]) * (1.0 - near * (1.0 - ramp(0, 1, (far - 0.6) / (wide - 0.6))))
+        return ramp(*THROAT, p[:, 2]) * (1.0 - near * (1.0 - ramp(0, 1, (far - 0.6) / (np.where(p[:, 2] < 1599, *LIDS) - 0.6))))
 
 
 def rounded(p):
@@ -274,7 +339,7 @@ def rounded(p):
     return np.column_stack((out * p[:, 0] / far, out * y / far, 0.0 * y))
 
 
-def reshaped(body, shift, full):
+def reshaped(body, shift, full, again=False):
     """The places of a form with the new head."""
     p, by = body.p, np.zeros_like(body.p)
     by[body.mapped] = shift.move if full or not body.far else shift.beside(p[body.mapped], shift.chin(p[body.mapped], shift.by_map(*body.at()), body.at()[0]))
@@ -297,7 +362,7 @@ def reshaped(body, shift, full):
         for i in np.flatnonzero((size < SHORT) & (p[lo][:, 1] < -60) & (p[lo][:, 2] > 1480)):
             move[first[i] : last[i] + 1] = move[first[i]]
         by[own] = np.repeat(move, 3, 0)
-    if full:
+    if full and not again:
         by += rounded(p + by)
     by *= shift.share(p)[:, None]
     by[body.turning()] = 0.0
@@ -322,19 +387,36 @@ def eyed(body, cast):
     return moved
 
 
-def give(folder, name):
-    """Her head and all that lies on it in the shape of this cast."""
+def give(folder, name, again=False, like=None, light=None):
+    """Her head and all that lies on it in the shape of this cast. With
+    `again` her eyes and what she wears there stay. `like` is the grid of a head whose forms
+    her cheeks and her mouth get. `light` is the folder of the light men, from whom
+    average.py makes the measured face that all casts have in common."""
     man, forms = woman(folder)
     full = not man.get("light")
-    shift = Shift(forms[0], name)
+    shift, cast = Shift(forms[0], name, like, light), casts.named(name)
+    before = [body.p for body in forms]
     for body in forms:
-        old = body.p
-        body.p = reshaped(body, shift, full)
-        body.p = eyed(body, casts.named(name))
-        turned(body, old, body.p)
-        body.save()
+        body.p = reshaped(body, shift, full, again)
+        if not again:
+            body.p = eyed(body, cast)
+    below = [Body(folder, item, forms[0].stature) for item in man["items"] if item["slot"] == "wimple"]
+    if not again:
+        below = []
+    lay = [cloth.p for cloth in below]
+    want = chins.wanted(name, cast.age, **cast.chin)
+    if light is None:
+        chins.give(forms, below, want)
+    else:
+        import average
+
+        chins.all_go(forms, below, average.within(forms[0], dict(nose=want.nose, third=want.nose + want.chin)))
+        chins.soft(forms, below, want)
+    for one, old in zip((*forms, *below), (*before, *lay), strict=True):
+        turned(one, old, one.p)
+        one.save()
     for item in man["items"]:
-        if item["slot"] in face.WORN and item["slot"] != "body":
+        if not again and item["slot"] in face.WORN and item["slot"] != "body":
             cloth = Body(folder, item, forms[0].stature)
             high = cloth.p[:, 2] > THROAT[0]
             old = cloth.p.copy()
@@ -353,9 +435,10 @@ def turned(body, old, new):
     body.v[kept, 4:7] = (n / np.maximum(size, 1e-9))[kept]
 
 
-def finish(folder, name, tone="pale", hair=()):
+def finish(folder, name, tone="pale", hair=(), again=False):
     """Skin, brows, lashes, hair and colours for a woman with the shape of this
-    cast. `hair` is another colour than that of the cast."""
+    cast. `hair` is another colour than that of the cast. `again` is for a woman
+    who has the hair of a finished one already."""
     import facepaint
     import features
     import hairdo
@@ -365,7 +448,7 @@ def finish(folder, name, tone="pale", hair=()):
     before = None
     for body in forms:
         hairdo.dyed(body, hair or cast.hair)
-        if not full:
+        if not full and not again:
             hairdo.fuller(body)
             hairdo.finer(body)
         old = body.p.copy()
@@ -377,11 +460,11 @@ def finish(folder, name, tone="pale", hair=()):
         brow, lash = features.hairs(body, cast, rim, full)
         features.coloured(body, cast, brow, lash)
         features.directed(body, old)
-        if not full:
+        if not full and not again:
             hairdo.plaited(body)
         body.save()
     told(folder, man)
-    (facepaint.whole if full else facepaint.paint)(folder, cast, tone, seed=sum(map(ord, name)))
+    (facepaint.whole if full else facepaint.paint)(folder, cast, tone, seed=zlib.crc32(name.encode()) % 1_000_003)
     for body in woman(folder)[1]:
         hairdo.scalp(body)
         body.save()

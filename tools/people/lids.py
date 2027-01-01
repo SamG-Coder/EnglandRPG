@@ -9,10 +9,14 @@ gets a heavier upper lid. Lengths are millimetres.
 import numpy as np
 from front import EYE, opening, rims
 from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter
+from scipy.spatial import cKDTree
 from skull import ramp
 from weld import Skin
 
-CLEAR = 0.9  # that the skin stays outside of the ball
+CLEAR = 0.15  # that the skin stays outside of the ball
+#: How far the lids lie above and below the middle of the eye, in millimetres.
+#: MRD 1 of grown women is 4 to 4.5 and MRD 2 about 5. *Estimate* for the old.
+OPEN = 4.2, 5.0
 SIDE, UP = 86.0, 58.0  # degrees round the ball in which a lid can lie
 
 
@@ -45,17 +49,19 @@ def seen(p, middle, side):
 
 
 def lowered(q, middle, turn):
-    """The places turned down about the line through both eyes."""
+    """The places turned down about the line through both eyes, or up where the
+    turn is less than nothing."""
     d = q - middle
     y = d[:, 1] * np.cos(turn) - d[:, 2] * np.sin(turn)
     z = d[:, 2] * np.cos(turn) + d[:, 1] * np.sin(turn)
-    down = z < d[:, 2]
-    return middle + np.column_stack((d[:, 0], np.where(down, y, d[:, 1]), np.where(down, z, d[:, 2])))
+    right = (z - d[:, 2]) * turn <= 0
+    return middle + np.column_stack((d[:, 0], np.where(right, y, d[:, 1]), np.where(right, z, d[:, 2])))
 
 
 def cleared(p, sections, t, skin, heavy=0.0):
-    """The places with both lids clear of the balls. The upper lid hangs `heavy`
-    millimetres lower than it did."""
+    """The places with both lids at rest and clear of the balls. A lid that shows
+    the whole iris stares. That of a calm grown woman lies OPEN above and below the
+    middle of the eye, and `heavy` millimetres lower on an old one."""
     mesh = Skin(p, skin)
     q = mesh.p
     edge = rims(p, skin)
@@ -66,9 +72,11 @@ def cleared(p, sections, t, skin, heavy=0.0):
         out = q[:, 0] * side
         between = np.interp(out, x, (gaussian_filter(low, 3) + gaussian_filter(high, 3)) / 2)
         near = (out > 8) & (out < 60) & (q[:, 1] < middle[1] + 3) & (abs(q[:, 2] - EYE[1]) < 22)
-        if heavy:
-            share = near * (q[:, 2] > between) * ramp(11.0, 0.5, far) * ramp(15, 22, out) * ramp(48, 42, out)
-            q = np.where(near[:, None], lowered(q, middle, share * heavy / radius), q)
+        above = np.interp(middle[0] * side, x, gaussian_filter(high, 2)) - middle[2] - (OPEN[0] - heavy)
+        under = middle[2] - np.interp(middle[0] * side, x, gaussian_filter(low, 2)) - OPEN[1]
+        for wrong, own in ((max(above, 0.0), q[:, 2] > between), (-max(under, 0.0), q[:, 2] <= between)):
+            share = near * own * ramp(11.0, 0.5, far) * ramp(14, 24, out) * ramp(50, 40, out)
+            q = np.where((near & own)[:, None], lowered(q, middle, share * wrong / radius), q)
         right, up, away = seen(q, middle, side)
         over = near & (abs(right) < SIDE) & (abs(up) < UP) & (away < radius + 9) & (away > radius - 6)
         lack = np.zeros(len(q))
@@ -80,3 +88,46 @@ def cleared(p, sections, t, skin, heavy=0.0):
         d = q - middle
         q = q + push[:, None] * d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
     return mesh.moved(p, q)
+
+
+def evened(p, skin, rest):
+    """The edges of the lids in one bow each. Few faces are left of them, and a
+    corner that lies half a millimetre beside the others looks like a tear. What
+    `rest` marks lies along the edges and goes with them."""
+    mesh = Skin(p, skin)
+    q = mesh.p
+    edges = np.sort(np.concatenate((mesh.t[:, [0, 1]], mesh.t[:, [1, 2]], mesh.t[:, [2, 0]])), 1)
+    edges, count = np.unique(edges, axis=0, return_counts=True)
+    rim = np.unique(edges[count == 1])
+    rim = rim[(abs(abs(q[rim, 0]) - EYE[0]) < 20) & (abs(q[rim, 2] - EYE[1]) < 17) & (q[rim, 1] < -60)]
+    where, by = [], []
+    for side in (1, -1):
+        own = rim[q[rim, 0] * side > 0]
+        out, z = q[own, 0] * side, q[own, 2]
+        line = np.interp(out, (out.min(), out.max()), (z[out.argmin()], z[out.argmax()]))
+        for some in (own[z > line], own[z <= line]):
+            x = q[some, 0]
+            inner = np.minimum(x * side - out.min(), out.max() - x * side)
+            for i, k in enumerate(some):
+                w = np.exp(-0.5 * ((x - x[i]) / 2.6) ** 2)
+                if len(some) < 6 or inner[i] < 1.0:
+                    continue
+                a = np.column_stack((np.ones(len(x)), x - x[i], (x - x[i]) ** 2)) * np.sqrt(w)[:, None]
+                bow = np.linalg.lstsq(a, q[some][:, 1:] * np.sqrt(w)[:, None], rcond=None)[0][0]
+                where.append(q[k])
+                by.append(np.r_[0.0, bow - q[k, 1:]] * ramp(1.0, 3.0, inner[i]))
+    where, by = np.array(where), np.array(by)
+    tree = cKDTree(where)
+
+    def along(places, wide):
+        far, who = tree.query(places, 3)
+        w = 1.0 / (far + 0.05) ** 2
+        return (by[who] * w[..., None]).sum(1) / w.sum(1, keepdims=True) * np.exp(-((far[:, :1] / wide) ** 2))
+
+    new = p.copy()
+    near = np.flatnonzero((p[:, 1] < -60) & (abs(p[:, 2] - EYE[1]) < 25) & (abs(p[:, 0]) < 60))
+    face_, others = np.zeros(len(p), bool), np.zeros(len(p), bool)
+    face_[mesh.own], others[rest] = True, True
+    new[near[face_[near]]] += along(p[near[face_[near]]], 1.6)
+    new[near[others[near]]] += along(p[near[others[near]]], 2.4)
+    return new

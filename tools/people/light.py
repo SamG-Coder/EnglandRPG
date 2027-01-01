@@ -623,7 +623,9 @@ def write(out, form, flat, girdle, hair, eyes, high):
     items, names = [], set()
     for slot in dict.fromkeys(it[0] for it in flat):
         own = [it for it in flat if it[0] == slot]
-        budget = SHARES.get(slot, 0.05) * faces
+        # Without a coat over it a shirt is as much of him as that.
+        bare = slot == "shirt" and not any(it[0] in COATS for it in flat)
+        budget = SHARES.get("cote" if bare else slot, 0.05) * faces
         total = sum(len(t) for *_, t in own)
         source = own[0][1]
         parted = source["asset"].startswith("parted")

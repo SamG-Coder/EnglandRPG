@@ -59,6 +59,57 @@ On Ellen the cheekbones come to 137 mm and the mouth to 48 mm. The breadth of he
 
 The red of cheeks and nose, veins and a few freckles come from [skin.py](../../../tools/people/skin.py). An earlier state had left all of that out, and her face looked like wax. DLSS 5 was not the reason: with it switched off she looked the same. It does take the small reflection off her eyes, as it does with the men.
 
+### Measured against living faces
+
+On 31 December 2026 the owner found the chins wrong and asked for data, depth and a heat map. Every new head goes through these two tools before anybody looks at it with skin on:
+
+- [anthropometry.py](../../../tools/people/anthropometry.py) finds the landmarks that anatomists use on a head and prints each length and angle beside the published mean, with how many spreads it is off. Beyond 2 is a fault, between 1 and 2 only on purpose.
+- [compare.py](../../../tools/people/compare.py) draws a head without skin and light from the front, both three quarters, both profiles, below and above: `depth` with a line for every 4 mm, `heat` with how far each place lies before or behind the measured average, up to 6 mm.
+
+| Millimetres or degrees, mean and one spread | Women | Men | Source |
+|---|---:|---:|---|
+| Nose to lips (sn-sto) | 20.4 (±2.5) | 22.5 (±2.5) | 3D norms |
+| Lips to hollow (sto-sl) | 17.6 (±2.2) | 19.1 (±2.8) | 3D norms |
+| Lips to under the chin (sto-me) | 46.1 (±4.2) | 50.5 (±4.6) | follows from the others |
+| Nose to under the chin (sn-me) | 66.4 (±4.8) | 73.0 (±5.2) | 3D norms |
+| Root to base of the nose (n-sn) | 48.6 (±3.7) | 52.3 (±4.0) | Survey |
+| Root of the nose to under the chin (n-me) | 113.0 (±5.8) | 122.6 (±6.9) | Survey |
+| Lower third of the face (sn-me of n-me) | 0.58 (±0.02) | 0.58 (±0.02) | follows from the others |
+| Breadth of the mouth (ch-ch) | 47.9 (±3.4) | 50.7 (±3.8) | 3D norms |
+| Breadth of the nose (al-al) | 32.5 (±2.3) | 36.1 (±2.5) | 3D norms |
+| How far the nose stands out (prn-sn) | 19.8 (±2.7) | 21.1 (±2.7) | Survey, all |
+| Angle at the root of the nose (g-n-prn) | 143.6 (±6.4) | 141.0 (±9.0) | 3D norms |
+| Angle under the nose (prn-sn-ls) | 102.8 (±14.0) | 108.2 (±13.2) | 3D norms |
+| Angle of the profile with the nose (n-prn-pg) | 132.1 (±4.1) | 132.8 (±4.7) | 3D norms |
+| Breadth at the cheekbones (zy-zy) | 133.8 (±6.2) | 142.9 (±6.7) | Survey |
+| Breadth at the corners of the jaw (go-go) | 108.5 (±8.2) | 119.9 (±10.0) | Survey |
+| Jaw of cheekbones (go-go of zy-zy) | 0.81 (±0.05) | 0.84 (±0.05) | follows from the others |
+| Angle in the hollow (li-sl-pg) | 128.8 (±13.4) | 129.2 (±11.6) | 3D norms |
+| Angle of the profile (n-sn-pg) | 164.7 (±4.3) | 165.7 (±4.9) | 3D norms |
+| Upper lip behind the line nose-chin | 4.6 (±2.5) | 6.0 (±1.9) | 3D norms |
+| Lower lip behind the line nose-chin | 2.3 (±2.3) | 4.0 (±2.0) | 3D norms |
+| Pad to under the chin (pg-me) | 12.1 (±3.0) | 12.9 (±3.2) | Spain |
+| Between the pupils | 61.2 (±3.1) | 64.0 (±3.4) | Survey |
+
+- **3D norms**: 535 Caucasian men and women of the 3D Facial Norms database, in [doi 10.1055/s-0040-1712071](https://www.thieme-connect.com/products/ejournals/html/10.1055/s-0040-1712071), tables 4 and 5.
+- **Survey**: 3997 workers measured with calipers, here the White ones of all ages, [Anthrotech report to NIOSH, 2004](https://nap.nationalacademies.org/resource/11815/Anthrotech_report.pdf). **Survey, all**: everybody in it, [Zhuang and Bradtmiller 2005](https://doi.org/10.1080/15459620500324727), table VI.
+- **Spain**: 50 women and 50 men of about 22, [PMC6714104](https://pmc.ncbi.nlm.nih.gov/articles/PMC6714104/), table 2.
+- Where calipers and pictures in space differ, the tool uses what it can measure in the same way. The breadth of the jaw is the greatest of the skin there, as with calipers. In the 3D norms the corner of the jaw is a point on its lower edge, and women have 96.9 mm.
+- **Not found**: the breadth of the soft chin. That of the bone between its tubercles is 23.2 mm in 216 women and 28.2 mm in 203 men ([PMC7345472](https://pmc.ncbi.nlm.nih.gov/articles/PMC7345472/)), so her chin is as much narrower. The angle between chin and neck: papers give 84 to 119 degrees by posture and landmark, so nothing is held against it. How far the eye lies behind the brow.
+
+What the tools showed on the eighteen women of York:
+
+| | Women before | Men | Cause |
+|---|---:|---:|---|
+| Angle at the root of the nose | 164°, 3.1 spreads too flat | 0.3 spreads | makehuman.py had pushed the head 8.3 mm back from the eyes and the brow 4.4 mm more. So the forehead sloped back, the nose ran into it without a dip, and the eyes stood out |
+| Forehead, chin | 4 to 7 mm behind the average | | the same |
+| Lips to under the chin | 1.7 spreads short | 0.7 | the chin of the other mesh ends in a shelf |
+| Sides of the face from ear to jaw | up to 11 mm too far out | | the same |
+
+So [average.py](../../../tools/people/average.py) makes one average head. It is the average of all casts, with their forehead back where it belongs, and with a quarter of the 16 different undamaged heads of the generator in it. These are men, and with more of them the women looked like men from the front, though every measure was right. The landmarks are brought to the means of the table. *Estimate*: the ridge of the nose between its root and its tip is straight. Each woman is this average and what is her own: how her cast differs from the mean of all casts, by at most 4 mm. At the end every measure of hers that is still farther than 1.3 spreads from the mean comes back to that, and her lips to 0.6. The lids, the lips, the wings of the nose and all else that is fine stay as they are.
+
+A wimple is held 7 mm below her chin, however low that lies. Before, the line was fixed, ran across a long chin, and the cloth got tangled. linen.py measures how much of the cloth is bent back on itself and tries again a little lower until it lies well.
+
 ## Skin
 
 **C** The owner's decision of 25 December: skin goes by rank and work. Women are at home and in the house for most of the day, so they are fair, and only those who stand in the market or come from the country are reddened by sun and wind. None is tanned. The two tones stand in [complexion.py](../../../tools/people/complexion.py).
@@ -109,12 +160,26 @@ The pose of the men tells an arm from a hip by how far out it lies, so there is 
 
 ### Their heads
 
-The generator knows men only. Heads that were stretched from those of men, or mixed from them, looked damaged or male. So their shape comes from elsewhere: [MakeHuman](https://github.com/makehumancommunity/makehuman) has adult female shapes, released under CC0, and [makehuman.py](../../../tools/people/makehuman.py) lays the skin of our map over them once. It reads the shapes of grown women only, never those of children or men, and never the body.
+The generator knows men only. Heads that were stretched from those of men, or mixed from them, looked damaged or male. So their broad shape comes from elsewhere: [MakeHuman](https://github.com/makehumancommunity/makehuman) has adult female shapes, released under CC0, and [makehuman.py](../../../tools/people/makehuman.py) lays the skin of our map over them once. It reads the shapes of grown women only, never those of children, and never the body. [traits.py](../../../tools/people/traits.py) reads one grown man too, for the difference between them.
 
 - [casts.py](../../../tools/people/casts.py) lists ten heads and says how old the skin is, how deep the lines are, the colours, the brows and the lids. Seven more women stand between two of the ten. **C** All of these faces are made up. No living or painted person was used.
 - [heads.py](../../../tools/people/heads.py) brings a fitted woman onto one of them, light or full. Her skin goes to the new shape by the map. The neck and the edges of her lids stay, and from the ears backward the head moves as one smooth whole.
-- [features.py](../../../tools/people/features.py) evens out small steps, brings the lids over the balls of the eyes and lays brows and lashes anew. [hairdo.py](../../../tools/people/hairdo.py) brings the hair onto the new head, below the cloth or into two plaits of three tresses. [facepaint.py](../../../tools/people/facepaint.py) paints the face: only pores and small veins of the source stay.
+- [features.py](../../../tools/people/features.py) brings the lids to rest, closes the corners of the mouth and lays brows and lashes anew. [hairdo.py](../../../tools/people/hairdo.py) brings the hair onto the new head, below the cloth or into two plaits of three tresses. [facepaint.py](../../../tools/people/facepaint.py) paints the face, with the skin of [living.py](../../../tools/people/living.py).
 - **C** All of them are fair. Who sells in the market is a little reddened, and nobody is tanned.
+
+On 31 December 2026 the first of these faces were found to look like dolls beside the men. [relief.py](../../../tools/people/relief.py) draws a face as maps of depth, form, cuts and sides, and against the men it showed why:
+
+| What was wrong | Measured | Now |
+|---|---|---|
+| Her map of the skin was one even colour with rouge, lips and brows on it, and a sheet had left stripes | a third to a half of the unevenness of the men | blotches, blood, freckles and moles at their real breadth in millimetres, for each woman her own, on the same fair tone |
+| The mesh of the other head has faces 5 mm wide. Lids, lips and nostrils had no form of their own, and from temple to jaw she was one plate | | only what is broader than 6 mm comes from there. The hollow from the nose round the mouth and the cheek come from an undamaged head of the generator |
+| The lids showed the whole iris | up to 11.2 mm open, the men 7.8 to 9.8 | 4.2 mm above the middle of the eye and 5 mm below it, lower on the old. *Estimate* |
+| Folds were lines in the map | slope 0.3 to 0.5, a man of 34 has 0.05 to 0.07 | 0.09 to 0.14. The two folds beside the mouth are in the shape, the fine lines half as steep and broader |
+| The gap between the lips ran on beyond their red and bent down | about 5 mm | it ends with the red, and the corners lie level |
+
+The bridge of the nose, the ridge of the brow and the jaw are wholly those of the other mesh, for they tell a man from afar. The bridge is 13 to 18 mm broad on most of them, against 16 to 21 on the men, and the jaw 0.78 of the cheekbones on most, against 0.84 to 0.97. A head tilts by one to three degrees as somebody stands. Turn a picture by that before you judge whether a chin is straight.
+
+[anew.py](../../../tools/people/anew.py) gives a finished woman such a face and leaves her body and clothes as they are.
 
 Nobody may seem to be the sister of another. [apart.py](../../../tools/people/apart.py) compares eyes, nose and mouth alone. Between any two of the ten the same places lie at least 2.5 mm apart on average, for most pairs 3 to 5. The corners of every mouth are level to 0.2 mm. The red of the mouth is 40 to 52 mm broad, measured a little inside of its corners.
 

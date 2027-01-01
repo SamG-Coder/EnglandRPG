@@ -86,7 +86,7 @@ PEOPLE = (
     her(
         "baker", "wife-apron", "craftsman", (*STALL, *CRAFT[6:], "maidservant"), 32,
         "In a dull green kirtle with a linen apron, light hair under a kerchief",
-        head="goodwife", hair="light", shade="half",
+        hair="light", shade="half",
     ),
     her(
         "merchant-wife", "wife", "merchant", HOUSE, 39,

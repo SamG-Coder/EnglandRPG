@@ -187,6 +187,13 @@ class Woman:
         self.points.append(p[own])
         self.normals.append(n[own])
 
+    def chin(self):
+        """How low her chin goes."""
+        import chins
+        import heads
+
+        return chins.marks(heads.woman(self.folder)[1][0]).lowest
+
     def on(self, polar, turn, lift=GAP):
         """A place on her hair."""
         polar, turn = np.broadcast_arrays(np.radians(polar), np.radians(turn))
@@ -417,6 +424,20 @@ def fallen(her, seed, under=(), long=1.0):
 #: The upper edge of a wimple, from below the chin over the jaw to the temples.
 CHIN = ((0.0, 18.0, 38.0, 54.0, 68.0, 80.0, 96.0), (1491.0, 1495.0, 1512.0, 1543.0, 1584.0, 1618.0, 1640.0))
 
+UNDER = 7.0, 18.0, 12.0, 24.0  # millimetres that it runs below her chin, tried in this order
+SMOOTH = 0.015  # of the places of a cloth that lies well are bent back on themselves at most
+
+
+def folded(grids):
+    """How much of a cloth is bent back on itself from one place to the next. On cloth
+    that got tangled it is five to ten times as much as on any other."""
+
+    def one(g):
+        n = unit(np.cross(np.diff(g, axis=0)[:, :-1], np.diff(g, axis=1)[:-1]))
+        return ((n[1:] * n[:-1]).sum(-1) < 0).mean() + ((n[:, 1:] * n[:, :-1]).sum(-1) < 0).mean()
+
+    return max(one(np.asarray(g)) for g in grids.values())
+
 
 def oblong(wide, deep=226.0):
     """A strip that hangs a little longer at its sides."""
@@ -429,9 +450,22 @@ def oblong(wide, deep=226.0):
 
 def bound(her, seed):
     """The wimple: below the chin, up both sides of the face and pinned at the
-    temples, where the veil goes over it."""
+    temples, where the veil goes over it. If it gets tangled it is held lower."""
+    best = None
+    for under in UNDER:
+        chart, grids = strip(her, seed, under)
+        bent = folded(grids)
+        if best is None or bent < best[0]:
+            best = bent, chart, grids
+        if bent < SMOOTH:
+            break
+    return best[1:]
+
+
+def strip(her, seed, under):
     turn = np.linspace(0.0, 96.0, 97)
-    high = PchipInterpolator(*CHIN)(turn)
+    # A line across a long chin instead of below it, and the cloth gets tangled.
+    high = PchipInterpolator(*CHIN)(turn) + min(her.chin() - under - CHIN[1][0], 0.0) * (1.0 - ramp(turn, 14.0, 58.0))
     a = np.radians(turn)
     line = np.stack((np.sin(a), -np.cos(a), 0.0 * a), 1) * gaussian_filter(her.side(high, a) + 2.0, 1.5)[:, None]
     line += np.stack((0.0 * a, 0.0 * a + MIDDLE[1], high), 1)
