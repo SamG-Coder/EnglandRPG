@@ -746,7 +746,7 @@ mod tests {
 
     #[test]
     fn village_road_and_york_have_sounds_by_day_and_by_night() {
-        for name in ["village", "way", "york"] {
+        for name in ["village", "way", "york", "camp", "tweed"] {
             let place = Place::known(name).unwrap().unwrap();
             let mut voice = Voice::new(HALL, place);
             for hour in [12., 23.] {

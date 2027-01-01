@@ -371,8 +371,10 @@ mod tests {
 
     #[test]
     fn while_people_speak_the_next_piece_comes_soon() {
-        let mut score = Score::default();
-        score.wait = RESTS[1];
+        let mut score = Score {
+            wait: RESTS[1],
+            ..Score::default()
+        };
         score.update(Mood::Village, LONG, 1.);
         assert!(score.reads.is_none() && score.wait > RESTS[0]);
         score.update(Mood::Village, 2., 1.);
