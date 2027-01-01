@@ -363,7 +363,7 @@ Use `.\Rain.cmd --mute` for a silent session. The game also continues silently i
 
 ### Start menu
 
-`EnglandRPG.exe` opened without arguments shows a start menu if a file `play.json` lies beside it: Continue, New Game, Load Game, Settings and Quit. The menu is painted without the graphics card and is there at once. The village then loads in the same window. **Esc → Main menu** saves the village and goes back. The settings are the ones of the pause menu, and **Settings → Dev → Demo scenes** starts the scenes that `play.json` lists.
+`EnglandRPG.exe` opened without arguments shows a start menu if a file `play.json` lies beside it: Continue, New Game, Load Game, Settings and Quit. The menu is painted without the graphics card and is there at once, on a leaf like those of the book. The village then loads in the same window, and sheets with maps, things of the time and the keys follow each other meanwhile ([what they say](history/loading.md)). **Esc → Main menu** saves the village and goes back. The settings are the ones of the pause menu, and **Settings → Dev → Demo scenes** starts the scenes that `play.json` lists.
 
 **New Game** shows [where the story can begin](story/beginnings.md) if `play.json` names more than one beginning: the places stand beside each other as pictures, with the person whom one plays there and one line. The mouse, the arrows or the stick go from one to the other, and a click, **Enter** or **A** begins. Each beginning has the id that it has in `assets/story/beginnings.json`, a picture, how far to the right in it its person stands, and a command line of its own if it does not begin in the village:
 

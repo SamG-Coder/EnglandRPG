@@ -1,8 +1,8 @@
-//! Where a new game can begin: the places stand beside each other as pictures
-//! that the game itself has made, each with its person in it, and below them
-//! the name of the place and one line. The one that he has before him is wider
-//! and light, the others wait in the shade.
-use super::{Align, Canvas, GOLD, PAPER, Rect, SOFT, title::View};
+//! Where a new game can begin: the places stand beside each other on a wide
+//! sheet, as pictures that the game itself has made, each with its person in it
+//! and a frame of the pen round it. Below them stand the name of the place and
+//! one line. The one that he has before him is wider, the others are pale.
+use super::{Align, Canvas, Mark, Soft, Word, title::View};
 use anyhow::{Context, Result};
 use std::{
     collections::HashMap,
@@ -12,8 +12,15 @@ use std::{
 
 /// The one before him is so many times as wide as another one.
 const WIDER: f32 = 1.55;
-/// How much light the others keep.
-const SHADE: f32 = 0.34;
+/// How much of the others has faded.
+const FADED: f32 = 0.55;
+/// What is left free on both sides, as a share of the width, and between two
+/// of them, in steps.
+const ASIDE: f32 = 0.055;
+const APART: f32 = 30.;
+/// From the top of the sheet to the pictures and to their feet, in steps of
+/// which the window has 1000.
+const PICTURES: [f32; 2] = [186., 724.];
 
 struct Picture {
     size: [usize; 2],
@@ -59,85 +66,72 @@ fn picture(path: &Path) -> Option<Arc<Picture>> {
 pub(super) fn columns(count: usize, focus: usize, wide: u32) -> Vec<[u32; 2]> {
     let share = |i: usize| if i == focus { WIDER } else { 1. };
     let all: f32 = (0..count).map(share).sum();
-    let mut from = 0.;
+    let free = ASIDE * wide as f32;
+    let mut from = free;
     (0..count)
         .map(|i| {
             let start = from;
-            from += share(i) / all * wide as f32;
+            from += share(i) / all * (wide as f32 - 2. * free);
             [start.round() as u32, from.round() as u32]
         })
         .collect()
 }
 
-/// What lies behind the words.
-pub(super) fn ground(view: &View, [w, h]: [u32; 2]) -> Vec<[u8; 4]> {
-    let mut pixels = vec![[14, 17, 16, 255]; (w * h) as usize];
+/// The whole sheet, which covers the window.
+pub(super) fn write(view: &View, it: &mut Canvas, [w, _]: [u32; 2]) {
+    let unit = it.brush.unit;
     let columns = columns(view.pictures.len(), view.focus, w);
-    for (i, ([left, right], (path, middle))) in columns.into_iter().zip(&view.pictures).enumerate()
-    {
-        let Some(it) = picture(path) else { continue };
-        let light = if i == view.focus { 1. } else { SHADE };
-        let [iw, ih] = it.size;
-        // As high as the window, and round the person as far as the column
-        // goes. Where a picture ends it is drawn larger.
-        let across = (right - left).max(1) as f32;
-        let step = (ih as f32 / h as f32).min(iw as f32 / across);
-        let x0 = (middle * iw as f32 - 0.5 * across * step).clamp(0., iw as f32 - across * step);
-        let y0 = 0.5 * (ih as f32 - h as f32 * step);
-        let at = |x: usize, y: usize, k: usize| f32::from(it.data[3 * (y * iw + x) + k]);
-        for y in 0..h {
-            let v = (y0 + (y as f32 + 0.5) * step - 0.5).clamp(0., (ih - 1) as f32);
-            let (row, fy) = (v as usize, v.fract());
-            let below = (row + 1).min(ih - 1);
-            // Darker towards the foot, where the words stand.
-            let down = y as f32 / h as f32;
-            let dark = light * (1. - 0.78 * ((down - 0.55) / 0.45).clamp(0., 1.).powf(1.4));
-            for x in left..right {
-                let u = (x0 + ((x - left) as f32 + 0.5) * step - 0.5).clamp(0., (iw - 1) as f32);
-                let (col, fx) = (u as usize, u.fract());
-                let next = (col + 1).min(iw - 1);
-                let mix = |k| {
-                    let top = at(col, row, k) * (1. - fx) + at(next, row, k) * fx;
-                    let low = at(col, below, k) * (1. - fx) + at(next, below, k) * fx;
-                    ((top * (1. - fy) + low * fy) * dark) as u8
-                };
-                pixels[(y * w + x) as usize] = [mix(0), mix(1), mix(2), 255];
-            }
-        }
-    }
-    pixels
-}
-
-/// The names, the lines and the edges between two pictures.
-pub(super) fn words(view: &View, it: &mut Canvas, [w, h]: [u32; 2]) {
-    let scale = it.area.scale;
-    let tall = (h as f32 / scale) as i32;
-    let columns = columns(view.pictures.len(), view.focus, w);
+    it.picture("sunrise", [136., 114.], 62.);
+    it.heading("Where it begins", [188, 138], 36., 900.);
     for (i, (column, line)) in columns.iter().zip(&view.lines).enumerate() {
-        let [left, right] = column.map(|x| (x as f32 / scale) as i32);
         let hot = i == view.focus;
-        if i > 0 {
-            it.fill(Rect(left - 1, 0, 2, tall), [8, 9, 8], 0.9);
+        let half = (0.5 * APART * unit) as u32;
+        let [left, right] = [column[0] + half, column[1] - half];
+        let [top, foot] = PICTURES.map(|y| (y * unit) as u32);
+        let (path, middle) = &view.pictures[i];
+        if let Some(own) = picture(path) {
+            let gone = if hot { 0. } else { FADED };
+            let [iw, ih] = own.size.map(|n| n as f32);
+            let (wide, high) = ((right - left) as f32, (foot - top) as f32);
+            // As high as its frame, and round the person as far as that goes.
+            let step = (ih / high).min(iw / wide);
+            let x0 = (middle * iw - 0.5 * wide * step).clamp(0., iw - wide * step);
+            let y0 = 0.5 * (ih - high * step);
+            let at =
+                |x: usize, y: usize, k: usize| f32::from(own.data[3 * (y * own.size[0] + x) + k]);
+            it.brush.miniature([left, top, right, foot], gone, |x, y| {
+                let u = (x0 + (x as f32 + 0.5) * step - 0.5).clamp(0., iw - 1.);
+                let v = (y0 + (y as f32 + 0.5) * step - 0.5).clamp(0., ih - 1.);
+                let (col, row) = (u as usize, v as usize);
+                let (next, below) = (
+                    (col + 1).min(own.size[0] - 1),
+                    (row + 1).min(own.size[1] - 1),
+                );
+                [0, 1, 2].map(|k| {
+                    let high = at(col, row, k) * (1. - u.fract()) + at(next, row, k) * u.fract();
+                    let low = at(col, below, k) * (1. - u.fract()) + at(next, below, k) * u.fract();
+                    high * (1. - v.fract()) + low * v.fract()
+                })
+            });
         }
-        let inside = left + 34;
-        let y = tall - 186;
-        let size = if hot { 46. } else { 30. };
-        it.heading(&line.label, inside, y, size, if hot { PAPER } else { SOFT });
+        let [x0, x1] = [left, right].map(|x| (x as f32 / unit) as i32);
+        let [y0, y1] = PICTURES.map(|y| y as i32);
+        let tone = if hot { Mark } else { Soft };
+        let round =
+            |more: i32| super::Rect(x0 - more, y0 - more, x1 - x0 + 2 * more, y1 - y0 + 2 * more);
+        it.frame(round(0), if hot { 3. } else { 1.6 }, tone);
+        if hot {
+            it.frame(round(7), 1.3, tone);
+        }
+        let room = (x1 - x0) as f32;
+        let high = if hot { 36. } else { 27. };
+        it.heading(&line.label, [x0 + 12, 796], high, room - 8.);
         if !hot {
             continue;
         }
-        it.rule(inside, y + 42, right - 46);
-        it.diamond((right - 40) as f32, (y + 42) as f32, 4., GOLD);
-        let wide = (right - left - 80) as f32;
-        for (k, row) in it.lines(&line.value, 21., wide).iter().enumerate() {
-            it.text(
-                row,
-                [inside, y + 74 + 29 * k as i32],
-                21.,
-                PAPER,
-                Align::Left,
-            );
+        for (k, row) in it.lines(&line.value, 27., room).iter().enumerate() {
+            let y = 834 + 32 * k as i32;
+            it.text(row, [x0 + 4, y], 27., Word, Align::Left);
         }
     }
-    it.caption("WHERE IT BEGINS", 34, 44);
 }

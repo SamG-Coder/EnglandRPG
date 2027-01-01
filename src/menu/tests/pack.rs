@@ -21,7 +21,13 @@ fn pack(count: u8, view: PackView) -> Panel {
     let shown = rows.iter_mut().take(view.rows());
     for (i, slot) in (view.first..count).zip(shown) {
         let worn = usize::from(i % 2);
-        *slot = Some(row(NAMES[worn], ["", "worn"][worn]));
+        let mut own = row(NAMES[worn], ["", "worn"][worn]);
+        if view.shelf.has_quests() {
+            own.seal = Some(crate::parish::goals::Seal::of(
+                crate::parish::goals::Kind::Story,
+            ));
+        }
+        *slot = Some(own);
     }
     p.scene.stock = Some(Stock {
         who: "Nicholas Smyth",

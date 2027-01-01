@@ -62,7 +62,7 @@ class Bound(unittest.TestCase):
             self.assertEqual((img.mode, *img.size), ('RGBA', *(round(v*bind.leaf.FINE) for v in self.plan['size'])))
         p = self.plan
         self.assertLessEqual(p['rows']+p['row']*p['count'], p['band'][1])
-        self.assertLess(sum(f.stat().st_size for f in BOOK.iterdir()), 12e6)
+        self.assertLess(sum(f.stat().st_size for f in BOOK.iterdir()), 13e6)
 
 
 if __name__ == '__main__':

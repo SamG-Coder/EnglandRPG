@@ -76,9 +76,15 @@ fn shares(takes: [f32; 3], much: f32) -> [[f32; 4]; THICK] {
 
 impl<'a> Canvas<'a> {
     pub fn new(ready: &'a mut Ready) -> Self {
+        let unit = ready.size[1] as f32 / PLAN.size[1];
+        Self::on(ready, unit)
+    }
+
+    /// Any other skin, and how many pixels one step has there.
+    pub fn on(ready: &'a mut Ready, unit: f32) -> Self {
         Self {
             pixels: ready.leaf.clone(),
-            unit: ready.size[1] as f32 / PLAN.size[1],
+            unit,
             ready,
         }
     }
@@ -104,6 +110,31 @@ impl<'a> Canvas<'a> {
     fn cut(&mut self, cut: &store::Cut, [left, top]: [i32; 2]) {
         for ([x, y], cell) in cut.cells() {
             self.lay(left + x, top + y, cell);
+        }
+    }
+
+    /// A painted picture within these four sides, in pixels. So much of it has
+    /// gone, and one sees the skin.
+    pub fn miniature(
+        &mut self,
+        [x0, y0, x1, y1]: [u32; 4],
+        gone: f32,
+        colour: impl Fn(u32, u32) -> [f32; 3],
+    ) {
+        let [w, h] = self.ready.size.map(|n| n as u32);
+        for y in y0..y1.min(h) {
+            for x in x0..x1.min(w) {
+                let at = (y * w + x) as usize;
+                let bare = self.ready.leaf[at];
+                let paint = colour(x - x0, y - y0);
+                for i in 0..3 {
+                    // Its grain shows through the paint.
+                    let skin = f32::from(bare[i]);
+                    let paint = paint[i] * (0.86 + 0.16 * skin / 230.);
+                    let v = paint + (skin - paint) * gone;
+                    self.pixels[at][i] = v.min(f32::from(bare[3])) as u8;
+                }
+            }
         }
     }
 
@@ -227,7 +258,9 @@ impl<'a> Canvas<'a> {
         let shares = shares(ink.takes(), much);
         let line = (y * self.unit).round() as i32;
         for (turn, sign) in text.chars().enumerate() {
-            if let Some(it) = self.ready.letter(hand, sign, turn, high * self.unit) {
+            let own = self.ready.letter(hand, sign, turn, high * self.unit);
+            let strange = || store::strange(sign, high * self.unit).map(|it| it.1.into());
+            if let Some(it) = own.or_else(strange).filter(|_| sign != ' ') {
                 let left = (x * self.unit).round() as i32 + it.left;
                 for (i, ink) in it.ink.iter().enumerate().filter(|(_, ink)| **ink > 0.004) {
                     let [a, b] = [i % it.size[0], i / it.size[0]].map(|n| n as i32);
@@ -304,6 +337,24 @@ impl<'a> Canvas<'a> {
                 let there = (inside + 0.5).min(1.) * much * rim;
                 let [r, g, b] = takes.map(|takes| (-takes * there).exp());
                 self.lay(x, y, [r, g, b, 0.]);
+            }
+        }
+    }
+
+    /// A round dab of paint in this colour, with a line of the pen round it.
+    pub fn dab(&mut self, [x, y]: [f32; 2], radius: f32, colour: [f32; 3]) {
+        let takes = colour.map(|c| -c.max(0.02).ln());
+        let r = radius * self.unit;
+        let [cx, cy] = [x, y].map(|v| v * self.unit);
+        for v in (cy - r - 1.) as i32..=(cy + r + 1.) as i32 {
+            for u in (cx - r - 1.) as i32..=(cx + r + 1.) as i32 {
+                let away = (u as f32 + 0.5 - cx).hypot(v as f32 + 0.5 - cy);
+                let share = (r - away + 0.5).clamp(0., 1.);
+                let half = (0.09 * r).max(0.5);
+                let edge = (half - (away - r).abs() + 0.5).clamp(0., 1.);
+                let pen = Ink::Brown.takes();
+                let [r, g, b] = [0, 1, 2].map(|i| (-takes[i] * share - 0.9 * pen[i] * edge).exp());
+                self.lay(u, v, [r, g, b, 0.]);
             }
         }
     }

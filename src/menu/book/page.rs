@@ -133,7 +133,8 @@ fn tabs(canvas: &mut Canvas, view: PackView, hover: Option<Action>) {
             canvas.wash(ring, OCHRE, 0.42);
             frame(canvas, ring, 2.1);
         }
-        let over = hover == Some(to);
+        let here = |it| matches!(it, Action::Open(Page::Pack(it)) if it == view);
+        let over = hover == Some(to) || own && hover.is_some_and(here);
         if over {
             canvas.wash(ring, OCHRE, if own { 0.3 } else { LIT });
         }

@@ -27,6 +27,9 @@ pub use {book::width, keys::named};
 pub const TRIAL_SECS: u8 = 15;
 const WIDTH: i32 = 520;
 const HEIGHT: i32 = 640;
+/// The leaf round that (assets/book/menu.png), and how far its edge is away.
+const LEAF: [f32; 2] = [620., 775.];
+const MARGIN: [f32; 2] = [50., 67.5];
 pub const BYTES: u64 = (WIDTH * HEIGHT * 4 * 4) as u64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,9 +215,10 @@ impl Geometry {
     }
 
     pub fn new([w, h]: [u32; 2]) -> Self {
-        let scale = (h as f32 / 840.).min(w as f32 / 650.).min(2.);
+        let scale = (h as f32 / 840.).min(w as f32 / 690.).min(2.);
         let size = [WIDTH, HEIGHT].map(|n| ((n as f32) * scale).round().max(1.) as u32);
-        let indent = ((w as f32 * 0.074).min(144. * scale)) as u32;
+        let least = MARGIN[0] * scale + 2.;
+        let indent = (w as f32 * 0.074).min(144. * scale).max(least).ceil() as u32;
         Self {
             origin: [
                 indent.min(w.saturating_sub(size[0]) / 2),
@@ -223,6 +227,13 @@ impl Geometry {
             size,
             scale,
         }
+    }
+
+    /// The corner of the leaf on which the page stands, and how large that is.
+    pub fn leaf(self) -> ([u32; 2], [u32; 2]) {
+        let wide = |n: f32| (n * self.scale).round() as u32;
+        let corner = [0, 1].map(|i| self.origin[i].saturating_sub(wide(MARGIN[i])));
+        (corner, LEAF.map(wide))
     }
 }
 
@@ -695,7 +706,13 @@ impl Panel {
                         .enabled(opts != self.current || self.feedback == Feedback::SaveFailed),
                 );
             }
-            Page::Keys => out.push(footer(Back, "Back", false)),
+            // It is long, so the button lies lower than elsewhere.
+            Page::Keys => out.push(Button::new(
+                Back,
+                Rect(10, keys::END, 240, HEIGHT - keys::END),
+                "Back",
+                Secondary,
+            )),
             Page::Audio => {
                 for (i, (bus, _, value)) in audio_rows(opts.audio).into_iter().enumerate() {
                     let y = 160 + 57 * i as i32;

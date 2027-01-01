@@ -1,0 +1,61 @@
+[
+ {"map": 0},
+ {"things": {"title": "The king's coins", "sign": "purse", "things": [
+  {"sign": "farthing", "name": "Farthing", "text": "Four of them make a penny", "size": 1.1},
+  {"sign": "penny", "name": "Penny", "text": "Of silver, with the head of the king", "size": 1.1},
+  {"sign": "groat", "name": "Groat", "text": "Four pence, with the king's head and his crown", "size": 1.1},
+  {"sign": "half-noble", "name": "Half noble", "text": "Of gold: three shillings and four pence", "size": 1.1},
+  {"sign": "noble", "name": "Noble", "text": "Six shillings and eight pence. The king stands in his ship", "size": 1.1}],
+  "below": "12 pence are a shilling and 20 shillings a pound, but nobody strikes a coin for either."}},
+ {"things": {"title": "From the field to the loaf", "sign": "corn", "things": [
+  {"sign": "sickle", "name": "Sickle", "text": "Wheat and rye are cut with a toothed sickle, barley is mown"},
+  {"sign": "sheaf", "name": "Sheaf", "text": "One man binds and stacks for six or eight who cut"},
+  {"sign": "flail", "name": "Flail", "text": "It beats the corn out of the ears, for 1½ to 3 pence a day"},
+  {"sign": "corn", "name": "Corn", "text": "A family eats some 53 bushels of it in a year"},
+  {"sign": "loaf", "name": "Loaf", "text": "The mill at Birdsall keeps a sixteenth of the corn"}],
+  "below": "Wheat, barley and oats grow in open strips on the high ground round Wharram Percy."}},
+ {"map": 2},
+ {"things": {"title": "Light after dark", "sign": "night", "things": [
+  {"sign": "light", "name": "Candle", "text": "Of tallow, from the beasts of the village"},
+  {"sign": "lantern", "name": "Lantern", "text": "Of wood, with leaves of horn so thin that the light goes through"},
+  {"sign": "torch", "name": "Torch", "text": "Whoever sells one of wax with fat in it in London goes to prison"},
+  {"sign": "watch", "name": "The watch", "text": "By a law of 1285 four or six men keep it in each village in summer"}],
+  "below": "The watch lasts from sunset to sunrise, between Ascension Day and Michaelmas."}},
+ {"things": {"title": "What an archer wears", "sign": "arms", "things": [
+  {"sign": "aketon", "name": "Aketon", "text": "A quilted coat of linen, worn under the mail"},
+  {"sign": "mail-shirt", "name": "Mail shirt", "text": "Rings of iron, and every one of them is riveted"},
+  {"sign": "bascinet", "name": "Bascinet", "text": "A collar of mail hangs from it and covers the neck"},
+  {"sign": "long", "name": "Long sword", "text": "With room for a second hand. Those who own one are mostly knights"}],
+  "below": "In 1369 a whole armour for a man on foot cost the Crown 46 shillings and 8 pence."}},
+ {"keys": "The keys"},
+ {"things": {"title": "Herbs of the Wolds", "sign": "yarrow", "things": [
+  {"sign": "yarrow", "name": "Yarrow", "text": "Its juice is drunk against the flux. It grows on grassy banks"},
+  {"sign": "waybread", "name": "Waybread", "text": "In ointments for wounds, and for toothache. It grows where people tread"},
+  {"sign": "mugwort", "name": "Mugwort", "text": "With old grease for feet that itch. It grows at the foot of walls"}],
+  "below": "So a book of remedies says that was written out before the year 1400."}},
+ {"map": 1},
+ {"things": {"title": "What a ploughman wears", "sign": "russet-cote", "things": [
+  {"sign": "linen-shirt", "name": "Shirt", "text": "Of linen, next to the skin"},
+  {"sign": "wool-hose", "name": "Hose", "text": "Of wool, one for each leg"},
+  {"sign": "russet-cote", "name": "Cote", "text": "Of russet, a coarse cloth at 12 pence or less"},
+  {"sign": "russet-hood", "name": "Hood", "text": "It is often sold together with the cote"},
+  {"sign": "shoes", "name": "Shoes", "text": "Sewn inside out and then turned"}],
+  "below": "A law of 1363 allowed him nothing but blanket and russet. It was repealed in 1365."}},
+ {"things": {"title": "The horses of Wharram", "sign": "horseshoe", "things": [
+  {"sign": "garron", "name": "Small", "text": "On average only twelve hands high, as their bones tell"},
+  {"sign": "plough", "name": "Strong", "text": "The lord's ploughs at Wetwang are drawn by four of them"},
+  {"sign": "horseshoe", "name": "Shod", "text": "Oxen have shoes at Wharram as well"},
+  {"sign": "brown", "name": "Dear", "text": "A light farm horse costs about 13 shillings, a cart horse 24"}],
+  "below": "Riders mostly make thirty to forty miles in a day."}},
+ {"things": {"title": "The city of York", "sign": "gate", "things": [
+  {"sign": "gate", "name": "Monk Bar", "text": "The gate to the north-east, with three storeys in 1368"},
+  {"sign": "church", "name": "The Minster", "text": "Its new east end is going up"},
+  {"sign": "man-hood", "name": "The people", "text": "About eleven thousand. Only London has more"},
+  {"sign": "broom", "name": "The streets", "text": "In 1332 the king complained of their smell and had them cleaned"}],
+  "below": "Goodramgate and Petergate still run where they ran then."}},
+ {"things": {"title": "Sticks and seals", "sign": "tally", "things": [
+  {"sign": "tally", "name": "Tally", "text": "Hazel, cut across and split. Each side keeps one half of a debt"},
+  {"sign": "letter", "name": "Pardon", "text": "Soldiers earned one by their service, under the great seal"},
+  {"sign": "stocks", "name": "Stocks", "text": "A law of 1351 wanted them in every town"}],
+  "below": "Some 38,000 pardons left the chancery in that century."}}
+]

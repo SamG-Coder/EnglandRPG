@@ -206,9 +206,9 @@ impl Sheet {
 
     pub(super) fn title(self) -> (&'static str, &'static str) {
         match (self.fingers, self.man) {
-            (false, _) => ("OPTIONS", "Fight physics"),
-            (true, Man::Player) => ("PLAYER'S SWORD HAND", "Fingers and thumb"),
-            (true, Man::Opponent) => ("OPPONENT'S SWORD HAND", "Fingers and thumb"),
+            (false, _) => ("Options", "Fight physics"),
+            (true, Man::Player) => ("The player's sword hand", "Fingers and thumb"),
+            (true, Man::Opponent) => ("The opponent's sword hand", "Fingers and thumb"),
         }
     }
 

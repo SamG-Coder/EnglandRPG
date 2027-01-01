@@ -53,9 +53,9 @@ impl Editor {
     pub fn title(self) -> (&'static str, &'static str) {
         match self {
             Self::Main => ("NVIDIA DLSS", "Neural Rendering"),
-            Self::Advanced => ("NEURAL RENDERING", "Advanced"),
-            Self::Layers => ("NEURAL RENDERING", "Surface layers"),
-            Self::Layer(l) => ("SURFACE LAYERS", l.name()),
+            Self::Advanced => ("Neural Rendering", "Advanced"),
+            Self::Layers => ("Neural Rendering", "Surface layers"),
+            Self::Layer(l) => ("Surface layers", l.name()),
         }
     }
     pub fn edit(self, n: &mut Neural, edit: Edit) {

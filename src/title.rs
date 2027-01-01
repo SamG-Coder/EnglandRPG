@@ -310,14 +310,22 @@ impl Pages {
                 let some = last.is_some();
                 let about = last.map_or(String::new(), |it| it.label.clone());
                 vec![
-                    (Act::Continue, Line::new("Continue", &about).enabled(some)),
-                    line(Act::New, "New Game"),
+                    (
+                        Act::Continue,
+                        Line::new("Continue", &about).enabled(some).sign("sunrise"),
+                    ),
+                    (Act::New, Line::new("New Game", "").sign("letter")),
                     (
                         Act::Open(Page::Load),
-                        Line::new("Load Game", "").enabled(!self.saves.is_empty()),
+                        Line::new("Load Game", "")
+                            .enabled(!self.saves.is_empty())
+                            .sign("tally-bundle"),
                     ),
-                    line(Act::Open(Page::Settings), "Settings"),
-                    line(Act::Quit, "Quit"),
+                    (
+                        Act::Open(Page::Settings),
+                        Line::new("Settings", "").sign("key"),
+                    ),
+                    (Act::Quit, Line::new("Quit", "").sign("night")),
                 ]
             }
             Page::Load => (self.saves.iter().enumerate())
@@ -526,6 +534,8 @@ impl Pages {
 /// The way from the menu to the first picture of the game.
 struct Loading {
     began: Instant,
+    /// The sheet that he sees first (menu/art/loading.rs).
+    first: usize,
     /// What was done, and after how many seconds.
     marks: BTreeMap<String, f32>,
     /// How far the last start was at each of them.
@@ -536,6 +546,16 @@ struct Loading {
     window: isize,
     size: [u32; 2],
     drawer: thread::ThreadId,
+}
+
+/// So many seconds he sees one sheet.
+const SHEET: f32 = 8.;
+
+impl Loading {
+    fn view(&self) -> View {
+        let gone = (self.began.elapsed().as_secs_f32() / SHEET) as usize;
+        View::loading(self.share, self.first + gone)
+    }
 }
 
 static LOADING: Mutex<Option<Loading>> = Mutex::new(None);
@@ -561,7 +581,7 @@ pub fn mark(stage: &impl std::fmt::Display) {
         it.share = share;
         #[cfg(windows)]
         if it.window != 0 && thread::current().id() == it.drawer {
-            let view = View::loading(share);
+            let view = it.view();
             if let Ok(pixels) = view.paint(it.size) {
                 screen::draw(it.window, &pixels, it.size);
             }
@@ -598,6 +618,12 @@ pub fn again() {
     thread::sleep(Duration::from_millis(700));
 }
 
+/// Another number for each start.
+fn any() -> usize {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    now.map_or(0, |it| it.as_secs() as usize)
+}
+
 /// How far the last start was at each mark, up to one.
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Pace(BTreeMap<String, f32>);
@@ -620,6 +646,7 @@ impl App {
         self.pages.grief = None;
         *LOADING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Loading {
             began: Instant::now(),
+            first: any(),
             marks: BTreeMap::new(),
             pace: self.pace.clone(),
             share: 0.,
@@ -891,15 +918,11 @@ impl ApplicationHandler for App {
         let busy = self.reads.is_some();
         match event {
             WindowEvent::RedrawRequested => {
-                let share = || {
+                let loads = || {
                     let now = LOADING.lock().unwrap_or_else(|e| e.into_inner());
-                    now.as_ref().map_or(0., |it| it.share)
+                    now.as_ref().map_or(View::loading(0., 0), Loading::view)
                 };
-                let view = if busy {
-                    View::loading(share())
-                } else {
-                    self.pages.view()
-                };
+                let view = if busy { loads() } else { self.pages.view() };
                 if let Some(window) = &self.window {
                     let size = window.inner_size();
                     if size.width > 0
@@ -1492,7 +1515,13 @@ mod tests {
                 draw(&view, size, &format!("{page:?}"));
             }
             it.open(Page::Title);
-            draw(&View::loading(0.4), size, "Loading");
+            for turn in 0..if size[0] == 1280 { 13 } else { 2 } {
+                draw(
+                    &View::loading(0.4, turn),
+                    size,
+                    &format!("Loading-{turn:02}"),
+                );
+            }
         }
     }
 

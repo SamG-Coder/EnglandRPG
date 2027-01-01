@@ -4,7 +4,7 @@
 
 Clothes, arms, things, the day, work, debts, skills, trade and the chest stand on the leaves of one small book. **E** is evidence, **R** reconstruction from what is named beside it, **C** something we decided. The numbers in brackets name the sources at the end, seen on 31 December 2026.
 
-`python tools/book/bind.py` draws all of it anew: the leaf, a picture for each thing, the letters. Nothing is copied: no picture of an old book, no font and no photograph is part of it.
+`python tools/book/bind.py` draws all of it anew: the leaf, a picture for each thing, the letters. Nothing is copied: no picture of an old book, no font and no photograph is part of it. The menus stand on a leaf of their own and the [loading screens](loading.md) on a wide sheet, which `python tools/book/sheets.py` draws. **C** Nobody of 1368 needed either.
 
 ## Why a man who cannot read has a book
 

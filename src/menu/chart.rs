@@ -311,6 +311,14 @@ fn skin(sheet: usize, size: Size) -> Result<Vec<[u8; 4]>> {
     Ok(pixels)
 }
 
+/// One of the skins as it is, no larger than this, for whoever waits.
+pub(super) fn bare(sheet: usize, [wide, high]: [f32; 2]) -> Result<(Vec<[u8; 4]>, [u32; 2])> {
+    let own = Vec2::from(SKINS[sheet].size);
+    let scale = (Vec2::new(wide, high) / own).min_element().min(LARGER);
+    let size = (own * scale).round().to_array().map(|v| v.max(1.) as usize);
+    Ok((skin(sheet, size)?, size.map(|n| n as u32)))
+}
+
 fn lay(pixel: &mut [u8; 4], over: Vec4) {
     let below = Vec4::from(pixel.map(f32::from)) / 255.;
     *pixel = packed(over + below * (1. - over.w));

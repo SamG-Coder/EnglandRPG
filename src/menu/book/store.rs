@@ -252,13 +252,29 @@ pub struct Ready {
 /// So many of them.
 const LAST: usize = 24;
 
-static READY: Mutex<Option<Ready>> = Mutex::new(None);
+/// On what somebody writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Skin {
+    /// The leaf of the book, with its lines.
+    Book,
+    /// One leaf with a frame, for the menus.
+    Leaf,
+    /// A wide sheet with a frame.
+    Sheet,
+}
 
-/// The leaf in this size and whatever has been on it.
-pub fn ready(size: Size) -> MutexGuard<'static, Option<Ready>> {
-    let mut kept = READY.lock().unwrap_or_else(PoisonError::into_inner);
+static READY: [Mutex<Option<Ready>>; 3] = [const { Mutex::new(None) }; 3];
+
+/// The skin in this size and whatever has been on it.
+pub fn ready(skin: Skin, size: Size) -> MutexGuard<'static, Option<Ready>> {
+    let kept = READY[skin as usize].lock();
+    let mut kept = kept.unwrap_or_else(PoisonError::into_inner);
     if kept.as_ref().is_none_or(|it| it.size != size) {
-        let leaf = drawn!("leaf.png");
+        let leaf = match skin {
+            Skin::Book => drawn!("leaf.png"),
+            Skin::Leaf => drawn!("menu.png"),
+            Skin::Sheet => drawn!("sheet.png"),
+        };
         let cells = scaled(leaf.size, size, |x, y| leaf.at(x, y));
         *kept = Some(Ready {
             size,
@@ -297,7 +313,26 @@ pub fn advance(hand: Hand, sign: char, turn: usize, high: f32) -> f32 {
     } else {
         Hand::Book
     };
-    ways(hand, sign).map_or(0.40 * high, |all| all[turn % all.len()].6 * share)
+    match ways(hand, sign) {
+        Some(all) => all[turn % all.len()].6 * share,
+        None if sign == ' ' => 0.40 * high,
+        None => strange(sign, high).map_or(0.40 * high, |(wide, _)| wide),
+    }
+}
+
+/// A sign that no scribe here has drawn, such as one in the path of a file,
+/// comes from a printed letter: how far it leads on, and the sign itself.
+pub fn strange(sign: char, high: f32) -> Option<(f32, Letter)> {
+    /// The height of its small letters, against its size.
+    const SMALL: f32 = 0.48;
+    let (it, ink) = crate::legend::face()?.rasterize(sign, high / SMALL);
+    let letter = Letter {
+        size: [it.width, it.height],
+        ink: ink.into_iter().map(|v| f32::from(v) / 255.).collect(),
+        left: it.xmin,
+        up: it.ymin + it.height as i32,
+    };
+    Some((it.advance_width, letter))
 }
 
 #[cfg(test)]

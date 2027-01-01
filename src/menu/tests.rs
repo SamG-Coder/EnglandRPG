@@ -225,7 +225,7 @@ fn the_keys_are_listed_where_he_lives_and_nowhere_else() {
     p.page = Page::Keys;
     reachable(p, &[Back]);
     for [key, does] in keys::GROUPS.iter().flat_map(|group| group.keys) {
-        let room = |text, most| art::width(text, keys::SIZE).is_none_or(|wide| wide < most);
+        let room = |text, most| art::width(text, keys::SIZE) < most;
         assert!(room(key, 120.), "{key} runs into its line");
         assert!(room(does, 355.), "{does} leaves the panel");
     }
@@ -425,7 +425,9 @@ fn overlay_and_hit_region_fit_the_display_and_upload_buffer() {
         let [w, h] = g.size;
         let [x, y] = g.origin;
         assert!(w > 0 && h > 0 && x + w <= size[0] && y + h <= size[1]);
-        assert!(4 * u64::from(w) * u64::from(h) <= BYTES);
+        let ([left, top], [wide, high]) = g.leaf();
+        assert!(left <= x && top <= y && left + wide <= size[0] && top + high <= size[1]);
+        assert!(4 * u64::from(wide) * u64::from(high) <= crate::legend::bytes(size));
         let p = panel(false, Page::Pause);
         for point in [[0, 0], [x + w, y], [x, y + h], [size[0] - 1, size[1] - 1]] {
             assert_eq!(p.target(size, point), None);
@@ -439,23 +441,17 @@ fn raster_matches_physical_overlay_and_premultiplies_ink() -> anyhow::Result<()>
         let mut p = panel(i % 2 == 0, Page::Scene);
         p.hover = Some(Scene(Home));
         p.pressed = p.hover;
-        let (pixels, rect) = match raster(p, size) {
-            Ok(data) => data,
-            Err(e) if e.to_string() == "menu requires a system typeface" => return Ok(()),
-            Err(e) => return Err(e),
-        };
-        let g = Geometry::new(size);
-        let [w, h] = g.size;
-        let [x, y] = g.origin;
-        assert_eq!(rect.to_array(), [w, h, x | (y << 16), 1 << 31]);
+        let (pixels, rect) = raster(p, size)?;
+        let ([x, y], [w, h]) = Geometry::new(size).leaf();
+        let what = crate::legend::PAGE | crate::legend::BOOK;
+        assert_eq!(rect.to_array(), [w, h, x | (y << 16), what]);
         assert_eq!(pixels.len(), (w * h) as usize);
-        assert!(std::mem::size_of_val(pixels.as_slice()) as u64 <= BYTES);
         assert!(pixels.iter().all(|&[r, g, b, a]| r.max(g).max(b) <= a));
         let [cx, cy] = p.center(size, Scene(Home));
         let index = ((cy - y) * w + cx - x) as usize;
         assert!(
-            pixels[index][3] > 0,
-            "pressed button has no fill at {size:?}"
+            pixels[index][3] == 255 && pixels[index][2] < 200,
+            "pressed button has no wash at {size:?}"
         );
     }
     Ok(())
@@ -787,19 +783,76 @@ fn arrows_reach_every_control_while_a_fight_is_loaded() {
     }
 }
 
+/// Every letter of the menus is drawn. MENU_PICTURES names a folder for pictures
+/// of all pages.
+#[test]
+fn the_menus_are_written_by_hand() -> anyhow::Result<()> {
+    let all = [
+        (Page::Pause, Some(Open(Page::Options))),
+        (Page::Options, Some(Open(Page::Audio))),
+        (Page::Keys, None),
+        (Page::Audio, None),
+        (Page::Resolution, None),
+        (Page::Upscaler, None),
+        (Page::Graphics(Graphics::Generation), None),
+        (Page::Neural(Editor::Main), None),
+        (Page::Neural(Editor::Layers), None),
+        (Page::Viewpoints, None),
+        (Page::Weather, None),
+        (Page::Scene, None),
+        (Page::Confirm, None),
+        (Page::Quit, None),
+        (Page::Fight(Sheet::START), None),
+    ];
+    for (i, (page, hover)) in all.into_iter().enumerate() {
+        let mut p = match page {
+            Page::Fight(_) => fight(true, page),
+            _ => panel(false, page),
+        };
+        (p.scene.titled, p.scene.living, p.scene.audio) = (true, true, true);
+        if page == Page::Pause {
+            p.scene.visits = 0;
+        }
+        p.scene.capabilities.neural = crate::nvidia::runtime::Runtime::Signed([310, 8, 0, 0]);
+        p.hover = hover;
+        for b in p.buttons() {
+            let text = format!("{}{}", b.label, b.detail);
+            let strange: String = text.chars().filter(|it| !book::is_known(*it)).collect();
+            assert!(
+                strange.is_empty(),
+                "nobody has drawn {strange:?} of {text:?}"
+            );
+        }
+        let Some(folder) = std::env::var_os("MENU_PICTURES") else {
+            continue;
+        };
+        let (pixels, rect) = raster(p, [1600, 900])?;
+        let file = std::path::PathBuf::from(folder).join(format!("menu-{i:02}.png"));
+        let mut png = png::Encoder::new(std::fs::File::create(file)?, rect.x, rect.y);
+        png.set_color(png::ColorType::Rgb);
+        let over = |p: &[u8; 4]| [0, 1, 2].map(|k| p[k] + ((255 - p[3]) / 4));
+        let rgb: Vec<u8> = pixels.iter().flat_map(over).collect();
+        png.write_header()?.write_image_data(&rgb)?;
+    }
+    Ok(())
+}
+
 /// The least share of a button that looks different while he points at it, and
 /// which button that is.
 fn answers(mut p: Panel) -> anyhow::Result<(f32, Option<Action>)> {
     let size = [1600, 900];
     let g = Geometry::of(p.page, size);
     let (plain, rect) = raster(p, size)?;
+    // The leaf of a menu reaches beyond its layout.
+    let corner = [rect.z & 0xffff, rect.z >> 16];
+    let aside = [0, 1].map(|i| (g.origin[i] - corner[i]) as usize);
     let mut least = (1., None);
     for b in p.buttons().into_iter().filter(|b| b.enabled) {
         p.hover = Some(b.action);
         let lit = raster(p, size)?.0;
         let Rect(x, y, w, h) = b.bounds;
-        let [x0, x1] = [x, x + w].map(|v| (v as f32 * g.scale) as usize);
-        let [y0, y1] = [y, y + h].map(|v| (v as f32 * g.scale) as usize);
+        let [x0, x1] = [x, x + w].map(|v| (v as f32 * g.scale) as usize + aside[0]);
+        let [y0, y1] = [y, y + h].map(|v| (v as f32 * g.scale) as usize + aside[1]);
         let cells = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * rect.x as usize + x));
         let (all, other) = cells.fold((0, 0), |(all, other), i| {
             let far = (0..4).any(|k| plain[i][k].abs_diff(lit[i][k]) > 14);
@@ -868,21 +921,16 @@ fn fight_text_stays_inside_the_panel() -> anyhow::Result<()> {
                 hovers.push(None);
                 for hover in hovers {
                     p.hover = hover;
-                    let (pixels, _) = match raster(p, size) {
-                        Ok(data) => data,
-                        Err(e) if e.to_string() == "menu requires a system typeface" => {
-                            return Ok(());
-                        }
-                        Err(e) => return Err(e),
-                    };
+                    let (pixels, rect) = raster(p, size)?;
                     let g = Geometry::new(size);
-                    let edge = (512. * g.scale).ceil() as usize;
-                    for row in pixels.chunks(g.size[0] as usize) {
+                    let bare = art::bare([rect.x, rect.y], g.scale);
+                    let edge = ((515. + MARGIN[0]) * g.scale).ceil() as usize;
+                    let wide = rect.x as usize;
+                    for (row, own) in pixels.chunks(wide).zip(bare.chunks(wide)) {
                         assert!(
-                            row[edge..].iter().all(|p| p[3] == 0),
+                            row[edge..] == own[edge..],
                             "ink past the right edge on {page:?} with {hover:?}"
                         );
-                        assert!(row[..1].iter().all(|p| p[3] == 0));
                     }
                 }
             }

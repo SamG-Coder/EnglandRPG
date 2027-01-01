@@ -15,10 +15,14 @@ mod store;
 #[cfg(test)]
 mod tests;
 mod today;
+pub(super) use canvas::Canvas as Brush;
 pub use canvas::{Picture, Wears};
 #[cfg(test)]
 pub use page::LEVELS;
+#[cfg(test)]
+pub(super) use store::is_known;
 pub use store::{Hand, Letter, PLAN, Sign, advance, written};
+pub(super) use store::{Ink, Skin, ready};
 pub use today::{Day, Entry, Heading, Matter, Today};
 
 /// From the left edge of the picture to the leaf.
@@ -44,7 +48,7 @@ fn cells(size: [u32; 2]) -> Size {
 /// once. It takes its time and belongs on a thread of its own.
 pub fn warm(output: [u32; 2]) {
     let (_, size, _) = place(output);
-    let mut kept = store::ready(cells(size));
+    let mut kept = store::ready(Skin::Book, cells(size));
     if let Some(ready) = kept.as_mut() {
         page::warm(ready);
     }
@@ -57,7 +61,7 @@ pub fn raster(
     output: [u32; 2],
 ) -> Result<(Vec<[u8; 4]>, UVec4)> {
     let ([x, y], size, _) = place(output);
-    let mut kept = store::ready(cells(size));
+    let mut kept = store::ready(Skin::Book, cells(size));
     let ready = kept.as_mut().expect("the leaf");
     let mut canvas = canvas::Canvas::new(ready);
     page::draw(&mut canvas, view, stock, hover);
